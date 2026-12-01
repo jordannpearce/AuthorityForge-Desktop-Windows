@@ -1,0 +1,40 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: installer          # direct download (downloads WebView2 if missing)
+            config: ""
+          - name: microsoft-store    # offline WebView2 installer, required by the Store
+            config: "--config src-tauri/tauri.microsoftstore.conf.json"
+    env:
+      VITE_API_URL: ${{ vars.AF_API_URL || 'https://api.authorityforge.org' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm install
+      - run: npm run typecheck
+      - name: Build installer
+        run: npx tauri build ${{ matrix.config }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AuthorityForge-Windows-${{ matrix.name }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error

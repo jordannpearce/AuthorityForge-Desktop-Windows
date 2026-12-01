@@ -1,0 +1,43 @@
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { SessionProvider, useSession } from "./lib/session";
+import { ThemeProvider } from "./lib/theme";
+import { ToastProvider, PageLoader } from "./components/ui";
+import { Shell } from "./components/Shell";
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import Brands from "./pages/Brands";
+import BrandDetail from "./pages/BrandDetail";
+import Admin from "./pages/Admin";
+import Settings from "./pages/Settings";
+
+function Routed() {
+  const { user, ready } = useSession();
+  if (!ready) return <div style={{ height: "100%", display: "grid", placeItems: "center" }}><PageLoader /></div>;
+  if (!user) return <Login />;
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<Dashboard />} />
+        <Route path="brands" element={<Brands />} />
+        <Route path="brands/:id" element={<BrandDetail />} />
+        {user.role === "admin" && <Route path="admin" element={<Admin />} />}
+        <Route path="settings" element={<Settings />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <ToastProvider>
+        <SessionProvider>
+          <HashRouter>
+            <Routed />
+          </HashRouter>
+        </SessionProvider>
+      </ToastProvider>
+    </ThemeProvider>
+  );
+}
