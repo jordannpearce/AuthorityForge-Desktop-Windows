@@ -2,7 +2,7 @@
 
 export type Cap =
   | "manage_brands" | "run_checks" | "run_scans" | "run_visibility" | "edit_queries"
-  | "index_checks" | "order_services" | "share_reports" | "own_keys" | "create_content" | "publish_content";
+  | "index_checks" | "order_services" | "share_reports" | "own_keys" | "create_content" | "publish_content" | "resell_services";
 
 export type Caps = Partial<Record<Cap, boolean>>;
 
@@ -20,6 +20,7 @@ export interface User {
   last_login_at?: string | null;
   brands?: number;
   checks_today?: number;
+  agency_id?: string | null;
 }
 
 export interface Plan {
@@ -384,8 +385,12 @@ export interface ServiceOrder {
   id: number; service_id: number | null; service_name: string; category: string; price: string; quantity: number; inputs: Record<string, string>;
   notes: string; status: "requested" | "in_progress" | "delivered" | "cancelled"; deliverables: Deliverable[] | null; admin_notes: string;
   linked_kind: string; linked_id: number | null; created_at: string; updated_at: string;
-  brand_name?: string; brand_website?: string; user_email?: string; brand_id?: number;
+  brand_name?: string; brand_website?: string; brand_phone?: string; user_email?: string; brand_id?: number;
+  contact?: OrderContact; agency_id?: string | null; agency_email?: string; client_price?: string; cost?: string;
 }
+export interface OrderContact { name: string; email: string; phone: string; company?: string; role?: string; bestTime?: string }
+export interface AgencyService { id: number; category: string; name: string; description: string; turnaround: string; cost: string; price: string; hidden: boolean }
+export interface AgencyClient { id: string; email: string; name: string; plan: string; status: string; created_at: string; brands: number; orders: number }
 export interface EmailSender { connected: boolean; from: string; replyTo: string; hint: string; testedOk: boolean | null; testedAt: string | null; platform: boolean }
 
 export interface TopicIdea { text: string; kind: "paa" | "related"; query: string }

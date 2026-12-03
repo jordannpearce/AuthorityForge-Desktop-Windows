@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { fmtDate, timeAgo } from "../../lib/format";
-import type { ServiceItem, ServiceOrder } from "../../lib/types";
+import type { OrderContact, ServiceItem, ServiceOrder } from "../../lib/types";
 import { Empty, Modal, Panel, Pill, Select, Spinner, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext, type TabProps } from "./common";
@@ -15,16 +15,20 @@ const CAT_ICON: Record<string, "globe" | "send" | "link" | "pin" | "file" | "sta
   microsite: "globe", press_release: "send", authority_links: "link", citations: "pin", content: "file", other: "star",
 };
 
-function OrderForm({ brandId, s, onClose, onDone }: { brandId: number; s: ServiceItem; onClose: () => void; onDone: () => void }) {
+function OrderForm({ brandId, s, brand, onClose, onDone }: { brandId: number; s: ServiceItem; brand: { name: string; phone: string }; onClose: () => void; onDone: () => void }) {
+  const { user } = useSession();
+  const [contact, setContact] = useState<OrderContact>({ name: user?.name ?? "", email: user?.email ?? "", phone: brand.phone ?? "", company: brand.name, role: "Owner", bestTime: "" });
+  const setC = (k: keyof OrderContact, v: string) => setContact((x) => ({ ...x, [k]: v }));
+  const contactOk = contact.name.trim() && /@/.test(contact.email) && contact.phone.replace(/\D/g, "").length >= 7;
   const [inputs, setInputs] = useState<Record<string, string>>(() => Object.fromEntries(s.fields.filter((f) => f.type === "select" && f.options?.length).map((f) => [f.key, f.options![0]])));
   const [notes, setNotes] = useState("");
   const { busy, run } = useAction();
-  const missing = s.fields.some((f) => f.required && !inputs[f.key]?.trim());
+  const missing = s.fields.some((f) => f.required && !inputs[f.key]?.trim()) || !contactOk;
   return (
     <Modal title={`Order: ${s.name}`} onClose={onClose} footer={
       <div className="row" style={{ justifyContent: "flex-end" }}>
         <button className="btn ghost" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={!!busy || missing} onClick={() => run("o", async () => { await api.placeOrder(brandId, { serviceId: s.id, inputs, notes }); onDone(); }, "Order placed — we'll be in touch")}>
+        <button className="btn primary" disabled={!!busy || missing} onClick={() => run("o", async () => { await api.placeOrder(brandId, { serviceId: s.id, inputs, notes, contact }); onDone(); }, "Order placed — we'll be in touch")}>
           {busy ? <Spinner /> : <Icon name="check" size={14} />}Place order
         </button>
       </div>
@@ -42,6 +46,15 @@ function OrderForm({ brandId, s, onClose, onDone }: { brandId: number; s: Servic
               : <input className="input" type={f.type === "number" ? "number" : "text"} value={inputs[f.key] ?? ""} onChange={(e) => setInputs((x) => ({ ...x, [f.key]: e.target.value }))} placeholder={f.hint ?? (f.type === "url" ? "https://…" : "")} />}
           </label>
         ))}
+        <div className="label" style={{ marginTop: 6 }}>Owner / contact</div>
+        <div className="grid cols-2">
+          <label className="field"><span>Name</span><input className="input" value={contact.name} onChange={(e) => setC("name", e.target.value)} /></label>
+          <label className="field"><span>Role</span><input className="input" value={contact.role ?? ""} onChange={(e) => setC("role", e.target.value)} placeholder="Owner, manager…" /></label>
+          <label className="field"><span>Email</span><input className="input" type="email" value={contact.email} onChange={(e) => setC("email", e.target.value)} /></label>
+          <label className="field"><span>Phone</span><input className="input" value={contact.phone} onChange={(e) => setC("phone", e.target.value)} /></label>
+          <label className="field"><span>Business name</span><input className="input" value={contact.company ?? ""} onChange={(e) => setC("company", e.target.value)} /></label>
+          <label className="field"><span>Best time to reach (optional)</span><input className="input" value={contact.bestTime ?? ""} onChange={(e) => setC("bestTime", e.target.value)} placeholder="Weekdays after 3pm" /></label>
+        </div>
         <label className="field"><span>Anything else we should know? (optional)</span>
           <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 60 }} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
@@ -73,13 +86,14 @@ export default function Orders({ b }: TabProps) {
         </div>
       }>
         {!canOrder && <div className="callout" style={{ marginBottom: 12 }}><Icon name="alert" />Your plan can see services but not order them.</div>}
+        {cat.data?.seller && <div className="hint" style={{ marginBottom: 10 }}>Orders go to {cat.data.seller.name}, who'll confirm the details with you.</div>}
         {cat.loading && !cat.data ? <div className="empty"><Spinner /></div> : services.length === 0 ? <Empty title="No services available yet" /> : (
           <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 12 }}>
             {services.map((s) => (
               <div key={s.id} className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
                 <div className="row between" style={{ alignItems: "flex-start" }}>
                   <div className="row" style={{ gap: 8, alignItems: "flex-start" }}><Icon name={CAT_ICON[s.category] ?? "star"} size={18} /><b>{s.name}</b></div>
-                  {s.price && <span className="chip on" style={{ flex: "none" }}>{s.price}</span>}
+                  <span className={`chip ${s.price ? "on" : ""}`} style={{ flex: "none" }}>{s.price || "Quote"}</span>
                 </div>
                 <div className="muted" style={{ fontSize: 13, flex: 1 }}>{s.description}</div>
                 <div className="row between">
@@ -121,7 +135,7 @@ export default function Orders({ b }: TabProps) {
         <div className="hint" style={{ marginTop: 10 }}>Delivered links are added to Live links automatically, so you can track whether they stay live and get indexed.</div>
       </Panel>
 
-      {ordering && <OrderForm brandId={brandId} s={ordering} onClose={() => setOrdering(null)} onDone={() => { setOrdering(null); void orders.reload(); }} />}
+      {ordering && <OrderForm brandId={brandId} s={ordering} brand={{ name: b.brand.name, phone: b.brand.phone }} onClose={() => setOrdering(null)} onDone={() => { setOrdering(null); void orders.reload(); }} />}
     </div>
   );
 }

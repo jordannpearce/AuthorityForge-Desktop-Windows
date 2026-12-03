@@ -8,6 +8,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Brands from "./pages/Brands";
 import BrandDetail from "./pages/brand/BrandDetail";
+import Agency from "./pages/Agency";
 import Admin from "./pages/Admin";
 import Settings from "./pages/Settings";
 
@@ -22,6 +23,7 @@ function Routed() {
         <Route path="brands" element={<Brands />} />
         <Route path="brands/:id" element={<BrandDetail />} />
         {user.role === "admin" && <Route path="admin" element={<Admin />} />}
+        <Route path="agency" element={<Agency />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

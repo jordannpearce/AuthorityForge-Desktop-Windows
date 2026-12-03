@@ -187,7 +187,7 @@ function Users() {
           ))}</tbody>
         </table>
       </div>
-      {editing && <UserModal u={editing === "new" ? null : editing} plans={data.plans} self={editing !== "new" && editing.id === me?.id}
+      {editing && <UserModal u={editing === "new" ? null : editing} plans={data.plans} agencies={data.agencies ?? []} self={editing !== "new" && editing.id === me?.id}
         onClose={() => setEditing(null)} onDone={(pw, email) => { setEditing(null); if (pw) setTemp({ pw, email }); void reload(); }} />}
       {temp && (
         <Modal title="Temporary password" onClose={() => setTemp(null)} footer={<button className="btn primary" onClick={() => setTemp(null)}>Done</button>}>
@@ -200,20 +200,20 @@ function Users() {
   );
 }
 
-function UserModal({ u, plans, self, onClose, onDone }: { u: User | null; plans: string[]; self: boolean; onClose: () => void; onDone: (tempPw: string | undefined, email: string) => void }) {
+function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | null; plans: string[]; agencies: { id: string; email: string; name: string }[]; self: boolean; onClose: () => void; onDone: (tempPw: string | undefined, email: string) => void }) {
   const [f, setF] = useState({
     email: u?.email ?? "", name: u?.name ?? "", plan: u?.plan ?? "starter", role: u?.role ?? "user", status: u?.status ?? "active",
-    paid: u?.paid ?? false, paid_until: u?.paid_until?.slice(0, 10) ?? "", notes: u?.notes ?? "", password: "",
+    paid: u?.paid ?? false, paid_until: u?.paid_until?.slice(0, 10) ?? "", notes: u?.notes ?? "", password: "", agency_id: u?.agency_id ?? "",
   });
   const { busy, run } = useAction();
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
   const save = (reset = false) => run("save", async () => {
     if (!u) {
-      const r = await api.admin.createUser({ email: f.email, name: f.name, plan: f.plan, role: f.role as User["role"], paid: f.paid, paidUntil: f.paid_until, notes: f.notes, password: f.password || undefined } as never);
+      const r = await api.admin.createUser({ email: f.email, name: f.name, plan: f.plan, role: f.role as User["role"], paid: f.paid, paidUntil: f.paid_until, notes: f.notes, password: f.password || undefined, agency_id: f.agency_id } as never);
       onDone(r.tempPassword, f.email);
       return;
     }
-    const body: Record<string, unknown> = { name: f.name, email: f.email, plan: f.plan, role: f.role, status: f.status, paid: f.paid, paid_until: f.paid_until, notes: f.notes };
+    const body: Record<string, unknown> = { name: f.name, email: f.email, plan: f.plan, role: f.role, status: f.status, paid: f.paid, paid_until: f.paid_until, notes: f.notes, agency_id: f.agency_id };
     if (f.password) body.password = f.password;
     if (reset) body.resetPassword = true;
     const r = await api.admin.updateUser(u.id, body);
@@ -233,6 +233,8 @@ function UserModal({ u, plans, self, onClose, onDone }: { u: User | null; plans:
           <label className="field"><span>Plan</span><Select value={f.plan} onChange={(v) => set("plan", v)} options={plans.map((p) => ({ value: p, label: cap(p) }))} /></label>
           <label className="field"><span>Role</span><Select value={f.role} onChange={(v) => set("role", v)} options={[{ value: "user", label: "Customer" }, { value: "admin", label: "Admin" }]} /></label>
           {u && <label className="field"><span>Status</span><Select value={f.status} onChange={(v) => set("status", v)} options={[{ value: "active", label: "Active" }, { value: "suspended", label: "Suspended (signs them out)" }]} /></label>}
+          <label className="field"><span>Client of agency</span><Select value={f.agency_id} onChange={(v) => set("agency_id", v)}
+            options={[{ value: "", label: "None — orders come to you" }, ...agencies.filter((a) => a.id !== u?.id).map((a) => ({ value: a.id, label: a.name ? `${a.name} (${a.email})` : a.email }))]} /></label>
           <Field label="Paid until" type="date" value={f.paid_until} onChange={(e) => set("paid_until", e.target.value)} />
           <label className="row" style={{ gap: 8, alignSelf: "end", paddingBottom: 10 }}><Switch on={f.paid} onChange={(v) => set("paid", v)} label="Paid" />Paid / billing current</label>
           <Field label={u ? "Set a new password (optional)" : "Password (blank = generate one)"} type="password" value={f.password} onChange={(e) => set("password", e.target.value)} />

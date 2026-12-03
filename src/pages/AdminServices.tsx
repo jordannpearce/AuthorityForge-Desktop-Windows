@@ -8,7 +8,7 @@ import { ORDER_STATUS } from "./brand/Orders";
 
 // ---------- service orders queue ----------
 
-function FulfilModal({ o, onClose, onDone }: { o: ServiceOrder; onClose: () => void; onDone: () => void }) {
+export function FulfilModal({ o, agency, onClose, onDone }: { o: ServiceOrder; agency?: boolean; onClose: () => void; onDone: () => void }) {
   const [status, setStatus] = useState<string>(o.status);
   const [notes, setNotes] = useState(o.admin_notes);
   const [ds, setDs] = useState<Deliverable[]>(o.deliverables?.length ? o.deliverables : [{ url: "", label: "" }]);
@@ -18,14 +18,19 @@ function FulfilModal({ o, onClose, onDone }: { o: ServiceOrder; onClose: () => v
       <div className="row" style={{ justifyContent: "flex-end" }}>
         <button className="btn ghost" onClick={onClose}>Close</button>
         <button className="btn primary" disabled={!!busy} onClick={() => run("s", async () => {
-          await api.adminUpdateServiceOrder(o.id, { status, adminNotes: notes, deliverables: ds.filter((d) => d.url.trim()) }); onDone();
+          const body = { status, adminNotes: notes, deliverables: ds.filter((d) => d.url.trim()) };
+          if (agency) await api.agencyUpdateOrder(o.id, body); else await api.adminUpdateServiceOrder(o.id, body);
+          onDone();
         }, "Order updated")}>{busy ? <Spinner /> : "Save"}</button>
       </div>
     }>
       <div className="stack">
         <div className="grid cols-2">
-          <div><div className="label">Customer</div><div>{o.user_email || "—"}</div></div>
+          <div><div className="label">Account</div><div>{o.user_email || "—"}</div>{o.agency_email && !agency && <div className="hint">Client of agency {o.agency_email}</div>}</div>
           <div><div className="label">Brand</div><div>{o.brand_name}{o.brand_website && <div className="hint">{o.brand_website}</div>}</div></div>
+          {o.contact?.name && <div><div className="label">Owner / contact</div><div className="selectable">{o.contact.name}{o.contact.role ? ` · ${o.contact.role}` : ""}</div>
+            <div className="hint selectable">{o.contact.email} · {o.contact.phone}</div>{o.contact.bestTime && <div className="hint">Best time: {o.contact.bestTime}</div>}</div>}
+          <div><div className="label">Price</div><div>{agency ? (o.client_price || "Quote") : (o.price || "Quote")}{!agency && o.agency_id && <div className="hint">Agency charges client {o.client_price || "a quote"}</div>}{agency && <div className="hint">Your cost {o.cost || "quote"}</div>}</div></div>
         </div>
         {Object.keys(o.inputs ?? {}).length > 0 && (
           <div className="list">{Object.entries(o.inputs).map(([k, v]) => <div key={k} className="list-item" style={{ alignItems: "flex-start" }}><span className="label" style={{ width: 120, flex: "none" }}>{k}</span><span className="selectable" style={{ whiteSpace: "pre-wrap" }}>{v}</span></div>)}</div>
@@ -63,13 +68,14 @@ export function ServiceOrdersPanel() {
       {!data?.orders.length ? <Empty title="No service orders" /> : (
         <div className="table-wrap">
           <table className="table compact">
-            <thead><tr><th>Service</th><th>Brand</th><th>Customer</th><th>Status</th><th>Delivered</th><th>Ordered</th><th /></tr></thead>
+            <thead><tr><th>Service</th><th>Brand</th><th>Customer</th><th>Contact</th><th>Status</th><th>Delivered</th><th>Ordered</th><th /></tr></thead>
             <tbody>{data.orders.map((o) => {
               const [l, t] = ORDER_STATUS[o.status] ?? [o.status, undefined];
               return (
                 <tr key={o.id} className="click" onClick={() => setOpen(o)}>
                   <td><b>{o.service_name}</b>{o.price && <div className="hint">{o.price}</div>}</td>
-                  <td>{o.brand_name}</td><td>{o.user_email}</td>
+                  <td>{o.brand_name}</td><td>{o.user_email}{o.agency_email && <div className="hint">via {o.agency_email}</div>}</td>
+                  <td>{o.contact?.name}<div className="hint">{o.contact?.phone}</div></td>
                   <td><Pill tone={t} dot>{l}</Pill></td>
                   <td className="num">{(o.deliverables ?? []).length || "—"}</td>
                   <td title={fmtDate(o.created_at)}>{timeAgo(o.created_at)}</td>
