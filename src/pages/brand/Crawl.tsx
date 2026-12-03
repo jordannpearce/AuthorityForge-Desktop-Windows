@@ -3,9 +3,10 @@ import { api, download } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { fmtInt, timeAgo } from "../../lib/format";
 import type { CrawlPage, CrawlRun } from "../../lib/types";
-import { Empty, Kpi, Pager, Panel, Pill, Progress, Select, Spinner, Switch, Tri, useAction, useLoad, usePoll } from "../../components/ui";
+import { Empty, Kpi, Pager, Panel, Pill, Progress, Select, Spinner, Switch, useAction, useLoad, usePoll } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext, type TabProps } from "./common";
+import SearchConsolePanel, { IndexCell, InspectionDetail } from "./SearchConsole";
 
 const LIMIT = 100;
 
@@ -36,6 +37,7 @@ export default function Crawl({ b }: TabProps) {
 
   return (
     <div className="stack-lg">
+      <SearchConsolePanel brandId={id} />
       <Panel title="Full site crawl" action={can("run_scans") && (
         <div className="row">
           <input className="input" style={{ width: 130 }} type="number" min={1} placeholder={config?.crawlMaxPages ? `Max ${config.crawlMaxPages}` : "All pages"} value={max} onChange={(e) => setMax(e.target.value)} />
@@ -116,7 +118,7 @@ export default function Crawl({ b }: TabProps) {
                           <td className="truncate" style={{ maxWidth: 260 }}>{p.title || <span className="faint">No title</span>}</td>
                           <td className="num">{fmtInt(p.words)}</td>
                           <td className="num">{p.ms}</td>
-                          <td><Tri v={p.indexed} yes="Yes" no="No" /></td>
+                          <td><IndexCell indexed={p.indexed} source={p.index_source} detail={p.index_detail} /></td>
                           <td className="num">{p.problems.length}</td>
                         </tr>
                         {open === p.id && <tr><td colSpan={8} style={{ background: "var(--raised)" }}><PageDetail p={p} problems={problems} /></td></tr>}
@@ -155,6 +157,7 @@ function PageDetail({ p, problems }: { p: CrawlPage; problems: Record<string, [s
           </div>
         ))}
         {p.error && <div className="hint bad">{p.error}</div>}
+        {p.index_detail && <div style={{ marginTop: 12 }}><InspectionDetail d={p.index_detail} /></div>}
       </div>
     </div>
   );

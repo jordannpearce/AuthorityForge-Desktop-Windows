@@ -58,6 +58,7 @@ export interface AppConfig {
   rankings: boolean;
   email: boolean;
   content: boolean;
+  searchConsole: boolean;
   contentEngines: { standard: boolean; claude: boolean; gemini: boolean };
   writers: { claude: boolean; gemini: boolean };
   writeKinds: Record<string, string>;
@@ -93,6 +94,9 @@ export interface Brand {
   reviews: number | null;
   service_cities: string[];
   proxy_location: string;
+  gsc_connection?: string;
+  gsc_property?: string;
+  gsc_error?: string;
   listings_location_id?: string;
   created_at: string;
   last_score?: number | null;
@@ -191,6 +195,16 @@ export interface CrawlPage {
   images: number; images_no_alt: number; internal_links: number; external_links: number; inlinks: number; schema_types: string[];
   lang: string; og: boolean; viewport: boolean; https: boolean; score: number; problems: string[]; indexed: boolean | null;
   content: PageContent | null; content_score: number | null;
+  index_source?: string; index_detail?: GscInspection | null;
+}
+export interface GscInspection {
+  verdict: string; coverageState: string; robotsTxtState?: string; indexingState?: string; pageFetchState?: string;
+  lastCrawlTime?: string; googleCanonical?: string; userCanonical?: string; crawledAs?: string; sitemap?: string[]; referringUrls?: string[]; link?: string;
+}
+export interface GoogleConnection { id: number; email: string; created_at: string; last_error: string; owner: string }
+export interface BrandGsc {
+  connection: string; property: string; error: string; usedToday: number; dailyCap: number;
+  sites?: { siteUrl: string; permissionLevel: string }[]; suggested?: string; sitesError?: string;
 }
 
 export interface ComparePage {
@@ -244,6 +258,7 @@ export interface Visibility {
 export interface BrandLink {
   id: number; url: string; source: string; label: string; http_status: number | null; live: boolean | null; checked_at: string | null;
   index_status: string; submitted_at: string | null; first_seen: string; last_seen: string; indexed: boolean | null; index_checked_at: string | null;
+  index_source?: string; index_detail?: GscInspection | null;
 }
 export interface LinkGroupStat { key: string; label: string; total: number; live: number; dead: number; indexed: number; submitted: number }
 export interface LinksResponse { links: BrandLink[]; groups: LinkGroupStat[]; total: number }

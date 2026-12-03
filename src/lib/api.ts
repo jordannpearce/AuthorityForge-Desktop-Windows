@@ -1,5 +1,5 @@
 import type {
-  AdminBrand, AppConfig, Compare, Draft, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
+  AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
 } from "./types";
@@ -130,6 +130,14 @@ export const api = {
   toggleKey: (provider: string, enabled: boolean) => request<unknown>("PATCH", `/v1/me/keys/${provider}`, { enabled }),
   deleteKey: (provider: string) => request<unknown>("DELETE", `/v1/me/keys/${provider}`),
   testKey: (provider: string) => request<{ ok: boolean; message: string }>("POST", `/v1/me/keys/${provider}/test`),
+
+  // Google Search Console
+  googleConnect: (brandId?: number) => request<{ url: string }>("GET", `/v1/google/connect${q({ brand: brandId })}`),
+  googleConnections: () => request<{ connections: GoogleConnection[]; oauth: boolean; serviceAccount: string }>("GET", "/v1/google/connections"),
+  deleteGoogleConnection: (cid: number) => request<unknown>("DELETE", `/v1/google/connections/${cid}`),
+  brandGsc: (id: number, connection?: string) => request<BrandGsc>("GET", `${B(id)}/gsc${q({ connection })}`),
+  saveBrandGsc: (id: number, connection: string, property: string) =>
+    request<{ ok: boolean; test?: { url: string; indexed: boolean; inspection: GscInspection } }>("PUT", `${B(id)}/gsc`, { connection, property }),
 
   // brands
   brands: (all = false) => request<{ brands: Brand[] }>("GET", `/v1/brands${all ? "?all=1" : ""}`),

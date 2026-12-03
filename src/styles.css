@@ -342,3 +342,6 @@ select.input { appearance: none; padding-right: 28px; background-image: linear-g
 .hint { color: var(--text-3); font-size: 12px; line-height: 1.5; }
 .code { font-family: var(--font-mono); font-size: 12px; background: var(--raised); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; }
 .temp-pass { font: 600 18px var(--font-mono); letter-spacing: .04em; padding: 12px 14px; border-radius: var(--r-sm); background: var(--raised); border: 1px dashed var(--border-strong); user-select: all; }
+button.chip { background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+button.chip:hover:not(.on):not(:disabled) { border-color: var(--text-3); color: var(--text); }
+button.chip:disabled { opacity: .45; cursor: not-allowed; }

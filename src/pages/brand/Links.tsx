@@ -5,6 +5,7 @@ import { cap, timeAgo } from "../../lib/format";
 import { Empty, ErrorNote, Modal, PageLoader, Panel, Pill, Spinner, Tri, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext, type TabProps } from "./common";
+import { IndexCell } from "./SearchConsole";
 
 export default function Links({ b }: TabProps) {
   const id = b.brand.id;
@@ -52,6 +53,10 @@ export default function Links({ b }: TabProps) {
           <button className="btn primary sm" onClick={() => setAdding(true)}><Icon name="plus" size={14} />Add links</button>
         </div>
       }>
+        <div className="hint" style={{ marginBottom: 12 }}>
+          Every URL found that points to or represents the brand — directory citations, backlinks, social & Web 2.0 profiles, branded properties, your own pages and links you add.
+          <b> Live</b> means the URL loads right now (checked by visiting it). <b>Indexed</b> means Google has it in its index — Search Console for your own site when connected, a Google site: search for everything else. A link can be live but not indexed.
+        </div>
         <div className="toolbar">
           <input className="input" placeholder="Filter" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="subtabs" style={{ margin: 0 }}>{[["all", "All"], ["live", "Live"], ["dead", "Dead"], ["indexed", "Indexed"], ["notindexed", "Not indexed"], ["unchecked", "Index unchecked"]].map(([k, l]) => <button key={k} className={`chip ${state === k ? "on" : ""}`} onClick={() => setState(k)}>{l}</button>)}</div>
@@ -66,7 +71,7 @@ export default function Links({ b }: TabProps) {
                   <td style={{ maxWidth: 420 }}>{l.label && <div className="truncate" style={{ fontSize: 12 }}>{l.label}</div>}<Ext url={l.url} max={60} /></td>
                   <td className="muted">{config?.linkSources[l.source] ?? l.source}</td>
                   <td><Tri v={l.live} yes={`${l.http_status ?? "Live"}`} no={l.http_status ? `${l.http_status}` : "Dead"} /></td>
-                  <td><Tri v={l.indexed} /></td>
+                  <td><IndexCell indexed={l.indexed} source={l.index_source} detail={l.index_detail} /></td>
                   <td>{l.index_status === "not_submitted" ? <span className="faint">—</span> : <Pill tone={l.index_status === "submitted" ? "good" : l.index_status === "failed" ? "bad" : "warn"}>{cap(l.index_status.replace("_", " "))}</Pill>}</td>
                   <td className="faint">{l.checked_at ? timeAgo(l.checked_at) : "—"}</td>
                   <td><button className="btn ghost sm" title="Remove" onClick={() => run("del", async () => { await api.deleteLink(id, l.id); await reload(); })}><Icon name="trash" size={13} /></button></td>

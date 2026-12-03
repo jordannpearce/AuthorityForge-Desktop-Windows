@@ -73,6 +73,7 @@ export default function Settings() {
           </div>
         </Panel>
 
+        <GoogleAccounts />
         {can("own_keys") && <ApiConnections onChange={() => void refresh()} />}
 
         {user?.role === "admin" && (
@@ -155,5 +156,32 @@ function ProviderRow({ p, k, open, onToggle, onChange }: { p: KeyProvider; k?: K
         </div>
       )}
     </div>
+  );
+}
+
+/** Google accounts connected for Search Console. */
+function GoogleAccounts() {
+  const { config } = useSession();
+  const { data, reload } = useLoad(() => api.googleConnections().catch(() => null));
+  const { busy, run } = useAction();
+  if (!config?.searchConsole || !data) return null;
+  return (
+    <Panel title="Google Search Console">
+      <p className="muted" style={{ marginTop: 0 }}>Google accounts connected for official index checks. Pick which property each brand uses on its Site crawl tab.</p>
+      {data.connections.length === 0 ? <div className="hint">No Google accounts connected yet. Connect one from a brand's Site crawl tab.</div> : (
+        <div className="list">
+          {data.connections.map((c) => (
+            <div key={c.id} className="list-item">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <b>{c.email || "Google account"}</b>
+                <div className="hint">Connected {timeAgo(c.created_at)}{c.last_error ? ` · ${c.last_error}` : ""}</div>
+              </div>
+              <button className="btn ghost sm" disabled={!!busy} onClick={() => run("d" + c.id, async () => { await api.deleteGoogleConnection(c.id); await reload(); }, "Disconnected")}><Icon name="trash" size={13} />Disconnect</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {data.serviceAccount && <div className="hint" style={{ marginTop: 10 }}>Service account: <span className="code selectable">{data.serviceAccount}</span></div>}
+    </Panel>
   );
 }
