@@ -58,6 +58,9 @@ export interface AppConfig {
   rankings: boolean;
   email: boolean;
   content: boolean;
+  contentEngines: { standard: boolean; claude: boolean; gemini: boolean };
+  writers: { claude: boolean; gemini: boolean };
+  writeKinds: Record<string, string>;
   contentFlags: { Key: string; Label: string; Statement: string; Good: boolean }[];
   engines: Engine[];
   crawlMaxPages: number;
@@ -278,3 +281,12 @@ export interface AdminBrand {
   links: number; indexed: number; queued: number; last_score: number | null; created_at: string;
 }
 export interface QueueLink { id: number; url: string; source: string; label: string; live: boolean | null; indexed: boolean | null; index_status: string; brand_id: number; brand_name: string; submitted_at: string | null }
+
+export interface Draft {
+  id: number; kind: string; title: string; keyword: string; location: string; target_url: string; compare_id: number | null;
+  writer: string; model: string; output?: string; preview?: string; chars?: number; created_at: string; updated_at: string;
+  meta?: { tone: string; words: number; ms: number; inputTokens: number; outputTokens: number; usedResearch: boolean; usedPage: boolean } | null;
+}
+export interface WriteRequest {
+  kind: string; writer?: string; compareId?: number; keyword?: string; location?: string; target?: string; instructions?: string; tone?: string; words?: number;
+}

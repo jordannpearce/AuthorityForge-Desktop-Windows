@@ -99,7 +99,7 @@ export default function Settings() {
 const FIELD_LABEL: Record<string, string> = {
   apiToken: "API token", serpZone: "SERP API zone name", browserUser: "Browser API username", browserPass: "Browser API password",
   resiUser: "Residential proxy username", resiPass: "Residential proxy password", geminiDataset: "Gemini dataset ID", grokDataset: "Grok dataset ID",
-  login: "API login", password: "API password", apiKey: "API key",
+  login: "API login", password: "API password", apiKey: "API key", model: "Model (blank = default)",
 };
 const SECRET = new Set(["apiToken", "browserPass", "resiPass", "password", "apiKey"]);
 

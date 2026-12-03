@@ -7,6 +7,7 @@ import type { Activity, Compare, CrawlPage, CrawlRun, PageContent, Semantic } fr
 import { Bar, Empty, Kpi, Pager, Panel, Pill, Progress, Select, Spinner, Switch, Tri, useAction, useLoad, usePoll } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext, type TabProps } from "./common";
+import Writer, { EngineSelect, type WriterPrefill } from "./Writer";
 
 const LIMIT = 50;
 const SCORE_KEYS: [keyof PageContent, string][] = [["quality", "Quality"], ["helpfulness", "Helpfulness"], ["trust", "Trust"], ["readability", "Readability"], ["local", "Local relevance"]];
@@ -94,6 +95,8 @@ export default function Content({ b }: TabProps) {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [semantic, setSemantic] = useState(false);
+  const [engine, setEngine] = useState("");
+  const [writeFor, setWriteFor] = useState<WriterPrefill | null>(null);
   const [prefill, setPrefill] = useState<{ keyword: string; target: string } | null>(params.get("kw") || params.get("target") ? { keyword: params.get("kw") ?? "", target: params.get("target") ?? "" } : null);
 
   const refresh = async () => { const r = await api.crawl(id).catch(() => null); if (r) setCrawl(r.crawl); };
@@ -119,9 +122,10 @@ export default function Content({ b }: TabProps) {
 
       <Panel title="Content audit" action={canRun && (
         <div className="row">
+        <EngineSelect value={engine} onChange={setEngine} />
         <label className="row" style={{ gap: 8, fontSize: 13 }} title={SEMANTIC_HINT}><Switch on={semantic} onChange={setSemantic} label="Semantic review" />Semantic review</label>
         <button className="btn primary" disabled={!!busy || running || !crawl || crawl.status === "running"} title={crawl ? "" : "Crawl the site first"}
-          onClick={() => run("audit", async () => { const r = await api.startContentAudit(id, semantic); setCrawl((c) => (c ? { ...c, ...r.crawl } : c)); }, "Content analysis started")}>
+          onClick={() => run("audit", async () => { const r = await api.startContentAudit(id, semantic, engine || undefined); setCrawl((c) => (c ? { ...c, ...r.crawl } : c)); }, "Content analysis started")}>
           {running ? <><Spinner /> Analyzing…</> : <><Icon name="sparkle" size={14} />{s ? "Re-analyze content" : "Analyze every page"}</>}
         </button>
         </div>
@@ -234,14 +238,18 @@ export default function Content({ b }: TabProps) {
         </Panel>
       )}
 
-      <ComparePanel brandId={id} canRun={canRun} prefill={prefill} />
+      <ComparePanel brandId={id} canRun={canRun} prefill={prefill} onWrite={(w) => setWriteFor({ ...w, nonce: Date.now() })} />
+      <Writer brandId={id} prefill={writeFor} />
     </div>
   );
 }
 
 // ---------------- page vs top results ----------------
 
-function ComparePanel({ brandId, canRun, prefill }: { brandId: number; canRun: boolean; prefill: { keyword: string; target: string } | null }) {
+type WriteAsk = Omit<WriterPrefill, "nonce">;
+
+function ComparePanel({ brandId, canRun, prefill, onWrite }: { brandId: number; canRun: boolean; prefill: { keyword: string; target: string } | null; onWrite: (w: WriteAsk) => void }) {
+  const [engine, setEngine] = useState("");
   const { busy, run } = useAction();
   const list = useLoad(() => api.compares(brandId), [brandId]);
   const vis = useLoad(() => api.visibility(brandId).catch(() => null), [brandId]);
@@ -283,7 +291,7 @@ function ComparePanel({ brandId, canRun, prefill }: { brandId: number; canRun: b
               <Select value={form.depth} onChange={(v) => setForm({ ...form, depth: v })} options={["10", "20", "30", "50", "100"].map((d) => ({ value: d, label: `Top ${d}` }))} />
             </label>
             <button className="btn primary" style={{ height: 40 }} disabled={!!busy || running || !form.keyword.trim()} onClick={() => run("cmp", async () => {
-              const r = await api.startCompare(brandId, { keyword: form.keyword, location: form.location || undefined, target: form.target || undefined, depth: Number(form.depth), semantic: form.semantic });
+              const r = await api.startCompare(brandId, { keyword: form.keyword, location: form.location || undefined, target: form.target || undefined, depth: Number(form.depth), semantic: form.semantic, engine: engine || undefined });
               await list.reload();
               setSel(r.compare.id);
               setCur(r.compare);
@@ -291,8 +299,8 @@ function ComparePanel({ brandId, canRun, prefill }: { brandId: number; canRun: b
           </div>
         )}
 
-        {canRun && <label className="row" style={{ gap: 8, fontSize: 13 }}><Switch on={form.semantic} onChange={(v) => setForm({ ...form, semantic: v })} label="Semantic review" />
-          <span>Semantic review <span className="hint">— optional, billable: your page's entities, claims, experience and internal links, plus up to 16 competitor terms judged for offering & audience fit and intent labels for up to 6 "People also ask" questions (one extra request).</span></span></label>}
+        {canRun && <div className="row" style={{ gap: 14, alignItems: "flex-start" }}><EngineSelect value={engine} onChange={setEngine} /><label className="row" style={{ gap: 8, fontSize: 13 }}><Switch on={form.semantic} onChange={(v) => setForm({ ...form, semantic: v })} label="Semantic review" />
+          <span>Semantic review <span className="hint">— optional, billable: your page's entities, claims, experience and internal links, plus up to 16 competitor terms judged for offering & audience fit and intent labels for up to 6 "People also ask" questions (one extra request).</span></span></label></div>}
         {items.length > 0 && (
           <div className="subtabs">{items.slice(0, 12).map((c) => (
             <button key={c.id} className={`chip ${sel === c.id ? "on" : ""}`} onClick={() => setSel(c.id)}>
@@ -301,13 +309,15 @@ function ComparePanel({ brandId, canRun, prefill }: { brandId: number; canRun: b
           ))}</div>
         )}
 
-        {!cur ? (items.length === 0 && <Empty title="No comparisons yet" />) : <CompareView c={cur} />}
+        {!cur ? (items.length === 0 && <Empty title="No comparisons yet" />) : <CompareView c={cur} onWrite={onWrite} />}
       </div>
     </Panel>
   );
 }
 
-function CompareView({ c }: { c: Compare }) {
+function CompareView({ c, onWrite }: { c: Compare; onWrite: (w: WriteAsk) => void }) {
+  const { config } = useSession();
+  const canWrite = !!(config?.writers?.claude || config?.writers?.gemini);
   if (c.status === "running") {
     const label = c.phase === "search" ? "Reading Google's results…" : c.phase === "fetch" ? `Loading ${c.total} pages…` : `Analyzing pages · ${c.progress} of ${c.total}`;
     return <div className="stack"><Progress value={c.phase === "analyze" && c.total ? (c.progress / c.total) * 100 : 0} active /><div className="hint">{label}</div></div>;
@@ -328,6 +338,13 @@ function CompareView({ c }: { c: Compare }) {
         <Kpi label="Intent" value={<span style={{ fontSize: 15 }}>{cap(s.targetIntent || "—")}</span>} sub={s.dominantIntent ? `competitors: ${s.dominantIntent}` : undefined} />
       </div>
       <div className="hint">Your page: <Ext url={s.targetUrl} max={90} /> · compared {timeAgo(c.finished_at ?? c.created_at)}</div>
+      {canWrite && (
+        <div className="row wrap" style={{ gap: 8 }}>
+          {([["brief", "Write a content brief"], ["sections", "Write the missing sections"], ["improve", "Rewrite this page"], ["faq", "Write FAQs"], ["meta", "Titles & meta"]] as const).map(([k, l]) => (
+            <button key={k} className="btn sm" onClick={() => onWrite({ kind: k, keyword: c.keyword, target: s.targetUrl, location: c.geo, compareId: c.id })}><Icon name="edit" size={13} />{l}</button>
+          ))}
+        </div>
+      )}
 
       {s.recommendations.length > 0 && (
         <div className="callout"><Icon name="sparkle" /><div className="stack" style={{ gap: 6 }}>

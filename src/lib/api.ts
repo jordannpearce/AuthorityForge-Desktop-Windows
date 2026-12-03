@@ -1,5 +1,5 @@
 import type {
-  AdminBrand, AppConfig, Compare, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
+  AdminBrand, AppConfig, Compare, Draft, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
 } from "./types";
@@ -164,10 +164,15 @@ export const api = {
     request<Paged<CrawlPage>>("GET", `${B(id)}/crawl/pages${q(p)}`),
   crawlIndexSubmit: (id: number) => request<IndexSubmit>("POST", `${B(id)}/crawl/index-submit`, {}),
 
-  startContentAudit: (id: number, semantic: boolean, maxPages?: number) => request<{ crawl: CrawlRun }>("POST", `${B(id)}/crawl/content`, { maxPages, semantic }),
+  startContentAudit: (id: number, semantic: boolean, engine?: string, maxPages?: number) => request<{ crawl: CrawlRun }>("POST", `${B(id)}/crawl/content`, { maxPages, semantic, engine }),
+  write: (id: number, body: WriteRequest) => request<{ draft: Draft }>("POST", `${B(id)}/content/write`, body),
+  drafts: (id: number) => request<{ drafts: Draft[]; kinds: Record<string, string> }>("GET", `${B(id)}/content/drafts`),
+  draft: (id: number, did: number) => request<{ draft: Draft }>("GET", `${B(id)}/content/drafts/${did}`),
+  saveDraft: (id: number, did: number, body: { title?: string; output?: string }) => request<{ draft: Draft }>("PATCH", `${B(id)}/content/drafts/${did}`, body),
+  deleteDraft: (id: number, did: number) => request<unknown>("DELETE", `${B(id)}/content/drafts/${did}`),
   compares: (id: number) => request<{ compares: Compare[] }>("GET", `${B(id)}/content/compare`),
   compare: (id: number, cid: number) => request<{ compare: Compare }>("GET", `${B(id)}/content/compare/${cid}`),
-  startCompare: (id: number, body: { keyword: string; location?: string; target?: string; depth?: number; semantic?: boolean }) =>
+  startCompare: (id: number, body: { keyword: string; location?: string; target?: string; depth?: number; semantic?: boolean; engine?: string }) =>
     request<{ compare: Compare }>("POST", `${B(id)}/content/compare`, body),
 
   startSerpCrawl: (id: number, queries: string[]) => request<{ crawl: SerpCrawl }>("POST", `${B(id)}/serp-crawl`, { queries }),
