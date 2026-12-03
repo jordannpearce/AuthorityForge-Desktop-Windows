@@ -1,67 +1,71 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
-import type { Brand, BrandDraft, BusinessMatch, User } from "../lib/types";
+import type { Brand, BrandDraft, Business, City, User } from "../lib/types";
 import { useSession } from "../lib/session";
-import { Field, Modal, Spinner } from "./ui";
+import { Field, Modal, Spinner, errText } from "./ui";
 import { Icon } from "./Icon";
 
-const PROFILE_KEYS = ["facebook", "instagram", "linkedin", "x", "youtube", "tiktok", "pinterest", "yelp", "bbb", "medium", "wordpress"];
-
 const blank: BrandDraft = {
-  name: "", website: "", phone: "", address: "", city: "", region: "", postalCode: "", country: "US",
-  category: "", keywords: [], profiles: {}, placeId: "",
+  name: "", website: "", phone: "", street: "", city: "", state_iso: "", postal_code: "", country_iso: "US",
+  category: "", description: "", hide_address: false, place_id: "", cid: "", service_cities: [], proxy_location: "",
 };
 
 function fromBrand(b?: Brand): BrandDraft {
   if (!b) return { ...blank };
-  const { id: _i, ownerId: _o, createdAt: _c, updatedAt: _u, latestScore: _l, lastScanAt: _s, ...draft } = b;
-  return { ...blank, ...draft, keywords: [...(b.keywords ?? [])], profiles: { ...(b.profiles ?? {}) } };
+  return {
+    name: b.name, website: b.website, phone: b.phone, street: b.street, city: b.city, state_iso: b.state_iso, postal_code: b.postal_code,
+    country_iso: b.country_iso || "US", category: b.category, description: b.description, hide_address: b.hide_address, place_id: b.place_id,
+    cid: b.cid, latitude: b.latitude, longitude: b.longitude, rating: b.rating, reviews: b.reviews,
+    service_cities: [...(b.service_cities ?? [])], proxy_location: b.proxy_location ?? "",
+  };
 }
 
-/** Create / edit a brand. New brands start with a lookup search bar that auto-fills the form. */
+/** Create / edit a brand. New brands start with a business lookup that fills the form. */
 export function BrandForm({ brand, onClose, onSaved }: { brand?: Brand; onClose: () => void; onSaved: (b: Brand) => void }) {
-  const { user, canScan } = useSession();
+  const { isAdmin, config } = useSession();
   const [d, setD] = useState<BrandDraft>(() => fromBrand(brand));
-  const [kw, setKw] = useState((brand?.keywords ?? []).join("\n"));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [owners, setOwners] = useState<User[]>([]);
-  const [ownerId, setOwnerId] = useState("");
+  const [owner, setOwner] = useState(brand?.owner_email ?? "");
 
   useEffect(() => {
-    if (!brand && user?.role === "admin") api.users().then(setOwners).catch(() => {});
-  }, [brand, user]);
+    if (isAdmin) api.admin.users().then((r) => setOwners(r.users)).catch(() => {});
+  }, [isAdmin]);
 
   const set = <K extends keyof BrandDraft>(k: K, v: BrandDraft[K]) => setD((x) => ({ ...x, [k]: v }));
 
-  function applyMatch(m: BusinessMatch) {
+  function applyMatch(m: Business) {
     setD((x) => ({
       ...x,
-      name: m.title || x.name,
-      website: m.url || (m.domain ? `https://${m.domain}` : x.website),
+      name: m.name || x.name,
+      website: m.website || (m.domain ? `https://${m.domain}` : x.website),
       phone: m.phone || x.phone,
-      address: m.address || x.address,
+      street: m.street || x.street,
       city: m.city || x.city,
-      region: m.region || x.region,
-      postalCode: m.postalCode || x.postalCode,
-      country: m.country || x.country,
+      state_iso: m.state_iso || x.state_iso,
+      postal_code: m.postal_code || x.postal_code,
+      country_iso: m.country_iso || x.country_iso,
       category: m.category || x.category,
-      placeId: m.placeId || x.placeId,
+      place_id: m.place_id || x.place_id,
+      cid: m.cid || x.cid,
+      latitude: m.latitude ?? x.latitude,
+      longitude: m.longitude ?? x.longitude,
+      rating: m.rating ?? x.rating,
+      reviews: m.reviews ?? x.reviews,
     }));
   }
 
   async function save() {
-    if (!d.name.trim()) return setErr("Brand name is required.");
+    if (!d.name?.trim()) return setErr("Brand name is required.");
     setBusy(true);
     setErr(null);
-    const payload = { ...d, keywords: kw.split("\n").map((s) => s.trim()).filter(Boolean) };
+    const payload: BrandDraft = { ...d, ...(isAdmin && owner ? { owner_email: owner } : {}) };
     try {
-      const saved = brand
-        ? await api.updateBrand(brand.id, payload)
-        : await api.createBrand({ ...payload, ...(ownerId ? { ownerId } : {}) });
-      onSaved(saved);
+      const saved = brand ? await api.updateBrand(brand.id, payload) : await api.createBrand(payload);
+      onSaved(saved.brand);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Couldn't save the brand.");
+      setErr(errText(e, "Couldn't save the brand."));
     } finally {
       setBusy(false);
     }
@@ -74,106 +78,156 @@ export function BrandForm({ brand, onClose, onSaved }: { brand?: Brand; onClose:
         <button className="btn primary" onClick={save} disabled={busy}>{busy ? <Spinner /> : brand ? "Save changes" : "Add brand"}</button>
       </>}>
       <div className="stack-lg">
-        {!brand && canScan && <Lookup onPick={applyMatch} />}
+        {!brand && config?.businessSearch && <Lookup onPick={applyMatch} />}
         {err && <div className="callout bad">{err}</div>}
 
-        {!brand && user?.role === "admin" && owners.length > 0 && (
+        {isAdmin && owners.length > 0 && (
           <label className="field">
-            <span>Owner account</span>
-            <select className="input" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-              <option value="">Me ({user.email})</option>
-              {owners.filter((o) => o.id !== user.id).map((o) => <option key={o.id} value={o.id}>{o.name || o.email} · {o.plan}</option>)}
+            <span>Owner</span>
+            <select className="input" value={owner} onChange={(e) => setOwner(e.target.value)}>
+              <option value="">Me</option>
+              {owners.map((u) => <option key={u.id} value={u.email}>{u.name ? `${u.name} · ${u.email}` : u.email} ({u.plan})</option>)}
             </select>
           </label>
         )}
 
         <div className="grid cols-2">
-          <Field label="Brand name" value={d.name} onChange={(e) => set("name", e.target.value)} autoFocus={!!brand} />
-          <Field label="Website" placeholder="https://" value={d.website} onChange={(e) => set("website", e.target.value)} />
-          <Field label="Phone" value={d.phone} onChange={(e) => set("phone", e.target.value)} />
-          <Field label="Category" placeholder="e.g. Plumber" value={d.category} onChange={(e) => set("category", e.target.value)} />
+          <Field label="Business name" value={d.name ?? ""} onChange={(e) => set("name", e.target.value)} autoFocus={!!brand} />
+          <Field label="Website" value={d.website ?? ""} placeholder="https://" onChange={(e) => set("website", e.target.value)} />
+          <Field label="Phone" value={d.phone ?? ""} onChange={(e) => set("phone", e.target.value)} />
+          <Field label="Category" value={d.category ?? ""} placeholder="e.g. Plumber" onChange={(e) => set("category", e.target.value)} />
         </div>
-        <Field label="Street address" value={d.address} onChange={(e) => set("address", e.target.value)} />
         <div className="grid cols-4">
-          <Field label="City" value={d.city} onChange={(e) => set("city", e.target.value)} />
-          <Field label="State / region" value={d.region} onChange={(e) => set("region", e.target.value)} />
-          <Field label="Postal code" value={d.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
-          <Field label="Country" value={d.country} onChange={(e) => set("country", e.target.value)} />
+          <div style={{ gridColumn: "span 2" }}><Field label="Street address" value={d.street ?? ""} onChange={(e) => set("street", e.target.value)} /></div>
+          <Field label="City" value={d.city ?? ""} onChange={(e) => set("city", e.target.value)} />
+          <Field label="State" value={d.state_iso ?? ""} maxLength={3} placeholder="CA" onChange={(e) => set("state_iso", e.target.value.toUpperCase())} />
+          <Field label="ZIP" value={d.postal_code ?? ""} onChange={(e) => set("postal_code", e.target.value)} />
+          <Field label="Country" value={d.country_iso ?? "US"} maxLength={2} onChange={(e) => set("country_iso", e.target.value.toUpperCase())} />
+          <label className="check" style={{ gridColumn: "span 2", alignSelf: "end", paddingBottom: 10 }}>
+            <input type="checkbox" checked={!!d.hide_address} onChange={(e) => set("hide_address", e.target.checked)} /> Service-area business (hide street address)
+          </label>
         </div>
-
         <label className="field">
-          <span>AI prompts to track (one per line, optional)</span>
-          <textarea className="input" rows={3} placeholder={`e.g. Who is the best ${d.category ? d.category.toLowerCase() : "plumber"} in ${d.city || "Hayward"}?`} value={kw} onChange={(e) => setKw(e.target.value)} />
+          <span>Description</span>
+          <textarea className="input" style={{ fontFamily: "var(--font-sans)", fontSize: 13.5 }} value={d.description ?? ""}
+            placeholder="What the business does, where, and for whom. Used for citations." onChange={(e) => set("description", e.target.value)} />
         </label>
 
         <div>
-          <div className="label" style={{ marginBottom: 8 }}>Known profiles (optional)</div>
-          <div className="grid cols-2">
-            {PROFILE_KEYS.map((k) => (
-              <Field key={k} label={k === "x" ? "X (Twitter)" : k} placeholder="https://"
-                value={d.profiles[k] ?? ""} onChange={(e) => set("profiles", { ...d.profiles, [k]: e.target.value })} />
-            ))}
+          <div className="label" style={{ marginBottom: 8 }}>Service cities</div>
+          <CityPicker value={d.service_cities ?? []} state={d.state_iso} onChange={(v) => set("service_cities", v)} />
+        </div>
+
+        <div className="grid cols-2">
+          <Field label="Default check location" value={d.proxy_location ?? ""} placeholder="Oakland, CA · 94601 · 37.80,-122.27,5"
+            onChange={(e) => set("proxy_location", e.target.value)} />
+          <div className="hint" style={{ alignSelf: "end", paddingBottom: 6 }}>
+            Where ranking and AI checks run from when a keyword has no location of its own. City + state, state, ZIP,
+            GPS <span className="code">lat,lon,km</span> or <span className="code">country:GB</span>. Blank = the brand's city.
           </div>
+        </div>
+        <div className="grid cols-4">
+          <Field label="Google place ID" value={d.place_id ?? ""} onChange={(e) => set("place_id", e.target.value)} />
+          <Field label="Maps CID" value={d.cid ?? ""} onChange={(e) => set("cid", e.target.value)} />
+          <Field label="Latitude" type="number" step="any" value={d.latitude ?? ""} onChange={(e) => set("latitude", e.target.value === "" ? null : Number(e.target.value))} />
+          <Field label="Longitude" type="number" step="any" value={d.longitude ?? ""} onChange={(e) => set("longitude", e.target.value === "" ? null : Number(e.target.value))} />
         </div>
       </div>
     </Modal>
   );
 }
 
-function Lookup({ onPick }: { onPick: (m: BusinessMatch) => void }) {
-  const [q, setQ] = useState("");
-  const [items, setItems] = useState<BusinessMatch[]>([]);
-  const [open, setOpen] = useState(false);
+function Lookup({ onPick }: { onPick: (m: Business) => void }) {
+  const [text, setText] = useState("");
+  const [list, setList] = useState<Business[]>([]);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const seq = useRef(0);
+  const [err, setErr] = useState<string | null>(null);
+  const t = useRef<number>();
 
   useEffect(() => {
-    if (q.trim().length < 3) {
-      setItems([]);
+    window.clearTimeout(t.current);
+    if (text.trim().length < 3) {
+      setList([]);
       return;
     }
-    const n = ++seq.current;
-    const t = setTimeout(async () => {
+    t.current = window.setTimeout(async () => {
       setBusy(true);
       try {
-        const res = await api.lookup(q.trim());
-        if (n !== seq.current) return;
-        setItems(res);
-        setNote(res.length ? null : "No matches. Fill in the details below.");
-        setOpen(true);
+        setList((await api.businessSearch(text.trim())).results ?? []);
+        setErr(null);
       } catch (e) {
-        if (n === seq.current) setNote(e instanceof Error ? e.message : "Lookup failed.");
+        setErr(errText(e));
       } finally {
-        if (n === seq.current) setBusy(false);
+        setBusy(false);
       }
     }, 450);
-    return () => clearTimeout(t);
-  }, [q]);
+  }, [text]);
 
   return (
     <div className="panel raised" style={{ padding: 16 }}>
-      <div className="label" style={{ marginBottom: 8 }}>Find the business to auto-fill</div>
+      <div className="label" style={{ marginBottom: 8 }}>Find the business</div>
       <div className="search">
         <Icon name="search" />
-        <input className="input" placeholder="Business name, e.g. Acme Plumbing Hayward" value={q}
-          onChange={(e) => setQ(e.target.value)} onFocus={() => items.length && setOpen(true)} />
-        {busy && <span style={{ position: "absolute", right: 14, top: 15 }}><Spinner /></span>}
-        {open && items.length > 0 && (
-          <div className="dropdown">
-            {items.map((m, i) => (
-              <div key={`${m.placeId}-${i}`} className="opt" onMouseDown={() => { onPick(m); setOpen(false); setQ(m.title); }}>
-                <div className="row between">
-                  <b className="truncate">{m.title}</b>
-                  {m.reviews > 0 && <span className="faint mono" style={{ fontSize: 12 }}>★ {m.rating.toFixed(1)} · {m.reviews}</span>}
-                </div>
-                <div className="faint truncate" style={{ fontSize: 12 }}>{[m.category, m.address].filter(Boolean).join(" · ")}</div>
+        <input className="input" placeholder="Business name and city, e.g. Acme Plumbing Oakland" value={text} onChange={(e) => setText(e.target.value)} />
+        {busy && <Spinner />}
+      </div>
+      {err && <div className="hint bad" style={{ marginTop: 8 }}>{err}</div>}
+      {list.length > 0 && (
+        <div className="list" style={{ marginTop: 10, maxHeight: 240, overflow: "auto" }}>
+          {list.map((m, i) => (
+            <div key={i} className="list-item click" onClick={() => { onPick(m); setList([]); setText(""); }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{m.name}</div>
+                <div className="hint truncate">{[m.category, m.address, m.phone].filter(Boolean).join(" · ")}</div>
               </div>
-            ))}
+              {m.rating !== null && <span className="mono faint">★ {m.rating} ({m.reviews ?? 0})</span>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CityPicker({ value, onChange, state }: { value: string[]; onChange: (v: string[]) => void; state?: string }) {
+  const [text, setText] = useState("");
+  const [opts, setOpts] = useState<City[]>([]);
+  const t = useRef<number>();
+  useEffect(() => {
+    window.clearTimeout(t.current);
+    if (text.trim().length < 2) {
+      setOpts([]);
+      return;
+    }
+    t.current = window.setTimeout(() => {
+      api.cities(text.trim(), state).then((r) => setOpts(r.cities)).catch(() => setOpts([]));
+    }, 250);
+  }, [text, state]);
+  const add = (c: string) => {
+    const v = c.trim();
+    if (v && !value.includes(v) && value.length < 25) onChange([...value, v]);
+    setText("");
+    setOpts([]);
+  };
+  return (
+    <div>
+      <div className="row wrap" style={{ gap: 6, marginBottom: value.length ? 8 : 0 }}>
+        {value.map((c) => (
+          <span key={c} className="chip on">{c}
+            <button className="btn ghost sm" style={{ padding: 0, height: 16 }} onClick={() => onChange(value.filter((x) => x !== c))} aria-label={`Remove ${c}`}><Icon name="x" size={12} /></button>
+          </span>
+        ))}
+      </div>
+      <div style={{ position: "relative" }}>
+        <input className="input" placeholder="Add a city (type to search, Enter to add)" value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(opts[0]?.label ?? text); } }} />
+        {opts.length > 0 && (
+          <div className="dropdown">
+            {opts.map((o) => <div key={o.label} className="opt" onMouseDown={() => add(o.label)}>{o.label}</div>)}
           </div>
         )}
       </div>
-      {note && <div className="faint" style={{ fontSize: 12, marginTop: 8 }}>{note}</div>}
     </div>
   );
 }

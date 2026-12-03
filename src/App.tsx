@@ -6,7 +6,7 @@ import { Shell } from "./components/Shell";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Brands from "./pages/Brands";
-import BrandDetail from "./pages/BrandDetail";
+import BrandDetail from "./pages/brand/BrandDetail";
 import Admin from "./pages/Admin";
 import Settings from "./pages/Settings";
 

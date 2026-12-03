@@ -1,6 +1,6 @@
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState,
-  type ReactNode, type InputHTMLAttributes,
+  type ReactNode, type InputHTMLAttributes, type CSSProperties,
 } from "react";
 import { grade, gradeLabel } from "../lib/format";
 import { Icon } from "./Icon";
@@ -191,4 +191,88 @@ export function ErrorNote({ text, onRetry }: { text: string; onRetry?: () => voi
 
 export function PageLoader() {
   return <div className="empty"><Spinner /></div>;
+}
+
+// ---------- v2 helpers ----------
+
+export function Kpi({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="kpi">
+      <div className="label">{label}</div>
+      <div className="v">{value}</div>
+      {sub !== undefined && <div className="s">{sub}</div>}
+    </div>
+  );
+}
+
+export function Progress({ value, active }: { value?: number; active?: boolean }) {
+  const indeterminate = active && (value === undefined || value <= 0);
+  return (
+    <div className={`progress-strip ${indeterminate ? "indeterminate" : ""}`}>
+      <i style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%` }} />
+    </div>
+  );
+}
+
+export function Pager({ total, limit, offset, onChange }: { total: number; limit: number; offset: number; onChange: (o: number) => void }) {
+  if (total <= limit) return total > 0 ? <div className="pager">{total.toLocaleString()} rows</div> : null;
+  return (
+    <div className="pager">
+      <span>{(offset + 1).toLocaleString()}–{Math.min(total, offset + limit).toLocaleString()} of {total.toLocaleString()}</span>
+      <button className="btn sm" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}>Prev</button>
+      <button className="btn sm" disabled={offset + limit >= total} onClick={() => onChange(offset + limit)}>Next</button>
+    </div>
+  );
+}
+
+/** Tri-state check mark: true / false / unknown. */
+export function Tri({ v, yes = "Yes", no = "No", unknown = "—" }: { v: boolean | null | undefined; yes?: string; no?: string; unknown?: string }) {
+  if (v === true) return <Pill tone="good" dot>{yes}</Pill>;
+  if (v === false) return <Pill tone="bad" dot>{no}</Pill>;
+  return <span className="faint">{unknown}</span>;
+}
+
+/** Poll fn every `ms` while `active` is true. */
+export function usePoll(active: boolean, fn: () => void | Promise<void>, ms = 3000) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => void ref.current(), ms);
+    return () => clearInterval(t);
+  }, [active, ms]);
+}
+
+export function errText(e: unknown, fallback = "Something went wrong.") {
+  return e instanceof Error ? e.message : fallback;
+}
+
+/** Run an async action with busy state + toast on error. */
+export function useAction() {
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = useCallback(async <T,>(key: string, fn: () => Promise<T>, ok?: string | ((r: T) => string)) => {
+    setBusy(key);
+    try {
+      const r = await fn();
+      if (ok) toast(typeof ok === "function" ? ok(r) : ok);
+      return r;
+    } catch (e) {
+      toast(errText(e), "bad");
+      return undefined;
+    } finally {
+      setBusy(null);
+    }
+  }, [toast]);
+  return { busy, run };
+}
+
+export function Select({ value, onChange, options, className = "", style }: {
+  value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; className?: string; style?: CSSProperties;
+}) {
+  return (
+    <select className={`input ${className}`} style={style} value={value} onChange={(e) => onChange(e.target.value)}>
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  );
 }

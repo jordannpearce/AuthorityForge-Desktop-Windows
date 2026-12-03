@@ -1,5 +1,7 @@
 import type {
-  Brand, BrandDraft, BusinessMatch, Dashboard, Module, PlanPrice, Scan, User,
+  AdminBrand, AppConfig, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
+  CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
+  Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
 } from "./types";
 import { secureStore } from "./secure";
 
@@ -43,59 +45,170 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function raw(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(apiUrl() + path, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    res = await fetch(apiUrl() + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, "Can't reach AuthorityForge. Check your internet connection.");
   }
-  const text = await res.text();
-  let data: unknown = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    /* non-JSON error page */
-  }
   if (!res.ok) {
+    const text = await res.text();
+    let msg = `Request failed (${res.status}).`;
+    try {
+      msg = (JSON.parse(text) as { error?: string }).error ?? msg;
+    } catch {
+      /* non-JSON error */
+    }
     if (res.status === 401 && path !== "/v1/auth/login") onUnauthorized?.();
-    const msg = (data as { error?: string } | null)?.error ?? `Request failed (${res.status}).`;
     throw new ApiError(res.status, msg);
   }
-  return data as T;
+  return res;
 }
 
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await raw(method, path, body);
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+/** Fetch an authenticated file and hand it to the browser/WebView download flow. */
+export async function download(path: string, fallbackName: string) {
+  const res = await raw("GET", path);
+  const disp = res.headers.get("Content-Disposition") ?? "";
+  const name = /filename="?([^";]+)"?/i.exec(disp)?.[1] ?? fallbackName;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+const shotCache = new Map<number, Promise<string>>();
+/** Screenshot as an object URL (shots need the auth header). */
+export function shotUrl(id: number): Promise<string> {
+  let p = shotCache.get(id);
+  if (!p) {
+    p = raw("GET", `/v1/shots/${id}`).then((r) => r.blob()).then((b) => URL.createObjectURL(b));
+    p.catch(() => shotCache.delete(id));
+    shotCache.set(id, p);
+  }
+  return p;
+}
+
+const q = (params: Record<string, string | number | boolean | undefined | null>) => {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") s.set(k, String(v));
+  const str = s.toString();
+  return str ? `?${str}` : "";
+};
+
+type Paged<T> = { total: number; items: T[] };
+const B = (id: number) => `/v1/brands/${id}`;
+
 export const api = {
-  login: (email: string, password: string) =>
-    request<{ token: string; user: User }>("POST", "/v1/auth/login", { email, password }),
-  me: () => request<{ user: User; canScan: boolean }>("GET", "/v1/me"),
-  changePassword: (current: string, next: string) =>
-    request<{ ok: boolean }>("POST", "/v1/me/password", { current, next }),
-  plans: () => request<PlanPrice[]>("GET", "/v1/plans"),
+  // account
+  login: (email: string, password: string) => request<Me & { token: string }>("POST", "/v1/auth/login", { email, password }),
+  me: () => request<Me>("GET", "/v1/me"),
+  changePassword: (current: string, next: string) => request<{ ok: boolean; token: string }>("POST", "/v1/me/password", { current, next }),
+  config: () => request<AppConfig>("GET", "/v1/config"),
+  plans: () => request<Plan[]>("GET", "/v1/plans"),
   dashboard: () => request<Dashboard>("GET", "/v1/dashboard"),
+  businessSearch: (text: string) => request<{ results: Business[] }>("GET", `/v1/business-search${q({ q: text })}`),
+  cities: (text: string, state?: string) => request<{ cities: City[] }>("GET", `/v1/cities${q({ q: text, state })}`),
 
-  lookup: (q: string) => request<BusinessMatch[]>("GET", `/v1/lookup?q=${encodeURIComponent(q)}`),
-  brands: (all = false) => request<Brand[]>("GET", `/v1/brands${all ? "?all=1" : ""}`),
-  brand: (id: string) => request<Brand>("GET", `/v1/brands/${id}`),
-  createBrand: (b: Partial<BrandDraft> & { ownerId?: string }) => request<Brand>("POST", "/v1/brands", b),
-  updateBrand: (id: string, b: Partial<BrandDraft>) => request<Brand>("PATCH", `/v1/brands/${id}`, b),
-  deleteBrand: (id: string) => request<{ ok: boolean }>("DELETE", `/v1/brands/${id}`),
+  // own API keys
+  keys: () => request<{ allowed: boolean; providers?: KeyProvider[]; keys?: KeyStatus[] }>("GET", "/v1/me/keys"),
+  saveKey: (provider: string, fields: Record<string, string>) => request<{ keys: KeyStatus[] }>("PUT", `/v1/me/keys/${provider}`, fields),
+  toggleKey: (provider: string, enabled: boolean) => request<unknown>("PATCH", `/v1/me/keys/${provider}`, { enabled }),
+  deleteKey: (provider: string) => request<unknown>("DELETE", `/v1/me/keys/${provider}`),
+  testKey: (provider: string) => request<{ ok: boolean; message: string }>("POST", `/v1/me/keys/${provider}/test`),
 
-  brandScans: (id: string, limit = 20) => request<Scan[]>("GET", `/v1/brands/${id}/scans?limit=${limit}`),
-  startScan: (id: string, modules: Module[]) => request<Scan>("POST", `/v1/brands/${id}/scans`, { modules }),
-  scan: (id: string) => request<Scan>("GET", `/v1/scans/${id}`),
+  // brands
+  brands: (all = false) => request<{ brands: Brand[] }>("GET", `/v1/brands${all ? "?all=1" : ""}`),
+  brand: (id: number) => request<BrandBundle>("GET", B(id)),
+  createBrand: (b: BrandDraft) => request<{ brand: Brand }>("POST", "/v1/brands", b),
+  updateBrand: (id: number, b: BrandDraft) => request<{ brand: Brand }>("PATCH", B(id), b),
+  deleteBrand: (id: number) => request<{ ok: boolean }>("DELETE", B(id)),
 
-  users: () => request<User[]>("GET", "/v1/admin/users"),
-  createUser: (u: Partial<User> & { password?: string }) =>
-    request<{ user: User; temporaryPassword?: string }>("POST", "/v1/admin/users", u),
-  updateUser: (id: string, u: Partial<User> & { password?: string }) =>
-    request<User>("PATCH", `/v1/admin/users/${id}`, u),
-  updatePlan: (p: PlanPrice) => request<PlanPrice>("PUT", `/v1/admin/plans/${p.plan}`, p),
+  runCheck: (id: number) => request<{ audit: Audit; result: CheckResult }>("POST", `${B(id)}/check`),
+
+  startScan: (id: number) => request<{ scan: Scan }>("POST", `${B(id)}/scan`),
+  scan: (id: number) => request<{ scan: Scan | null }>("GET", `${B(id)}/scan`),
+  pullLinks: (id: number) => request<{ added: number; citations: number }>("POST", `${B(id)}/scan/pull-links`),
+  orderCitations: (id: number, body: { package: string; subCategoryId?: number; description?: string; notes?: string }) =>
+    request<{ order: Order; note: string }>("POST", `${B(id)}/citations`, body),
+  syncCitations: (id: number) => request<{ sync: { total: number; live: number; pending: number } }>("POST", `${B(id)}/citations/sync`),
+  listingCategories: (text: string) => request<{ categories: { id: number; name: string; label?: string }[] }>("GET", `/v1/listing-categories${q({ q: text })}`),
+  requestProperty: (id: number, kind: string, notes: string) => request<{ property: Property }>("POST", `${B(id)}/properties`, { kind, notes }),
+
+  footprint: (id: number) => request<{ footprint: Footprint }>("POST", `${B(id)}/footprint`),
+
+  startBacklinks: (id: number) => request<{ check: BacklinkCheck }>("POST", `${B(id)}/backlinks`),
+  backlinks: (id: number) => request<{ check: BacklinkCheck | null }>("GET", `${B(id)}/backlinks`),
+  backlinkRows: (id: number, p: { q?: string; type?: string; sort?: string; limit?: number; offset?: number }) =>
+    request<Paged<Backlink>>("GET", `${B(id)}/backlinks/links${q(p)}`),
+  referringDomains: (id: number, p: { q?: string; limit?: number; offset?: number }) =>
+    request<Paged<RefDomain>>("GET", `${B(id)}/backlinks/domains${q(p)}`),
+
+  startCrawl: (id: number, body: { maxPages?: number; indexCheck?: boolean }) => request<{ crawl: CrawlRun }>("POST", `${B(id)}/crawl`, body),
+  crawl: (id: number) => request<{ crawl: CrawlRun | null }>("GET", `${B(id)}/crawl`),
+  crawlPages: (id: number, p: { q?: string; problem?: string; indexed?: string; status?: string; sort?: string; limit?: number; offset?: number }) =>
+    request<Paged<CrawlPage>>("GET", `${B(id)}/crawl/pages${q(p)}`),
+  crawlIndexSubmit: (id: number) => request<IndexSubmit>("POST", `${B(id)}/crawl/index-submit`, {}),
+
+  startSerpCrawl: (id: number, queries: string[]) => request<{ crawl: SerpCrawl }>("POST", `${B(id)}/serp-crawl`, { queries }),
+  serpCrawl: (id: number) => request<{ crawl: SerpCrawl | null }>("GET", `${B(id)}/serp-crawl`),
+
+  visibility: (id: number) => request<Visibility>("GET", `${B(id)}/visibility`),
+  saveQueries: (id: number, body: { serp: string[]; ai: string[]; serviceCities?: string[]; proxyLocation?: string }) =>
+    request<Visibility>("PUT", `${B(id)}/visibility/queries`, body),
+  runVisibility: (id: number, body: { kind?: string; engines?: string[]; queryIds?: number[]; location?: string }) =>
+    request<{ queued: number }>("POST", `${B(id)}/visibility/run`, body),
+  history: (id: number, qid: number) => request<{ checks: RankCheck[] }>("GET", `${B(id)}/visibility/history/${qid}`),
+
+  links: (id: number, group?: string) => request<LinksResponse>("GET", `${B(id)}/links${q({ group })}`),
+  syncLinks: (id: number, force = false) => request<LinksResponse & { collected: number; checked: number }>("POST", `${B(id)}/links/sync${force ? "?force=1" : ""}`),
+  addLinks: (id: number, urls: string[], label: string) => request<{ added: number }>("POST", `${B(id)}/links`, { urls, label }),
+  indexCheckLinks: (id: number, ids: number[], force = false) => request<{ checked: number; indexed: number; skipped: number }>("POST", `${B(id)}/links/index-check`, { ids, force }),
+  deleteLink: (id: number, linkId: number) => request<unknown>("DELETE", `${B(id)}/links/${linkId}`),
+
+  shares: (id: number) => request<{ shares: Share[] }>("GET", `${B(id)}/report/shares`),
+  createShare: (id: number, days: number) => request<{ share: Share }>("POST", `${B(id)}/report/shares`, { days }),
+  revokeShare: (id: number, sid: number) => request<unknown>("DELETE", `${B(id)}/report/shares/${sid}`),
+  emailReport: (id: number, body: { to: string[]; message: string; link: boolean; days: number }) =>
+    request<{ sent: number; link: string }>("POST", `${B(id)}/report/email`, body),
+
+  // admin
+  admin: {
+    overview: () => request<{ stats: Record<string, number>; orders: Order[]; properties: Property[] }>("GET", "/v1/admin/overview"),
+    updateOrder: (id: number, body: { status?: string; notes?: string }) => request<{ order: Order }>("PATCH", `/v1/admin/orders/${id}`, body),
+    preflight: (id: number) => request<{ preflight: Preflight }>("GET", `/v1/admin/orders/${id}/preflight`),
+    submitOrder: (id: number, body: { subCategoryId?: number; description?: string }) => request<{ order: Order }>("POST", `/v1/admin/orders/${id}/submit`, body),
+    updateProperty: (id: number, body: { status?: string; url?: string; notes?: string }) => request<{ property: Property }>("PATCH", `/v1/admin/properties/${id}`, body),
+    users: () => request<{ users: User[]; plans: string[] }>("GET", "/v1/admin/users"),
+    createUser: (body: Partial<User> & { password?: string; paidUntil?: string }) => request<{ user: User; tempPassword?: string }>("POST", "/v1/admin/users", body),
+    updateUser: (id: string, body: Record<string, unknown>) => request<{ user: User; tempPassword?: string }>("PATCH", `/v1/admin/users/${id}`, body),
+    deleteUser: (id: string) => request<unknown>("DELETE", `/v1/admin/users/${id}`),
+    plans: () => request<{ plans: Plan[]; caps: { Key: string; Label: string }[] }>("GET", "/v1/admin/plans"),
+    updatePlan: (key: string, body: Partial<Plan>) => request<{ plan: Plan }>("PUT", `/v1/admin/plans/${key}`, body),
+    brands: () => request<{ brands: AdminBrand[] }>("GET", "/v1/admin/brands"),
+    brandLinks: (id: number, group?: string) => request<LinksResponse>("GET", `/v1/admin/brands/${id}/links${q({ group })}`),
+    pullCitations: (id: number) => request<{ added: number }>("POST", `/v1/admin/brands/${id}/pull-citations`),
+    indexCheck: (id: number, ids: number[], force = false) => request<{ checked: number; indexed: number }>("POST", `/v1/admin/brands/${id}/index-check`, { ids, force }),
+    indexBrand: (id: number, body: { ids: number[]; campaign?: string; dripfeed?: number }) => request<IndexSubmit>("POST", `/v1/admin/brands/${id}/index`, body),
+    indexUrls: (body: { text: string; campaign?: string; dripfeed?: number }) => request<IndexSubmit & { count: number }>("POST", "/v1/admin/index/urls", body),
+    checkUrls: (text: string) => request<{ results: { url: string; indexed: boolean | null; match: string }[] }>("POST", "/v1/admin/index/check-urls", { text }),
+    batches: () => request<{ batches: IndexBatch[] }>("GET", "/v1/admin/index/batches"),
+    queue: (status = "queued") => request<{ links: QueueLink[] }>("GET", `/v1/admin/index-queue${q({ status })}`),
+    queueMark: (ids: number[], status: string) => request<{ updated: number }>("POST", "/v1/admin/index-queue/mark", { ids, status }),
+    queueSend: (body: { ids: number[]; campaign?: string; dripfeed?: number }) => request<IndexSubmit>("POST", "/v1/admin/index-queue/send", body),
+  },
 };

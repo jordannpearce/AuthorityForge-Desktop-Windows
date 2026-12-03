@@ -54,15 +54,18 @@ export function gradeLabel(score: number) {
   return "Unproven";
 }
 
-export const SURFACE_LABEL: Record<string, string> = {
-  ai_overview: "AI Overview",
-  ai_mode: "AI Mode",
-  gemini: "Gemini",
-};
+export function fmtPrice(p: number | null | undefined, period = "mo") {
+  if (p === null || p === undefined) return "Custom";
+  return `$${p.toLocaleString("en-US")}/${period}`;
+}
 
-export const PLATFORM_LABEL: Record<string, string> = {
-  facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", x: "X (Twitter)",
-  youtube: "YouTube", tiktok: "TikTok", pinterest: "Pinterest",
+export function pct(n: number, d: number) {
+  return d > 0 ? Math.round((n / d) * 100) : 0;
+}
+
+export const KIND_LABEL: Record<string, string> = {
+  owned: "Your site", website: "Your site", social: "Social", video: "Video", web2: "Web 2.0", directory: "Directory",
+  microsite: "Microsite", mention: "Mention", other: "Other",
 };
 
 export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);

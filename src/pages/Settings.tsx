@@ -4,10 +4,13 @@ import { useSession } from "../lib/session";
 import { useTheme, type ThemePref } from "../lib/theme";
 import { appVersion } from "../lib/secure";
 import { cap } from "../lib/format";
-import { Field, Panel, Spinner, useToast } from "../components/ui";
+import { Field, Panel, Pill, Spinner, Switch, useAction, useLoad, useToast } from "../components/ui";
+import { Icon } from "../components/Icon";
+import { timeAgo } from "../lib/format";
+import type { KeyProvider, KeyStatus } from "../lib/types";
 
 export default function Settings() {
-  const { user, signOut } = useSession();
+  const { user, plan, signOut, replaceToken, can, refresh } = useSession();
   const { pref, setPref } = useTheme();
   const toast = useToast();
   const [cur, setCur] = useState("");
@@ -21,7 +24,8 @@ export default function Settings() {
   async function changePw() {
     setBusy(true);
     try {
-      await api.changePassword(cur, next);
+      const r = await api.changePassword(cur, next);
+      if (r.token) await replaceToken(r.token);
       setCur("");
       setNext("");
       toast("Password updated");
@@ -56,18 +60,20 @@ export default function Settings() {
         <Panel title="Account">
           <div className="grid cols-2" style={{ marginBottom: 16 }}>
             <div><div className="label">Email</div><div style={{ marginTop: 4 }}>{user?.email}</div></div>
-            <div><div className="label">Plan</div><div style={{ marginTop: 4 }}>{user?.role === "admin" ? "Admin" : cap(user?.plan ?? "")}</div></div>
+            <div><div className="label">Plan</div><div style={{ marginTop: 4 }}>{user?.role === "admin" ? "Admin" : plan?.name ?? cap(user?.plan ?? "")}</div></div>
           </div>
           <hr className="divider" />
           <div className="grid cols-2">
             <Field label="Current password" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
-            <Field label="New password" type="password" autoComplete="new-password" placeholder="At least 10 characters" value={next} onChange={(e) => setNext(e.target.value)} />
+            <Field label="New password" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={next} onChange={(e) => setNext(e.target.value)} />
           </div>
           <div className="row" style={{ marginTop: 14, justifyContent: "space-between" }}>
             <button className="btn danger" onClick={() => void signOut()}>Sign out</button>
-            <button className="btn primary" disabled={busy || !cur || next.length < 10} onClick={changePw}>{busy ? <Spinner /> : "Change password"}</button>
+            <button className="btn primary" disabled={busy || !cur || next.length < 8} onClick={changePw}>{busy ? <Spinner /> : "Change password"}</button>
           </div>
         </Panel>
+
+        {can("own_keys") && <ApiConnections onChange={() => void refresh()} />}
 
         {user?.role === "admin" && (
           <Panel title="Server (advanced)">
@@ -86,6 +92,68 @@ export default function Settings() {
           <span className="mono">v{version}</span>
         </div>
       </div>
+    </div>
+  );
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  apiToken: "API token", serpZone: "SERP API zone name", browserUser: "Browser API username", browserPass: "Browser API password",
+  resiUser: "Residential proxy username", resiPass: "Residential proxy password", geminiDataset: "Gemini dataset ID", grokDataset: "Grok dataset ID",
+  login: "API login", password: "API password", apiKey: "API key",
+};
+const SECRET = new Set(["apiToken", "browserPass", "resiPass", "password", "apiKey"]);
+
+/** Bring-your-own provider accounts. The only screen that names the providers. */
+function ApiConnections({ onChange }: { onChange: () => void }) {
+  const { data, reload, loading } = useLoad(() => api.keys());
+  const [open, setOpen] = useState<string | null>(null);
+  if (loading && !data) return <Panel title="Your API connections"><Spinner /></Panel>;
+  if (!data?.allowed) return null;
+  const status = new Map((data.keys ?? []).map((k) => [k.provider, k]));
+  return (
+    <Panel title="Your API connections">
+      <p className="muted" style={{ marginTop: 0 }}>Connect your own provider accounts and AuthorityForge will use them for your checks instead of ours. Keys are encrypted on the server and never shown again.</p>
+      <div className="list">
+        {(data.providers ?? []).map((p) => (
+          <ProviderRow key={p.id} p={p} k={status.get(p.id)} open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} onChange={async () => { await reload(); onChange(); }} />
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+function ProviderRow({ p, k, open, onToggle, onChange }: { p: KeyProvider; k?: KeyStatus; open: boolean; onToggle: () => void; onChange: () => Promise<void> }) {
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const { busy, run } = useAction();
+  const fields = [...p.fields, ...p.optional];
+  return (
+    <div style={{ padding: "12px 0", borderBottom: "1px solid var(--border)" }}>
+      <div className="row between">
+        <div style={{ minWidth: 0 }}>
+          <div className="row" style={{ gap: 8 }}><b>{p.name}</b>{k?.connected ? (k.testedOk === false ? <Pill tone="bad">Test failed</Pill> : <Pill tone="good" dot>Connected</Pill>) : <Pill>Not connected</Pill>}</div>
+          <div className="hint">{p.use}</div>
+          {k?.connected && <div className="hint mono">{k.hint}{k.testedAt ? ` · tested ${timeAgo(k.testedAt)}` : ""}</div>}
+        </div>
+        <div className="row">
+          {k?.connected && <Switch on={k.enabled} label="Use this connection" onChange={(v) => void run("t", async () => { await api.toggleKey(p.id, v); await onChange(); })} />}
+          <button className="btn sm" onClick={onToggle}>{k?.connected ? "Update" : "Connect"}</button>
+        </div>
+      </div>
+      {open && (
+        <div className="stack" style={{ marginTop: 12 }}>
+          <div className="grid cols-2">
+            {fields.map((f) => (
+              <Field key={f} label={`${FIELD_LABEL[f] ?? f}${p.optional.includes(f) ? " (optional)" : ""}`} type={SECRET.has(f) ? "password" : "text"} autoComplete="off"
+                value={vals[f] ?? ""} onChange={(e) => setVals((v) => ({ ...v, [f]: e.target.value }))} />
+            ))}
+          </div>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            {k?.connected && <button className="btn ghost" disabled={!!busy} onClick={() => run("d", async () => { await api.deleteKey(p.id); await onChange(); onToggle(); }, "Disconnected")}><Icon name="trash" size={13} />Disconnect</button>}
+            {k?.connected && <button className="btn" disabled={!!busy} onClick={() => run("test", async () => { const r = await api.testKey(p.id); await onChange(); if (!r.ok) throw new Error(r.message || "Test failed."); return r; }, (r) => r.message || "Connection works")}>{busy === "test" ? <Spinner /> : "Test"}</button>}
+            <button className="btn primary" disabled={!!busy || p.fields.some((f) => !vals[f])} onClick={() => run("s", async () => { await api.saveKey(p.id, vals); setVals({}); await onChange(); }, "Saved")}>{busy === "s" ? <Spinner /> : "Save"}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

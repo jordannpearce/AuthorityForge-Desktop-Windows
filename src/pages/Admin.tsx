@@ -1,225 +1,470 @@
 import { useState } from "react";
 import { api } from "../lib/api";
 import { useSession } from "../lib/session";
-import type { Plan, PlanPrice, User } from "../lib/types";
-import { cap, fmtDate, fmtMoney, timeAgo } from "../lib/format";
-import { ErrorNote, Field, Modal, PageLoader, Panel, Pill, Spinner, Switch, Tabs, useLoad, useToast } from "../components/ui";
+import { cap, fmtDate, fmtPrice, timeAgo } from "../lib/format";
+import type { Order, Plan, Preflight, Property, User } from "../lib/types";
+import { Empty, ErrorNote, Field, Kpi, Modal, PageLoader, Panel, Pill, Select, Spinner, Switch, Tabs, Tri, useAction, useLoad } from "../components/ui";
 import { Icon } from "../components/Icon";
+import { Ext } from "./brand/common";
+
+type Tab = "work" | "users" | "plans" | "indexing";
 
 export default function Admin() {
-  const [tab, setTab] = useState<"users" | "plans">("users");
+  const [tab, setTab] = useState<Tab>("work");
   return (
     <div className="page">
       <div className="page-head">
         <div>
           <div className="label">Admin</div>
-          <h1 style={{ marginTop: 6 }}>Accounts &amp; <span className="serif">plans</span></h1>
-          <p>Accounts are invite-only — only admins can create them.</p>
+          <h1 style={{ marginTop: 6 }}>Run the <span className="serif">forge</span></h1>
         </div>
       </div>
-      <Tabs tabs={[{ id: "users", label: "Users" }, { id: "plans", label: "Plans & pricing" }]} value={tab} onChange={setTab} />
-      {tab === "users" ? <Users /> : <Plans />}
+      <Tabs tabs={[{ id: "work", label: "Orders & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
+      {tab === "work" && <Work />}
+      {tab === "users" && <Users />}
+      {tab === "plans" && <Plans />}
+      {tab === "indexing" && <Indexing />}
     </div>
   );
 }
+
+// ---------------- orders & properties ----------------
+
+function Work() {
+  const { config } = useSession();
+  const { data, error, loading, reload } = useLoad(() => api.admin.overview());
+  const { busy, run } = useAction();
+  const [pre, setPre] = useState<Order | null>(null);
+  const [prop, setProp] = useState<Property | null>(null);
+  if (loading && !data) return <PageLoader />;
+  if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
+  if (!data) return null;
+  const s = data.stats;
+  return (
+    <div className="stack-lg">
+      <div className="kpis">
+        <Kpi label="Users" value={s.users} /><Kpi label="Brands" value={s.brands} /><Kpi label="Checks (24h)" value={s.checks24h} />
+        <Kpi label="Open orders" value={s.openOrders} /><Kpi label="Open properties" value={s.openProperties} /><Kpi label="Index queue" value={s.indexQueue} />
+        <Kpi label="Crawls running" value={s.crawlsRunning} />
+      </div>
+      <Panel title="Citation orders">
+        {!data.orders.length ? <Empty title="No orders yet" /> : (
+          <div className="table-wrap">
+            <table className="table compact">
+              <thead><tr><th>Brand</th><th>Customer</th><th>Package</th><th>Status</th><th className="num">Live</th><th>Ordered</th><th /></tr></thead>
+              <tbody>{data.orders.map((o) => (
+                <tr key={o.id}>
+                  <td><b>{o.brand_name}</b><div className="hint">{o.website}</div></td>
+                  <td className="muted">{o.user_email}</td>
+                  <td>{config?.citationPackages[o.package] ?? o.package}</td>
+                  <td><Pill tone={o.status === "live" ? "good" : o.status === "failed" ? "bad" : "warn"}>{cap(o.status)}</Pill>{o.error && <div className="hint bad">{o.error}</div>}</td>
+                  <td className="num">{o.live_count ?? "—"}{o.site_count ? `/${o.site_count}` : ""}</td>
+                  <td>{fmtDate(o.created_at)}</td>
+                  <td className="row" style={{ justifyContent: "flex-end" }}>
+                    {(o.status === "queued" || o.status === "failed") && <button className="btn primary sm" onClick={() => setPre(o)}>Review & submit</button>}
+                    <Select value={o.status} style={{ width: 120 }} onChange={(v) => run("st", async () => { await api.admin.updateOrder(o.id, { status: v }); await reload(); }, "Order updated")}
+                      options={["queued", "submitted", "live", "failed", "cancelled"].map((x) => ({ value: x, label: cap(x) }))} />
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+      <Panel title="Branded property queue">
+        {!data.properties.length ? <Empty title="No property requests" /> : (
+          <div className="table-wrap">
+            <table className="table compact">
+              <thead><tr><th>Brand</th><th>Type</th><th>Status</th><th>URL</th><th>Requested</th><th /></tr></thead>
+              <tbody>{data.properties.map((p) => (
+                <tr key={p.id}>
+                  <td><b>{p.brand_name}</b><div className="hint">{p.user_email}</div></td>
+                  <td>{config?.propertyKinds[p.kind] ?? p.kind}{p.notes && <div className="hint">{p.notes}</div>}</td>
+                  <td><Pill tone={p.status === "live" ? "good" : p.status === "cancelled" ? "bad" : "warn"}>{cap(p.status)}</Pill></td>
+                  <td>{p.url ? <Ext url={p.url} max={36} /> : "—"}</td>
+                  <td>{fmtDate(p.created_at)}</td>
+                  <td><button className="btn sm" onClick={() => setProp(p)}>Update</button></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+      {busy && <span />}
+      {pre && <SubmitOrder order={pre} onClose={() => setPre(null)} onDone={() => { setPre(null); void reload(); }} />}
+      {prop && <EditProperty p={prop} onClose={() => setProp(null)} onDone={() => { setProp(null); void reload(); }} />}
+    </div>
+  );
+}
+
+function SubmitOrder({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: () => void }) {
+  const { data, loading, error } = useLoad(() => api.admin.preflight(order.id), [order.id]);
+  const [desc, setDesc] = useState<string | null>(null);
+  const [cat, setCat] = useState("");
+  const { busy, run } = useAction();
+  const p: Preflight | undefined = data?.preflight;
+  const description = desc ?? p?.description ?? "";
+  return (
+    <Modal wide title={<>Submit order · <span className="serif">{order.brand_name}</span></>} onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!busy || !p?.configured || (p?.missing.length ?? 0) > 0} onClick={() => run("go", async () => {
+        await api.admin.submitOrder(order.id, { subCategoryId: Number(cat) || p?.subCategoryId || undefined, description });
+        onDone();
+      }, "Order submitted")}>{busy ? <Spinner /> : "Submit to directories"}</button>
+    </>}>
+      {loading ? <PageLoader /> : error ? <ErrorNote text={error} /> : p && (
+        <div className="stack-lg">
+          {!p.configured && <div className="callout warn">Citation publishing isn't connected.</div>}
+          {p.missing.length > 0 && <div className="callout bad"><Icon name="alert" />Missing before submitting: {p.missing.join(", ")}</div>}
+          <div className="kpis">
+            <Kpi label="Sites" value={p.sites} sub={`of ${p.planSites} on the plan`} />
+            <Kpi label="Category" value={<span style={{ fontSize: 15 }}>{p.category || "—"}</span>} sub={p.subCategoryId ? `#${p.subCategoryId}` : "not set"} />
+            <Kpi label="Location" value={p.existing ? "Update" : "New"} />
+          </div>
+          {!p.subCategoryId && <Field label="Category ID" value={cat} onChange={(e) => setCat(e.target.value)} placeholder="Sub-category id" />}
+          <label className="field"><span>Description ({description.length} chars)</span>
+            <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 140 }} value={description} onChange={(e) => setDesc(e.target.value)} />
+          </label>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function EditProperty({ p, onClose, onDone }: { p: Property; onClose: () => void; onDone: () => void }) {
+  const [status, setStatus] = useState(p.status);
+  const [url, setUrl] = useState(p.url);
+  const [notes, setNotes] = useState(p.notes);
+  const { busy, run } = useAction();
+  return (
+    <Modal title="Update property" onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!busy} onClick={() => run("s", async () => { await api.admin.updateProperty(p.id, { status, url, notes }); onDone(); }, "Saved")}>{busy ? <Spinner /> : "Save"}</button>
+    </>}>
+      <div className="stack">
+        <Select value={status} onChange={setStatus} options={["requested", "building", "live", "cancelled"].map((x) => ({ value: x, label: cap(x) }))} />
+        <Field label="Live URL (adds it to the brand's links)" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+        <label className="field"><span>Notes</span><textarea className="input" style={{ fontFamily: "var(--font-sans)" }} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------- users ----------------
 
 function Users() {
-  const toast = useToast();
   const { user: me } = useSession();
-  const { data, setData, error, loading, reload } = useLoad(() => api.users());
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<User | null>(null);
+  const { data, error, loading, reload } = useLoad(() => api.admin.users());
+  const [editing, setEditing] = useState<User | "new" | null>(null);
+  const [temp, setTemp] = useState<{ email: string; pw: string } | null>(null);
   const [q, setQ] = useState("");
-
-  async function patch(u: User, change: Partial<User>) {
-    try {
-      const nu = await api.updateUser(u.id, change);
-      setData((xs) => xs?.map((x) => (x.id === nu.id ? nu : x)) ?? null);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Update failed.", "bad");
-    }
-  }
-
   if (loading && !data) return <PageLoader />;
-  if (error) return <ErrorNote text={error} onRetry={reload} />;
-  const list = (data ?? []).filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase()));
-
+  if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
+  if (!data) return null;
+  const list = data.users.filter((u) => !q || `${u.email} ${u.name}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <>
-      <Panel title={<div className="search" style={{ width: 320 }}><Icon name="search" /><input className="input" style={{ height: 36, fontSize: 13 }} placeholder="Search users" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
-        action={<button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} />New user</button>}>
-        <table className="table">
-          <thead><tr><th>User</th><th>Plan</th><th>Role</th><th>Paid</th><th>Status</th><th>Last sign-in</th><th /></tr></thead>
-          <tbody>
-            {list.map((u) => (
-              <tr key={u.id}>
-                <td>
-                  <div style={{ fontWeight: 600 }}>{u.name || "—"}</div>
-                  <div className="faint" style={{ fontSize: 12 }}>{u.email}</div>
-                </td>
-                <td>
-                  <select className="input" style={{ height: 32, width: 120 }} value={u.plan} onChange={(e) => patch(u, { plan: e.target.value as Plan })}>
-                    <option value="starter">Starter</option><option value="growth">Growth</option><option value="agency">Agency</option>
-                  </select>
-                </td>
-                <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : <Pill>User</Pill>}</td>
-                <td><Switch on={u.paid} label="Paid" onChange={(v) => patch(u, { paid: v })} /></td>
-                <td>
-                  <button className={`btn sm ${u.status === "active" ? "" : "danger"}`} disabled={u.id === me?.id}
-                    onClick={() => patch(u, { status: u.status === "active" ? "suspended" : "active" })}>
-                    {u.status === "active" ? "Active" : "Suspended"}
-                  </button>
-                </td>
-                <td className="faint">{u.lastLoginAt ? timeAgo(u.lastLoginAt) : "Never"}</td>
-                <td style={{ textAlign: "right" }}><button className="btn ghost sm" onClick={() => setEditing(u)}><Icon name="edit" size={14} /></button></td>
-              </tr>
-            ))}
-          </tbody>
+    <Panel title={`Users (${data.users.length})`} action={<div className="row">
+      <input className="input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 200 }} />
+      <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" size={14} />Invite user</button>
+    </div>}>
+      <div className="callout" style={{ marginBottom: 12 }}><Icon name="user" />Accounts are invite-only. Create the user here, then send them their temporary password — they can change it under Settings.</div>
+      <div className="table-wrap">
+        <table className="table compact">
+          <thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Paid until</th><th className="num">Brands</th><th className="num">Checks today</th><th>Last sign-in</th><th /></tr></thead>
+          <tbody>{list.map((u) => (
+            <tr key={u.id} className="click" onClick={() => setEditing(u)}>
+              <td><b>{u.name || u.email}</b>{u.name && <div className="hint">{u.email}</div>}</td>
+              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : cap(u.plan)}</td>
+              <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
+              <td>{u.paid_until ? fmtDate(u.paid_until) : "—"}</td>
+              <td className="num">{u.brands ?? 0}</td><td className="num">{u.checks_today ?? 0}</td>
+              <td className="faint">{u.last_login_at ? timeAgo(u.last_login_at) : "Never"}</td>
+              <td>{u.id === me?.id && <span className="chip">You</span>}</td>
+            </tr>
+          ))}</tbody>
         </table>
-      </Panel>
-      {creating && <CreateUser onClose={() => setCreating(false)} onCreated={(u) => setData((xs) => [u, ...(xs ?? [])])} />}
-      {editing && <EditUser user={editing} isMe={editing.id === me?.id} onClose={() => setEditing(null)}
-        onSaved={(u) => { setData((xs) => xs?.map((x) => (x.id === u.id ? u : x)) ?? null); setEditing(null); toast("User updated"); }} />}
-    </>
+      </div>
+      {editing && <UserModal u={editing === "new" ? null : editing} plans={data.plans} self={editing !== "new" && editing.id === me?.id}
+        onClose={() => setEditing(null)} onDone={(pw, email) => { setEditing(null); if (pw) setTemp({ pw, email }); void reload(); }} />}
+      {temp && (
+        <Modal title="Temporary password" onClose={() => setTemp(null)} footer={<button className="btn primary" onClick={() => setTemp(null)}>Done</button>}>
+          <p className="muted" style={{ marginTop: 0 }}>Send this to <b>{temp.email}</b>. It's shown only once.</p>
+          <div className="temp-pass selectable">{temp.pw}</div>
+          <button className="btn sm" style={{ marginTop: 10 }} onClick={() => void navigator.clipboard?.writeText(temp.pw)}><Icon name="copy" size={13} />Copy</button>
+        </Modal>
+      )}
+    </Panel>
   );
 }
 
-function CreateUser({ onClose, onCreated }: { onClose: () => void; onCreated: (u: User) => void }) {
-  const [f, setF] = useState({ name: "", email: "", plan: "starter" as Plan, role: "user" as User["role"], paid: false, password: "" });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [done, setDone] = useState<{ user: User; temporaryPassword?: string } | null>(null);
-  const toast = useToast();
-
-  async function submit() {
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await api.createUser({ ...f, password: f.password || undefined });
-      onCreated(res.user);
-      setDone(res);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Couldn't create user.");
-    } finally {
-      setBusy(false);
+function UserModal({ u, plans, self, onClose, onDone }: { u: User | null; plans: string[]; self: boolean; onClose: () => void; onDone: (tempPw: string | undefined, email: string) => void }) {
+  const [f, setF] = useState({
+    email: u?.email ?? "", name: u?.name ?? "", plan: u?.plan ?? "starter", role: u?.role ?? "user", status: u?.status ?? "active",
+    paid: u?.paid ?? false, paid_until: u?.paid_until?.slice(0, 10) ?? "", notes: u?.notes ?? "", password: "",
+  });
+  const { busy, run } = useAction();
+  const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+  const save = (reset = false) => run("save", async () => {
+    if (!u) {
+      const r = await api.admin.createUser({ email: f.email, name: f.name, plan: f.plan, role: f.role as User["role"], paid: f.paid, paidUntil: f.paid_until, notes: f.notes, password: f.password || undefined } as never);
+      onDone(r.tempPassword, f.email);
+      return;
     }
-  }
-
-  if (done) {
-    return (
-      <Modal title="User created" onClose={onClose} footer={<button className="btn primary" onClick={onClose}>Done</button>}>
-        <div className="stack">
-          <p className="muted" style={{ margin: 0 }}>Send these sign-in details to <b style={{ color: "var(--text)" }}>{done.user.email}</b>.</p>
-          {done.temporaryPassword ? (
-            <div className="panel raised row between">
-              <div><div className="label">Temporary password</div><div className="mono selectable" style={{ fontSize: 16, marginTop: 4 }}>{done.temporaryPassword}</div></div>
-              <button className="btn sm" onClick={() => { void navigator.clipboard.writeText(done.temporaryPassword!); toast("Copied"); }}><Icon name="copy" size={14} />Copy</button>
-            </div>
-          ) : <p className="muted">They can sign in with the password you set.</p>}
-          <div className="callout warn"><Icon name="alert" /><div>This password is shown only once. Ask them to change it in Settings after signing in.</div></div>
-        </div>
-      </Modal>
-    );
-  }
-
+    const body: Record<string, unknown> = { name: f.name, email: f.email, plan: f.plan, role: f.role, status: f.status, paid: f.paid, paid_until: f.paid_until, notes: f.notes };
+    if (f.password) body.password = f.password;
+    if (reset) body.resetPassword = true;
+    const r = await api.admin.updateUser(u.id, body);
+    onDone(r.tempPassword, f.email);
+  }, u ? "User updated" : "User created");
   return (
-    <Modal title="New user" onClose={onClose}
-      footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !f.email} onClick={submit}>{busy ? <Spinner /> : "Create user"}</button></>}>
-      <div className="stack">
-        {err && <div className="callout bad">{err}</div>}
+    <Modal wide title={u ? <>Edit <span className="serif">{u.name || u.email}</span></> : <>Invite a <span className="serif">user</span></>} onClose={onClose} footer={<>
+      {u && !self && <button className="btn danger" style={{ marginRight: "auto" }} disabled={!!busy} onClick={() => { if (window.confirm(`Delete ${u.email} and all their brands?`)) void run("del", async () => { await api.admin.deleteUser(u.id); onDone(undefined, ""); }, "User deleted"); }}>Delete</button>}
+      {u && <button className="btn" disabled={!!busy} onClick={() => void save(true)}>Reset password</button>}
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!busy || !f.email} onClick={() => void save()}>{busy ? <Spinner /> : u ? "Save" : "Create user"}</button>
+    </>}>
+      <div className="stack-lg">
         <div className="grid cols-2">
-          <Field label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus />
-          <Field label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-          <label className="field"><span>Plan</span>
-            <select className="input" value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value as Plan })}>
-              <option value="starter">Starter (reports only)</option><option value="growth">Growth</option><option value="agency">Agency</option>
-            </select>
-          </label>
-          <label className="field"><span>Role</span>
-            <select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as User["role"] })}>
-              <option value="user">User</option><option value="admin">Admin</option>
-            </select>
-          </label>
+          <Field label="Email" value={f.email} onChange={(e) => set("email", e.target.value)} />
+          <Field label="Name" value={f.name} onChange={(e) => set("name", e.target.value)} />
+          <label className="field"><span>Plan</span><Select value={f.plan} onChange={(v) => set("plan", v)} options={plans.map((p) => ({ value: p, label: cap(p) }))} /></label>
+          <label className="field"><span>Role</span><Select value={f.role} onChange={(v) => set("role", v)} options={[{ value: "user", label: "Customer" }, { value: "admin", label: "Admin" }]} /></label>
+          {u && <label className="field"><span>Status</span><Select value={f.status} onChange={(v) => set("status", v)} options={[{ value: "active", label: "Active" }, { value: "suspended", label: "Suspended (signs them out)" }]} /></label>}
+          <Field label="Paid until" type="date" value={f.paid_until} onChange={(e) => set("paid_until", e.target.value)} />
+          <label className="row" style={{ gap: 8, alignSelf: "end", paddingBottom: 10 }}><Switch on={f.paid} onChange={(v) => set("paid", v)} label="Paid" />Paid / billing current</label>
+          <Field label={u ? "Set a new password (optional)" : "Password (blank = generate one)"} type="password" value={f.password} onChange={(e) => set("password", e.target.value)} />
         </div>
-        <Field label="Password (leave blank to generate one)" type="text" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-        <label className="row" style={{ cursor: "pointer" }}><Switch on={f.paid} onChange={(v) => setF({ ...f, paid: v })} /> Mark as paid</label>
+        <label className="field"><span>Notes</span><textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></label>
       </div>
     </Modal>
   );
 }
 
-function EditUser({ user, isMe, onClose, onSaved }: { user: User; isMe: boolean; onClose: () => void; onSaved: (u: User) => void }) {
-  const [f, setF] = useState({ name: user.name, email: user.email, role: user.role, password: "" });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  async function save() {
-    setBusy(true);
-    setErr(null);
-    try {
-      onSaved(await api.updateUser(user.id, { name: f.name, email: f.email, role: f.role, ...(f.password ? { password: f.password } : {}) }));
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Couldn't save.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal title="Edit user" onClose={onClose}
-      footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={save}>{busy ? <Spinner /> : "Save"}</button></>}>
-      <div className="stack">
-        {err && <div className="callout bad">{err}</div>}
-        <Field label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <Field label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <label className="field"><span>Role</span>
-          <select className="input" value={f.role} disabled={isMe} onChange={(e) => setF({ ...f, role: e.target.value as User["role"] })}>
-            <option value="user">User</option><option value="admin">Admin</option>
-          </select>
-        </label>
-        <Field label="Reset password (optional)" type="text" placeholder="At least 10 characters" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-        <div className="faint" style={{ fontSize: 12 }}>Created {fmtDate(user.createdAt)} · {cap(user.plan)} plan</div>
-      </div>
-    </Modal>
-  );
-}
+// ---------------- plans ----------------
 
 function Plans() {
-  const toast = useToast();
-  const { data, setData, error, loading, reload } = useLoad(() => api.plans());
-  const [saving, setSaving] = useState<Plan | null>(null);
-
+  const { data, error, loading, reload } = useLoad(() => api.admin.plans());
+  const [edit, setEdit] = useState<Plan | null>(null);
   if (loading && !data) return <PageLoader />;
-  if (error) return <ErrorNote text={error} onRetry={reload} />;
-
-  const update = (p: Plan, change: Partial<PlanPrice>) => setData((xs) => xs?.map((x) => (x.plan === p ? { ...x, ...change } : x)) ?? null);
-  async function save(p: PlanPrice) {
-    setSaving(p.plan);
-    try {
-      await api.updatePlan(p);
-      toast(`${p.label} saved`);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Save failed.", "bad");
-    } finally {
-      setSaving(null);
-    }
-  }
-
+  if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
+  if (!data) return null;
   return (
-    <div className="grid cols-3">
-      {(data ?? []).map((p) => (
-        <Panel key={p.plan} title={<div><div className="label">{p.plan}</div><h2 style={{ marginTop: 4 }}>{p.label}</h2></div>}
-          action={<span className="mono" style={{ fontSize: 20, fontWeight: 600 }}>{fmtMoney(p.monthlyCents)}<span className="faint" style={{ fontSize: 12 }}>/mo</span></span>}>
-          <div className="stack">
-            <Field label="Display name" value={p.label} onChange={(e) => update(p.plan, { label: e.target.value })} />
-            <Field label="Monthly price (USD)" type="number" min={0} step="1" value={p.monthlyCents / 100}
-              onChange={(e) => update(p.plan, { monthlyCents: Math.round(Number(e.target.value || 0) * 100) })} />
-            <Field label="Brand limit (0 = unlimited)" type="number" min={0} value={p.brandLimit} onChange={(e) => update(p.plan, { brandLimit: Number(e.target.value || 0) })} />
-            <Field label="Scans per month (0 = unlimited)" type="number" min={0} value={p.scansPerMonth} disabled={p.plan === "starter"}
-              onChange={(e) => update(p.plan, { scansPerMonth: Number(e.target.value || 0) })} />
-            {p.plan === "starter" && <div className="faint" style={{ fontSize: 12 }}>Starter can view reports and activity but can't run scans.</div>}
-            <button className="btn primary" disabled={saving === p.plan} onClick={() => save(p)}>{saving === p.plan ? <Spinner /> : "Save plan"}</button>
-          </div>
+    <div className="grid cols-2">
+      {data.plans.map((p) => (
+        <Panel key={p.key} title={<div className="row"><h3>{p.name}</h3>{p.featured && <Pill tone="good">Featured</Pill>}{!p.public && <Pill>Hidden</Pill>}</div>} action={<button className="btn sm" onClick={() => setEdit(p)}><Icon name="edit" size={13} />Edit</button>}>
+          <div className="mono" style={{ fontSize: 22 }}>{fmtPrice(p.price, p.period)}</div>
+          <p className="muted" style={{ margin: "4px 0 10px" }}>{p.tagline} · up to {p.max_brands} brand{p.max_brands === 1 ? "" : "s"}</p>
+          <div className="row wrap" style={{ gap: 6 }}>{data.caps.map((c) => <span key={c.Key} className={`chip ${p.caps[c.Key as keyof Plan["caps"]] ? "on" : ""}`}>{c.Label}</span>)}</div>
         </Panel>
       ))}
+      {edit && <PlanModal p={edit} caps={data.caps} onClose={() => setEdit(null)} onDone={() => { setEdit(null); void reload(); }} />}
     </div>
+  );
+}
+
+function PlanModal({ p, caps, onClose, onDone }: { p: Plan; caps: { Key: string; Label: string }[]; onClose: () => void; onDone: () => void }) {
+  const [f, setF] = useState({ ...p, price: p.price === null ? "" : String(p.price), features: p.features.join("\n") });
+  const { busy, run } = useAction();
+  const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }));
+  return (
+    <Modal wide title={<>Edit <span className="serif">{p.name}</span></>} onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!busy} onClick={() => run("s", async () => {
+        await api.admin.updatePlan(p.key, { name: f.name, price: f.price === "" ? null : Number(f.price), period: f.period, tagline: f.tagline, cta: f.cta,
+          features: f.features.split("\n").map((x) => x.trim()).filter(Boolean), featured: f.featured, public: f.public, max_brands: Number(f.max_brands), caps: f.caps });
+        onDone();
+      }, "Plan saved")}>{busy ? <Spinner /> : "Save plan"}</button>
+    </>}>
+      <div className="stack-lg">
+        <div className="grid cols-4">
+          <Field label="Name" value={f.name} onChange={(e) => set("name", e.target.value)} />
+          <Field label="Price (blank = custom)" type="number" value={f.price} onChange={(e) => set("price", e.target.value)} />
+          <Field label="Period" value={f.period} onChange={(e) => set("period", e.target.value)} />
+          <Field label="Max brands" type="number" value={f.max_brands} onChange={(e) => set("max_brands", e.target.value)} />
+        </div>
+        <div className="grid cols-2">
+          <Field label="Tagline" value={f.tagline} onChange={(e) => set("tagline", e.target.value)} />
+          <Field label="Button text" value={f.cta} onChange={(e) => set("cta", e.target.value)} />
+        </div>
+        <label className="field"><span>Features (one per line)</span><textarea className="input" style={{ fontFamily: "var(--font-sans)" }} value={f.features} onChange={(e) => set("features", e.target.value)} /></label>
+        <div className="row" style={{ gap: 20 }}>
+          <label className="row" style={{ gap: 8 }}><Switch on={f.featured} onChange={(v) => set("featured", v)} label="Featured" />Featured</label>
+          <label className="row" style={{ gap: 8 }}><Switch on={f.public} onChange={(v) => set("public", v)} label="Public" />Shown on pricing</label>
+        </div>
+        <div>
+          <div className="label" style={{ marginBottom: 8 }}>What this plan can do</div>
+          <div className="grid cols-3">
+            {caps.map((c) => (
+              <label key={c.Key} className="row" style={{ gap: 8 }}>
+                <Switch on={!!f.caps[c.Key as keyof Plan["caps"]]} onChange={(v) => set("caps", { ...f.caps, [c.Key]: v })} label={c.Label} />{c.Label}
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------- indexing ----------------
+
+function Indexing() {
+  const { config } = useSession();
+  const [mode, setMode] = useState<"brand" | "paste" | "check" | "queue" | "batches">("brand");
+  return (
+    <div className="stack-lg">
+      {!config?.indexer && <div className="callout warn"><Icon name="alert" />The indexer isn't connected — submissions are saved as queued batches.</div>}
+      <div className="segmented">
+        {([["brand", "By brand"], ["paste", "Paste URLs"], ["check", "Check URLs"], ["queue", "Queue"], ["batches", "Batches"]] as const).map(([k, l]) => <button key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{l}</button>)}
+      </div>
+      {mode === "brand" && <ByBrand />}
+      {mode === "paste" && <PasteUrls />}
+      {mode === "check" && <CheckUrls />}
+      {mode === "queue" && <Queue />}
+      {mode === "batches" && <Batches />}
+    </div>
+  );
+}
+
+function ByBrand() {
+  const brands = useLoad(() => api.admin.brands());
+  const [bid, setBid] = useState<number | null>(null);
+  const [group, setGroup] = useState("");
+  const links = useLoad(() => (bid ? api.admin.brandLinks(bid, group || undefined) : Promise.resolve(null)), [bid, group]);
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [drip, setDrip] = useState("");
+  const [camp, setCamp] = useState("");
+  const { busy, run } = useAction();
+  const rows = links.data?.links ?? [];
+  return (
+    <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,2.2fr)", gap: 16 }}>
+      <Panel title="Brands">
+        {brands.loading ? <Spinner /> : (
+          <div className="list" style={{ maxHeight: 620, overflow: "auto" }}>
+            {(brands.data?.brands ?? []).map((b) => (
+              <div key={b.id} className="list-item click" style={{ background: bid === b.id ? "var(--raised)" : undefined }} onClick={() => { setBid(b.id); setSel(new Set()); }}>
+                <div style={{ flex: 1, minWidth: 0 }}><b className="truncate">{b.name}</b><div className="hint truncate">{b.owner_email}</div></div>
+                <span className="mono faint" style={{ fontSize: 11 }}>{b.indexed}/{b.links}{b.queued ? ` · ${b.queued}q` : ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+      <Panel title={bid ? "Links" : "Pick a brand"} action={bid && (
+        <div className="row wrap">
+          <button className="btn sm" disabled={!!busy} onClick={() => run("pull", async () => { const r = await api.admin.pullCitations(bid); await links.reload(); return r; }, (r) => `${r.added} citations pulled`)}>Pull citations</button>
+          <button className="btn sm" disabled={!!busy} onClick={() => run("chk", async () => { const r = await api.admin.indexCheck(bid, [...sel], true); await links.reload(); return r; }, (r) => `${r.indexed} of ${r.checked} indexed`)}>{busy === "chk" ? <Spinner /> : null}Check index{sel.size ? ` (${sel.size})` : " (all)"}</button>
+        </div>
+      )}>
+        {!bid ? <Empty title="Choose a brand on the left" /> : links.loading && !links.data ? <Spinner /> : (
+          <div className="stack">
+            <div className="subtabs">{[["", "All"], ["citations", "Citations"], ["backlinks", "Backlinks"], ["properties", "Properties"], ["other", "Other"]].map(([k, l]) => <button key={k} className={`chip ${group === k ? "on" : ""}`} onClick={() => setGroup(k)}>{l}</button>)}</div>
+            <div className="table-wrap" style={{ maxHeight: 440, overflow: "auto" }}>
+              <table className="table compact">
+                <thead><tr><th><input type="checkbox" onChange={(e) => setSel(e.target.checked ? new Set(rows.filter((r) => !r.indexed).map((r) => r.id)) : new Set())} /></th><th>URL</th><th>Live</th><th>Indexed</th><th>Status</th></tr></thead>
+                <tbody>{rows.map((l) => (
+                  <tr key={l.id}><td><input type="checkbox" checked={sel.has(l.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return n; })} /></td>
+                    <td><Ext url={l.url} max={60} /></td><td><Tri v={l.live} /></td><td><Tri v={l.indexed} /></td><td className="muted">{l.index_status.replace("_", " ")}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+            <div className="row wrap">
+              <input className="input" style={{ width: 200 }} placeholder="Campaign name" value={camp} onChange={(e) => setCamp(e.target.value)} />
+              <input className="input" style={{ width: 130 }} type="number" min={1} max={30} placeholder="Drip days" value={drip} onChange={(e) => setDrip(e.target.value)} />
+              <button className="btn primary" disabled={!!busy} onClick={() => run("sub", async () => { const r = await api.admin.indexBrand(bid, { ids: [...sel], campaign: camp, dripfeed: Number(drip) || undefined }); setSel(new Set()); await links.reload(); return r; }, (r) => (r.sent ? `Submitted ${r.batch.url_count} URLs` : r.error || `Queued ${r.batch.url_count} URLs`))}>
+                <Icon name="send" size={14} />{sel.size ? `Submit ${sel.size} selected` : "Submit all not-indexed"}</button>
+            </div>
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function PasteUrls() {
+  const [text, setText] = useState("");
+  const [camp, setCamp] = useState("");
+  const [drip, setDrip] = useState("");
+  const { busy, run } = useAction();
+  const n = text.split(/\s+/).filter((x) => /^https?:\/\//i.test(x) || x.includes(".")).length;
+  return (
+    <Panel title="Submit URLs for indexing">
+      <div className="stack">
+        <textarea className="input" style={{ minHeight: 240 }} placeholder="Paste URLs — one per line (up to 10,000)" value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="row wrap">
+          <input className="input" style={{ width: 220 }} placeholder="Campaign name" value={camp} onChange={(e) => setCamp(e.target.value)} />
+          <input className="input" style={{ width: 130 }} type="number" min={1} max={30} placeholder="Drip days" value={drip} onChange={(e) => setDrip(e.target.value)} />
+          <button className="btn primary" disabled={!!busy || !n} onClick={() => run("go", async () => { const r = await api.admin.indexUrls({ text, campaign: camp, dripfeed: Number(drip) || undefined }); if (r.sent) setText(""); return r; }, (r) => (r.sent ? `Submitted ${r.count} URLs` : r.error || "Saved"))}>
+            {busy ? <Spinner /> : <Icon name="send" size={14} />}Submit {n || ""}</button>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function CheckUrls() {
+  const [text, setText] = useState("");
+  const { busy, run } = useAction();
+  const [res, setRes] = useState<{ url: string; indexed: boolean | null; match: string }[]>([]);
+  return (
+    <Panel title="Check whether URLs are indexed">
+      <div className="stack">
+        <textarea className="input" style={{ minHeight: 160 }} placeholder="Paste up to 200 URLs" value={text} onChange={(e) => setText(e.target.value)} />
+        <div><button className="btn primary" disabled={!!busy || !text.trim()} onClick={() => run("c", async () => setRes((await api.admin.checkUrls(text)).results))}>{busy ? <><Spinner /> Checking…</> : "Check"}</button></div>
+        {res.length > 0 && (
+          <div className="table-wrap"><table className="table compact"><thead><tr><th>URL</th><th>Indexed</th><th>Match</th></tr></thead>
+            <tbody>{res.map((r) => <tr key={r.url}><td><Ext url={r.url} max={70} /></td><td><Tri v={r.indexed} unknown="Check failed" /></td><td className="muted url">{r.match}</td></tr>)}</tbody></table></div>
+        )}
+        {res.length > 0 && <div className="hint">{res.filter((r) => r.indexed).length} of {res.length} indexed</div>}
+      </div>
+    </Panel>
+  );
+}
+
+function Queue() {
+  const [status, setStatus] = useState("queued");
+  const { data, loading, reload } = useLoad(() => api.admin.queue(status), [status]);
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const { busy, run } = useAction();
+  const rows = data?.links ?? [];
+  return (
+    <Panel title="Indexing queue" action={<Select value={status} style={{ width: 160 }} onChange={setStatus} options={["queued", "submitted", "failed", "not_submitted"].map((s) => ({ value: s, label: cap(s.replace("_", " ")) }))} />}>
+      {loading && !data ? <Spinner /> : !rows.length ? <Empty title="Nothing here" /> : (
+        <div className="stack">
+          <div className="table-wrap" style={{ maxHeight: 480, overflow: "auto" }}>
+            <table className="table compact">
+              <thead><tr><th><input type="checkbox" onChange={(e) => setSel(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())} /></th><th>Brand</th><th>URL</th><th>Indexed</th><th>Submitted</th></tr></thead>
+              <tbody>{rows.map((l) => (
+                <tr key={l.id}><td><input type="checkbox" checked={sel.has(l.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return n; })} /></td>
+                  <td>{l.brand_name}</td><td><Ext url={l.url} max={60} /></td><td><Tri v={l.indexed} /></td><td className="faint">{l.submitted_at ? timeAgo(l.submitted_at) : "—"}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div className="row wrap">
+            {status === "queued" && <button className="btn primary" disabled={!!busy} onClick={() => run("send", async () => { const r = await api.admin.queueSend({ ids: [...sel] }); setSel(new Set()); await reload(); return r; }, (r) => (r.sent ? `Sent ${r.batch.url_count} URLs` : r.error || "Saved"))}><Icon name="send" size={14} />Send {sel.size ? `${sel.size} selected` : "all queued"}</button>}
+            {sel.size > 0 && ["submitted", "not_submitted"].filter((s) => s !== status).map((s) => (
+              <button key={s} className="btn" disabled={!!busy} onClick={() => run("mark", async () => { await api.admin.queueMark([...sel], s); setSel(new Set()); await reload(); }, "Updated")}>Mark {s.replace("_", " ")}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function Batches() {
+  const { data, loading } = useLoad(() => api.admin.batches());
+  return (
+    <Panel title="Recent batches">
+      {loading ? <Spinner /> : !data?.batches.length ? <Empty title="No batches yet" /> : (
+        <div className="table-wrap"><table className="table compact">
+          <thead><tr><th>Campaign</th><th>Brand</th><th className="num">URLs</th><th>Status</th><th>By</th><th>When</th></tr></thead>
+          <tbody>{data.batches.map((b) => (
+            <tr key={b.id}><td><b>{b.campaign || "—"}</b></td><td>{b.brand_name ?? "Pasted URLs"}</td><td className="num">{b.url_count}</td>
+              <td><Pill tone={b.status === "sent" ? "good" : b.status === "failed" ? "bad" : "warn"}>{cap(b.status)}</Pill></td><td className="muted">{b.user_email}</td><td>{fmtDate(b.created_at)}</td></tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </Panel>
   );
 }

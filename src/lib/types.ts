@@ -1,193 +1,236 @@
-// Mirrors services/gateway/internal/model. No vendor names anywhere.
+// Shapes returned by the AuthorityForge API.
 
-export type Role = "admin" | "user";
-export type Plan = "starter" | "growth" | "agency";
-export type UserStatus = "active" | "suspended";
-export type Module = "footprint" | "maps" | "ai" | "backlinks" | "index";
-export type ScanStatus = "queued" | "running" | "done" | "failed";
+export type Cap =
+  | "manage_brands" | "run_checks" | "run_scans" | "run_visibility" | "edit_queries"
+  | "index_checks" | "order_services" | "share_reports" | "own_keys";
 
-export const MODULES: { id: Module; label: string; hint: string }[] = [
-  { id: "footprint", label: "Brand footprint", hint: "Socials, Web 2.0s, citations on the brand search" },
-  { id: "maps", label: "Maps presence", hint: "Listing rank, reviews and NAP consistency" },
-  { id: "ai", label: "AI visibility", hint: "AI Overviews, AI Mode and Gemini answers" },
-  { id: "backlinks", label: "Backlinks", hint: "Referring domains, authority and top links" },
-  { id: "index", label: "Index check", hint: "Are profiles and backlinks indexed in Google" },
-];
+export type Caps = Partial<Record<Cap, boolean>>;
 
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: Role;
-  plan: Plan;
-  status: UserStatus;
+  role: "admin" | "user";
+  plan: string;
+  status: "active" | "suspended";
   paid: boolean;
-  createdAt: string;
-  lastLoginAt?: string;
+  paid_until?: string | null;
+  notes?: string;
+  created_at?: string;
+  last_login_at?: string | null;
+  brands?: number;
+  checks_today?: number;
 }
 
-export interface PlanPrice {
+export interface Plan {
+  key: string;
+  name: string;
+  price: number | null;
+  period: string;
+  tagline: string;
+  features: string[];
+  cta: string;
+  featured: boolean;
+  public: boolean;
+  sort: number;
+  max_brands: number;
+  caps: Caps;
+}
+
+export interface Me {
+  user: User;
   plan: Plan;
-  label: string;
-  monthlyCents: number;
-  brandLimit: number;
-  scansPerMonth: number;
+  caps: Caps;
+  brands: number;
+  token?: string;
+}
+
+export interface Engine { id: string; label: string; ready: boolean }
+
+export interface AppConfig {
+  businessSearch: boolean;
+  webSearch: boolean;
+  backlinks: boolean;
+  citations: boolean;
+  indexer: boolean;
+  browser: boolean;
+  residential: boolean;
+  rankings: boolean;
+  email: boolean;
+  engines: Engine[];
+  crawlMaxPages: number;
+  citationPackages: Record<string, string>;
+  propertyKinds: Record<string, string>;
+  linkSources: Record<string, string>;
+  pageProblems: Record<string, [string, string, string]>;
+  ownKeys: Record<string, boolean>;
 }
 
 export interface Brand {
-  id: string;
-  ownerId: string;
+  id: number;
+  user_id: string;
   name: string;
   website: string;
   phone: string;
-  address: string;
+  street: string;
   city: string;
-  region: string;
-  postalCode: string;
-  country: string;
+  state_iso: string;
+  postal_code: string;
+  country_iso: string;
   category: string;
-  keywords: string[];
-  profiles: Record<string, string>;
-  placeId?: string;
-  latestScore?: number;
-  lastScanAt?: string;
-  createdAt: string;
-  updatedAt: string;
+  description: string;
+  hide_address: boolean;
+  place_id: string;
+  cid: string;
+  latitude: number | null;
+  longitude: number | null;
+  rating: number | null;
+  reviews: number | null;
+  service_cities: string[];
+  proxy_location: string;
+  listings_location_id?: string;
+  created_at: string;
+  last_score?: number | null;
+  last_checked?: string | null;
+  owner_email?: string;
+  mine?: boolean;
 }
 
-export type BrandDraft = Omit<Brand, "id" | "ownerId" | "createdAt" | "updatedAt" | "latestScore" | "lastScanAt">;
+export type BrandDraft = Partial<Omit<Brand, "id" | "user_id" | "created_at">> & { owner_email?: string };
 
-export interface BusinessMatch {
-  title: string;
-  category: string;
-  address: string;
-  city: string;
-  region: string;
-  postalCode: string;
-  country: string;
-  phone: string;
-  url: string;
-  domain: string;
-  rating: number;
-  reviews: number;
-  placeId: string;
+export interface Business {
+  name: string; website: string; domain: string; phone: string; address: string; street: string;
+  city: string; state_iso: string; postal_code: string; country_iso: string; category: string;
+  place_id: string; cid: string; latitude: number | null; longitude: number | null; rating: number | null; reviews: number | null;
 }
 
-export interface FoundProperty {
-  kind: "social" | "web2" | "citation" | "owned" | "press" | "other";
-  platform: string;
-  url: string;
-  title: string;
-  position: number;
-}
+export interface City { name: string; state: string; label: string }
 
-export interface FootprintResult {
-  query: string;
-  totalResults: number;
-  ownedRank: number;
-  properties: FoundProperty[];
-  socialsFound: string[] | null;
-  socialsMissing: string[] | null;
-  web2Count: number;
-  citationCount: number;
-  brandSerpOwned: number;
+export interface Pillar { key: string; label: string; blurb: string; score: number }
+export interface Signal { pillar: string; id: string; label: string; weight: number; pass: boolean | null; detail: string; fix: string }
+export interface CheckResult {
+  brand: string; site: string; reached: boolean; score: number; grade: string;
+  pillars: Pillar[]; signals: Signal[]; knowledgeGraph: Record<string, string> | null; sameAs: string[]; checkedAt: string;
 }
+export interface Audit { id: number; score: number; result: CheckResult; created_at: string }
 
-export interface MapsListing {
-  position: number;
-  name: string;
-  address: string;
-  phone: string;
-  website: string;
-  rating: number;
-  reviews: number;
-  category: string;
-  placeId: string;
-  isBrand: boolean;
-}
-
-export interface MapsResult {
-  query: string;
-  found: boolean;
-  rank: number;
-  listing?: MapsListing;
-  napMatch: { name: boolean; address: boolean; phone: boolean; website: boolean };
-  competitors: MapsListing[];
-}
-
-export interface AISurfaceResult {
-  surface: "ai_overview" | "ai_mode" | "gemini";
-  prompt: string;
-  mentioned: boolean;
-  cited: boolean;
-  excerpt: string;
-  citations: string[];
-  error?: string;
-}
-
-export interface AIResult {
-  checks: AISurfaceResult[];
-  mentionRate: number;
-  citationRate: number;
-  llmMentions: number;
-}
-
-export interface BacklinksResult {
-  domain: string;
-  backlinks: number;
-  referringDomains: number;
-  domainRank: number;
-  spamScore: number;
-  top: { from: string; to: string; anchor: string; dofollow: boolean; firstSeen: string }[];
-}
-
-export interface IndexResult {
-  checked: number;
-  indexed: number;
-  rate: number;
-  urls: { url: string; kind: string; indexed: boolean; error?: string }[];
-}
-
-export interface ScoreBreakdown {
-  footprint: number;
-  maps: number;
-  ai: number;
-  backlinks: number;
-  index: number;
-  total: number;
-}
-
-export interface ScanResults {
-  footprint?: FootprintResult;
-  maps?: MapsResult;
-  ai?: AIResult;
-  backlinks?: BacklinksResult;
-  index?: IndexResult;
-  breakdown?: ScoreBreakdown;
-  errors?: Partial<Record<Module, string>>;
-}
-
+export interface LinkRef { id: number; url: string; live: boolean | null; indexed: boolean | null; index_status: string }
+export interface Directory { name: string; url: string; status: string; accurate: boolean | null; listingUrl: string; link: LinkRef | null }
 export interface Scan {
-  id: string;
-  brandId: string;
-  ownerId: string;
-  status: ScanStatus;
-  modules: Module[];
-  progress: number;
-  score?: number;
-  results?: ScanResults;
-  error?: string;
-  createdAt: string;
-  finishedAt?: string;
-  brandName?: string;
+  id: number; status: string; found: number | null; total: number | null; created_at: string; updated_at: string;
+  result: { status: string; found: number; total: number; accurate: number | null; directories: Directory[] } | null;
+}
+export interface Order {
+  id: number; brand_id: number; package: string; status: string; notes: string; error: string; description: string;
+  site_count: number | null; live_count: number | null; created_at: string; submitted_at: string | null;
+  brand_name?: string; website?: string; user_email?: string; sub_category_id?: number | null;
+}
+export interface Property {
+  id: number; brand_id: number; kind: string; status: string; url: string; notes: string; created_at: string;
+  brand_name?: string; website?: string; user_email?: string;
+}
+export interface ListingSite { site: string; site_url: string; status: string; live: boolean; action_required: boolean; url: string; updated_at: string }
+
+export interface PlatformStatus { id: string; name: string; kind: string; status: string; url: string }
+export interface FootprintItem { url: string; platform: string; kind: string; status: string; via: string; title?: string; rank?: number }
+export interface KnowledgePanel { title: string; subtitle: string; description: string; url: string; profiles: string[] }
+export interface Footprint {
+  platforms: PlatformStatus[]; items: FootprintItem[]; knowledgePanel: KnowledgePanel | null; error?: string; checkedAt: string;
+  summary: { socials: number; web2: number; directories: number; microsites: number; mentions: number; googleResults: number; ownedTop10: number; knowledgePanel: boolean; serpChecked: boolean };
 }
 
-export interface Dashboard {
-  brandCount: number;
-  averageScore: number;
-  scansThisMonth: number;
-  plan: PlanPrice;
-  canScan: boolean;
-  recentScans: Scan[];
-  brands: Brand[];
+export interface BacklinkSummary {
+  target: string; rank: number | null; backlinks: number; referringDomains: number; referringMainDomains: number;
+  referringIps: number; referringSubnets: number; dofollowDomains: number | null; nofollowDomains: number;
+  brokenBacklinks: number; brokenPages: number; spamScore: number | null; firstSeen: string;
+  tlds: Record<string, number>; platforms: Record<string, number>; linkTypes: Record<string, number>;
+  linkAttributes: Record<string, number>; countries: Record<string, number>;
+  anchors: { anchor: string; backlinks: number; referringDomains: number }[];
+  storedLinks: number; storedDomains: number; truncated: boolean; checkedAt: string;
 }
+export interface BacklinkCheck { id: number; status: string; progress: number; summary: BacklinkSummary | null; error: string; created_at: string; finished_at: string | null }
+export interface Backlink {
+  url_from: string; domain_from: string; url_to: string; anchor: string; dofollow: boolean; rank: number | null; domain_rank: number | null;
+  page_title: string; item_type: string; first_seen: string; last_seen: string; is_lost: boolean; is_broken: boolean;
+}
+export interface RefDomain { domain: string; rank: number | null; backlinks: number; dofollow: number; first_seen: string }
+
+export interface CrawlIssue { type: string; label: string; severity: "high" | "medium" | "low"; count: number; urls: string[]; fix: string }
+export interface CrawlRun {
+  id: number; status: string; phase: string; progress: number; index_checked: number; error: string; created_at: string; finished_at: string | null;
+  summary: Record<string, number | boolean> | null; issues?: CrawlIssue[] | null;
+}
+export interface CrawlPage {
+  id: number; url: string; final_url: string; status: number; error: string; redirected: boolean; ms: number; bytes: number; depth: number;
+  title: string; description: string; h1: number; h1_text: string; h2: number; canonical: string; noindex: boolean; words: number;
+  images: number; images_no_alt: number; internal_links: number; external_links: number; inlinks: number; schema_types: string[];
+  lang: string; og: boolean; viewport: boolean; https: boolean; score: number; problems: string[]; indexed: boolean | null;
+}
+
+export interface SerpCrawlResult { rank: number; url: string; title: string; kind: string; platform: string; domain: string }
+export interface SerpCrawlQuery {
+  query: string; total: number; results: SerpCrawlResult[]; ownedTop10: number; ownedTop100: number; firstOwned: number;
+  peopleAlsoAsk: string[] | null; related: string[] | null; knowledgePanel: boolean; error?: string;
+}
+export interface SerpCrawl {
+  id: number; status: string; queries: string[]; summary: { queries: number; brandedResults: number; brandedTop10: number; linksAdded: number } | null;
+  results: SerpCrawlQuery[] | null; error: string; created_at: string; finished_at: string | null;
+}
+
+export interface RankQuery { id: number; kind: "serp" | "ai"; text: string; geo: string; created_at: string }
+export interface RankCheck {
+  id: number; query_id: number | null; kind: "serp" | "ai"; query: string; engine: string; geo: string; status: string;
+  found: boolean | null; rank: number | null; page_num: number | null; result_url: string; result_title: string;
+  http_status: number | null; landing_url: string; serp_shot: number | null; page_shot: number | null;
+  mentioned: boolean | null; cited: boolean | null; position: number | null; excerpt: string; citations: string[] | null;
+  top: string[] | null; geo_used: string; geo_fallback: boolean | null; scanned: number | null;
+  aio_present: boolean | null; aio_mentioned: boolean | null; aio_cited: boolean | null; aio_position: number | null; aio_url: string;
+  aio_citations: string[] | null; aio_excerpt: string; aio_shot: number | null;
+  maps_present: boolean | null; maps_rank: number | null; maps_names: string[] | null; maps_shot: number | null;
+  error: string; created_at: string; finished_at: string | null;
+}
+export interface Visibility {
+  queries: RankQuery[]; latest: RankCheck[]; pending: number; serviceCities: string[]; proxyLocation: string;
+  limits: { serp: number; ai: number }; usage: { today: number; cap: number }; proxyGeo: string;
+}
+
+export interface BrandLink {
+  id: number; url: string; source: string; label: string; http_status: number | null; live: boolean | null; checked_at: string | null;
+  index_status: string; submitted_at: string | null; first_seen: string; last_seen: string; indexed: boolean | null; index_checked_at: string | null;
+}
+export interface LinkGroupStat { key: string; label: string; total: number; live: number; dead: number; indexed: number; submitted: number }
+export interface LinksResponse { links: BrandLink[]; groups: LinkGroupStat[]; total: number }
+
+export interface Share { id: number; token: string; url: string; expires_at: string | null; revoked_at: string | null; views: number; last_viewed_at?: string | null; created_at: string }
+
+export interface BrandBundle {
+  brand: Brand;
+  audits: Audit[];
+  scan: Scan | null;
+  orders: Order[];
+  listings: ListingSite[];
+  properties: Property[];
+  footprint: Footprint | null;
+  backlinks: BacklinkCheck | null;
+  crawl: CrawlRun | null;
+}
+
+export interface Activity { kind: string; brand_id: number; brand: string; detail: string; at: string }
+export interface Dashboard {
+  brands: Brand[]; activity: Activity[]; averageScore: number; checksToday: number; dailyCap: number; me: Me;
+}
+
+export interface KeyProvider { id: string; name: string; use: string; fields: string[]; optional: string[] }
+export interface KeyStatus { provider: string; connected: boolean; hint: string; enabled: boolean; testedOk: boolean | null; testedAt: string | null }
+
+export interface IndexBatch { id: number; campaign: string; url_count: number; status: string; created_at: string; brand_name?: string | null; user_email?: string | null }
+export interface IndexSubmit { batch: IndexBatch; sent: boolean; error?: string }
+export interface Preflight {
+  configured: boolean; subCategoryId: number; category: string; description: string; missing: string[];
+  planSites: number; sites: number; existing: boolean;
+}
+export interface AdminBrand {
+  id: number; name: string; website: string; city: string; state_iso: string; owner_email: string;
+  links: number; indexed: number; queued: number; last_score: number | null; created_at: string;
+}
+export interface QueueLink { id: number; url: string; source: string; label: string; live: boolean | null; indexed: boolean | null; index_status: string; brand_id: number; brand_name: string; submitted_at: string | null }

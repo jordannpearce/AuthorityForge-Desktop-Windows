@@ -1,33 +1,44 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, loadToken, setToken, setUnauthorizedHandler } from "./api";
-import type { User } from "./types";
+import type { AppConfig, Cap, Caps, Plan, User } from "./types";
 
 interface Session {
   user: User | null;
-  canScan: boolean;
+  plan: Plan | null;
+  caps: Caps;
+  config: AppConfig | null;
   ready: boolean;
+  can: (c: Cap) => boolean;
+  isAdmin: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
+  replaceToken: (t: string) => Promise<void>;
 }
 
 const Ctx = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [canScan, setCanScan] = useState(false);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [caps, setCaps] = useState<Caps>({});
+  const [config, setConfig] = useState<AppConfig | null>(null);
   const [ready, setReady] = useState(false);
 
   const signOut = useCallback(async () => {
     await setToken(null);
     setUser(null);
-    setCanScan(false);
+    setPlan(null);
+    setCaps({});
+    setConfig(null);
   }, []);
 
   const refresh = useCallback(async () => {
-    const me = await api.me();
+    const [me, cfg] = await Promise.all([api.me(), api.config()]);
     setUser(me.user);
-    setCanScan(me.canScan);
+    setPlan(me.plan);
+    setCaps(me.caps ?? {});
+    setConfig(cfg);
   }, []);
 
   useEffect(() => {
@@ -49,7 +60,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await refresh();
   }, [refresh]);
 
-  return <Ctx.Provider value={{ user, canScan, ready, signIn, signOut, refresh }}>{children}</Ctx.Provider>;
+  const replaceToken = useCallback(async (t: string) => { await setToken(t); }, []);
+
+  const isAdmin = user?.role === "admin";
+  const can = useCallback((c: Cap) => isAdmin || !!caps[c], [caps, isAdmin]);
+
+  return (
+    <Ctx.Provider value={{ user, plan, caps, config, ready, can, isAdmin, signIn, signOut, refresh, replaceToken }}>
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useSession(): Session {
