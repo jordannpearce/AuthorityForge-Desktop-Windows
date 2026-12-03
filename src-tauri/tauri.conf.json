@@ -31,8 +31,8 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
-    "publisher": "Pearce Studios",
-    "copyright": "© 2026 Pearce Studios",
+    "publisher": "Pearce Studios LLC",
+    "copyright": "© 2026 Pearce Studios LLC",
     "category": "Business",
     "shortDescription": "Brand authority across Google Search, Maps and AI",
     "longDescription": "AuthorityForge shows how a brand appears across Google Search, Google Maps, AI Overviews, AI Mode and Gemini — social profiles, Web 2.0 properties, citations, backlinks and index status — and scores its authority with clear next steps.",

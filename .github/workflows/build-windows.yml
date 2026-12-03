@@ -18,6 +18,15 @@ jobs:
             config: "--config src-tauri/tauri.microsoftstore.conf.json"
     env:
       VITE_API_URL: ${{ vars.AF_API_URL || 'https://api.authorityforge.org' }}
+      # Code signing (Azure Artifact Signing). Set these secrets + variables to sign every build:
+      #   secrets:   AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID
+      #   variables: AZURE_SIGNING_ENDPOINT (e.g. https://eus.codesigning.azure.net), AZURE_SIGNING_ACCOUNT, AZURE_SIGNING_PROFILE
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      SIGN_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+      SIGN_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+      SIGN_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,8 +38,34 @@ jobs:
           workspaces: src-tauri -> target
       - run: npm install
       - run: npm run typecheck
+      - name: Set up code signing
+        id: sign
+        shell: pwsh
+        run: |
+          if ($env:AZURE_CLIENT_ID -and $env:AZURE_CLIENT_SECRET -and $env:AZURE_TENANT_ID -and $env:SIGN_ENDPOINT -and $env:SIGN_ACCOUNT -and $env:SIGN_PROFILE) {
+            cargo install artifact-signing-cli --locked
+            $cmd = "artifact-signing-cli -e $($env:SIGN_ENDPOINT) -a $($env:SIGN_ACCOUNT) -c $($env:SIGN_PROFILE) -d AuthorityForge %1"
+            @{ bundle = @{ windows = @{ signCommand = $cmd } } } | ConvertTo-Json -Depth 5 | Set-Content src-tauri/tauri.signing.conf.json
+            "config=--config src-tauri/tauri.signing.conf.json" >> $env:GITHUB_OUTPUT
+            "signed=true" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Output "::warning title=Unsigned build::Code signing isn't set up, so Windows SmartScreen will show 'Unknown publisher'. See docs/CODE_SIGNING.md."
+            "signed=false" >> $env:GITHUB_OUTPUT
+          }
       - name: Build installer
-        run: npx tauri build ${{ matrix.config }}
+        run: npx tauri build ${{ matrix.config }} ${{ steps.sign.outputs.config }}
+      - name: Verify signatures
+        if: steps.sign.outputs.signed == 'true'
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem src-tauri/target/release/AuthorityForge.exe, src-tauri/target/release/bundle/nsis/*.exe, src-tauri/target/release/bundle/msi/*.msi -ErrorAction SilentlyContinue
+          $bad = 0
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature $f.FullName
+            Write-Output "$($f.Name): $($sig.Status) — $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') { $bad++ }
+          }
+          if ($bad -gt 0) { throw "$bad file(s) are not validly signed" }
       - uses: actions/upload-artifact@v4
         with:
           name: AuthorityForge-Windows-${{ matrix.name }}
