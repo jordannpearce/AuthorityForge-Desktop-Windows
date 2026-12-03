@@ -57,6 +57,8 @@ export interface AppConfig {
   residential: boolean;
   rankings: boolean;
   email: boolean;
+  content: boolean;
+  contentFlags: { Key: string; Label: string; Statement: string; Good: boolean }[];
   engines: Engine[];
   crawlMaxPages: number;
   citationPackages: Record<string, string>;
@@ -159,12 +161,54 @@ export interface CrawlIssue { type: string; label: string; severity: "high" | "m
 export interface CrawlRun {
   id: number; status: string; phase: string; progress: number; index_checked: number; error: string; created_at: string; finished_at: string | null;
   summary: Record<string, number | boolean> | null; issues?: CrawlIssue[] | null;
+  content_status?: string; content_progress?: number; content_total?: number; content_error?: string;
+  content_summary?: ContentSummary | null;
+}
+export interface ContentSummary {
+  pages: number; failed: number; score?: number; lowPages?: number;
+  averages?: Record<"quality" | "helpfulness" | "trust" | "local" | "readability", number>;
+  intents?: Record<string, number>; pageTypes?: Record<string, number>; flags?: Record<string, number>;
+  semantic?: boolean; activity?: Activity; semanticTotals?: Record<string, number>;
+}
+export interface Semantic {
+  entities: { name: string; clear: number }[];
+  claims: { text: string; supported: number }[];
+  experience: { text: string; detail: number; firstHand: number; applicable: number; specific: number }[];
+  links: { kind: "existing" | "proposed"; to: string; toTitle: string; anchor: string; context: string; helpful: number; addsInfo: number; onTopic: number; assessed: boolean; note?: string; recommend: "keep" | "review" | "add" | "skip" }[];
+}
+export interface Activity { requests: number; questions: number; bytes: number; cacheHits: number; ms: number }
+export interface PageContent {
+  score: number; quality: number; helpfulness: number; trust: number; local: number; readability: number;
+  intent: string; pageType: string; flags: Record<string, number>; confidence: number; words: number; error?: string;
+  semantic?: Semantic | null;
 }
 export interface CrawlPage {
   id: number; url: string; final_url: string; status: number; error: string; redirected: boolean; ms: number; bytes: number; depth: number;
   title: string; description: string; h1: number; h1_text: string; h2: number; canonical: string; noindex: boolean; words: number;
   images: number; images_no_alt: number; internal_links: number; external_links: number; inlinks: number; schema_types: string[];
   lang: string; og: boolean; viewport: boolean; https: boolean; score: number; problems: string[]; indexed: boolean | null;
+  content: PageContent | null; content_score: number | null;
+}
+
+export interface ComparePage {
+  rank: number; url: string; domain: string; title: string; target: boolean; own: boolean; words: number; headings: number;
+  schema: string[] | null; scores: Record<string, number> | null; flags: Record<string, number> | null; intent: string;
+  covers: Record<string, number> | null; composite: number; error?: string; semantic?: Semantic | null;
+}
+export interface ContentGap { topic: string; competitors: number; target: number; pages: number }
+export interface CompareMetric { key: string; label: string; target: number; average: number; top10: number; best: number; percentile: number; unit: string }
+export interface CompareSummary {
+  keyword: string; location: string; searched: number; targetUrl: string; targetRank: number; competitors: number;
+  metrics: CompareMetric[]; flags: { key: string; label: string; target: number; competitors: number }[];
+  missingSchema: { type: string; share: number }[]; dominantIntent: string; targetIntent: string; recommendations: string[];
+  semantic?: boolean; activity?: Activity; termsError?: string; targetSemantic?: Semantic;
+  terms?: { term: string; competitors: number; offering: number; audience: number; verdict: "use" | "review" | "skip" }[];
+  questionIntents?: { question: string; intent: string; confidence: number }[];
+}
+export interface Compare {
+  id: number; keyword: string; geo: string; target_url: string; depth: number; status: string; phase: string; progress: number; total: number;
+  summary: CompareSummary | null; pages: ComparePage[] | null; gaps: ContentGap[] | null; error: string; created_at: string; finished_at: string | null;
+  competitors?: number | null; target_score?: number | null; average_score?: number | null;
 }
 
 export interface SerpCrawlResult { rank: number; url: string; title: string; kind: string; platform: string; domain: string }

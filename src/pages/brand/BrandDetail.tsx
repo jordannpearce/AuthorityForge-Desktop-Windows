@@ -11,6 +11,7 @@ import Overview from "./Overview";
 import Citations from "./Citations";
 import VisibilityTab from "./Visibility";
 import Crawl from "./Crawl";
+import Content from "./Content";
 import SearchCrawl from "./SearchCrawl";
 import FootprintTab from "./Footprint";
 import Backlinks from "./Backlinks";
@@ -22,6 +23,7 @@ const TABS = [
   { id: "citations", label: "Citations" },
   { id: "visibility", label: "Rankings & AI" },
   { id: "crawl", label: "Site crawl" },
+  { id: "content", label: "Content" },
   { id: "search", label: "Search crawl" },
   { id: "footprint", label: "Footprint" },
   { id: "backlinks", label: "Backlinks" },
@@ -82,6 +84,7 @@ export default function BrandDetail() {
       {tab === "citations" && <Citations {...props} />}
       {tab === "visibility" && <VisibilityTab {...props} />}
       {tab === "crawl" && <Crawl {...props} />}
+      {tab === "content" && <Content {...props} />}
       {tab === "search" && <SearchCrawl {...props} />}
       {tab === "footprint" && <FootprintTab {...props} />}
       {tab === "backlinks" && <Backlinks {...props} />}

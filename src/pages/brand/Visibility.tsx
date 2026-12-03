@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { fmtDate, timeAgo } from "../../lib/format";
@@ -170,8 +171,11 @@ export default function VisibilityTab({ b }: TabProps) {
 }
 
 function SerpDetail({ c }: { c: RankCheck }) {
+  const [, setParams] = useSearchParams();
+  const { config } = useSession();
   return (
     <div className="stack" style={{ padding: "6px 2px" }}>
+      {config?.content && <div><button className="btn sm" onClick={() => setParams({ tab: "content", kw: c.query, ...(c.result_url ? { target: c.result_url } : {}) })}><Icon name="target" size={13} />Compare content with the top results</button></div>}
       {c.error && <div className="callout warn">{c.error}</div>}
       <div className="row wrap muted" style={{ gap: 16, fontSize: 12 }}>
         <span>Searched from <b>{c.geo_used || c.geo || "default"}</b>{c.geo_fallback ? " (fallback)" : ""}</span>
