@@ -157,16 +157,39 @@ export default function VisibilityTab({ b }: TabProps) {
         )}
       </Panel>
 
+      {aiDone.length > 0 && (
+        <Panel title="Visibility by AI model">
+          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 10 }}>
+            {(config?.engines ?? []).map((e) => {
+              const cs = aiDone.filter((c) => c.engine === e.id);
+              if (!cs.length) return null;
+              const hit = cs.filter((c) => c.mentioned || c.cited).length;
+              const cited = cs.filter((c) => c.cited).length;
+              const model = cs.find((c) => c.ai_model)?.ai_model;
+              return <Kpi key={e.id} label={e.label} value={`${hit}/${cs.length}`} sub={`${cited} cited${model ? ` · ${model}` : ""}`} />;
+            })}
+          </div>
+          <div className="hint" style={{ marginTop: 8 }}>How many of your prompts each model names you in (mentioned or cited), from the latest run.</div>
+        </Panel>
+      )}
+
       <Panel title="AI answer engines">
         {ai.length === 0 ? <Empty title="No prompts yet" action={can("edit_queries") && <button className="btn primary" onClick={() => setEditing(true)}>Add prompts</button>}>Add the questions people ask AI assistants, e.g. "best plumber in Oakland".</Empty> : (
           <div className="table-wrap">
             <table className="table compact">
-              <thead><tr><th>Prompt</th>{(engineList.length ? engineList : config?.engines ?? []).map((e) => <th key={e.id}>{e.label}</th>)}<th /></tr></thead>
+              <thead><tr><th>Prompt</th><th>Shows up in</th>{(engineList.length ? engineList : config?.engines ?? []).map((e) => <th key={e.id}>{e.label}</th>)}<th /></tr></thead>
               <tbody>
                 {ai.map((q) => (
                   <Fragment key={q.id}>
                     <tr className="click" onClick={() => setOpen(open === -q.id ? null : -q.id)}>
                       <td><b>{q.text}</b>{q.geo && <div className="hint">{q.geo}</div>}</td>
+                      <td>{(() => {
+                        const cs = data.latest.filter((c) => c.query_id === q.id && c.kind === "ai" && c.status === "done");
+                        const hits = cs.filter((c) => c.mentioned || c.cited);
+                        if (!cs.length) return <span className="faint">—</span>;
+                        return <div><b className={hits.length ? "good" : "bad"}>{hits.length} of {cs.length}</b>
+                          {hits.length > 0 && <div className="hint">{hits.map((c) => config?.engines.find((e) => e.id === c.engine)?.label ?? c.engine).join(", ")}</div>}</div>;
+                      })()}</td>
                       {(engineList.length ? engineList : config?.engines ?? []).map((e) => {
                         const c = latest.get(`${q.id}:${e.id}`);
                         return <td key={e.id}>{!c ? <span className="faint">—</span> : c.status !== "done" ? (c.status === "failed" ? <Pill tone="bad">Failed</Pill> : <Spinner />) :
@@ -180,7 +203,15 @@ export default function VisibilityTab({ b }: TabProps) {
                     {open === -q.id && (
                       <tr><td colSpan={99} style={{ background: "var(--raised)" }}>
                         <div className="stack">
-                          {data.latest.filter((c) => c.query_id === q.id).map((c) => <AIDetail key={c.id} c={c} label={config?.engines.find((e) => e.id === c.engine)?.label ?? c.engine} />)}
+                          {data.latest.filter((c) => c.query_id === q.id).map((c) => <AIDetail key={c.id} c={c} label={config?.engines.find((e) => e.id === c.engine)?.label ?? c.engine}
+                            onAdd={can("edit_queries") ? (kind, texts) => run("add", async () => {
+                              const cur = (kind === "serp" ? linesOf(data, "serp") : linesOf(data, "ai")).split("\n").filter(Boolean);
+                              const have = new Set(cur.map((x) => x.split("|")[0].trim().toLowerCase()));
+                              const add = texts.filter((t) => !have.has(t.toLowerCase()));
+                              const next = [...cur, ...add];
+                              setData(await api.saveQueries(id, { serp: kind === "serp" ? next : linesOf(data, "serp").split("\n").filter(Boolean), ai: kind === "ai" ? next : linesOf(data, "ai").split("\n").filter(Boolean) }));
+                              return add.length;
+                            }, (n) => n ? `Added ${n} ${kind === "serp" ? "Google keyword" : "AI prompt"}${n === 1 ? "" : "s"}` : "Already tracked") : undefined} />)}
                         </div>
                       </td></tr>
                     )}
@@ -229,13 +260,64 @@ function SerpDetail({ c }: { c: RankCheck }) {
   );
 }
 
-function AIDetail({ c, label }: { c: RankCheck; label: string }) {
+function AIDetail({ c, label, onAdd }: { c: RankCheck; label: string; onAdd?: (kind: "serp" | "ai", texts: string[]) => void }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [showSearched, setShowSearched] = useState(false);
+  const fan = c.fanout ?? [];
+  const sources = c.sources?.length ? c.sources : (c.citations ?? []).map((u) => ({ title: "", url: u, ours: false }));
+  const toggle = (q: string) => setPicked((p) => (p.includes(q) ? p.filter((x) => x !== q) : [...p, q]));
   return (
     <div className="panel" style={{ padding: 14 }}>
-      <div className="row between"><b>{label}</b><span className="faint">{c.finished_at ? timeAgo(c.finished_at) : c.status}</span></div>
+      <div className="row between wrap">
+        <div className="row" style={{ gap: 8 }}>
+          <b>{label}</b>{c.ai_model && <span className="chip">{c.ai_model}</span>}
+          {c.status === "done" && (c.cited ? <Pill tone="good">Cited{c.position ? ` #${c.position}` : ""}</Pill> : c.mentioned ? <Pill tone="warn">Mentioned</Pill> : <Pill tone="bad">Not named</Pill>)}
+        </div>
+        <span className="faint">{c.finished_at ? timeAgo(c.finished_at) : c.status}</span>
+      </div>
       {c.error && <div className="hint bad">{c.error}</div>}
       {c.excerpt && <p className="selectable" style={{ fontSize: 13, margin: "8px 0" }}>{c.excerpt}</p>}
-      {c.citations && c.citations.length > 0 && <div className="hint">Sources: {c.citations.slice(0, 12).map((u, i) => <span key={i}><Ext url={u} max={34} />{" "}</span>)}</div>}
+      {sources.length > 0 && (
+        <div style={{ marginTop: 6 }}>
+          <div className="label" style={{ marginBottom: 4 }}>Sources it cited ({sources.length})</div>
+          <div className="list">{sources.slice(0, 15).map((s, i) => (
+            <div key={i} className="list-item" style={{ padding: "4px 0" }}>
+              <span className="mono faint" style={{ width: 24 }}>{i + 1}</span>
+              <div style={{ minWidth: 0, flex: 1 }}>{s.title && <div className="truncate" style={{ fontSize: 13 }}>{s.title}</div>}<Ext url={s.url} max={70} /></div>
+              {s.ours && <Pill tone="good">You</Pill>}
+            </div>
+          ))}</div>
+        </div>
+      )}
+      {fan.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <div className="label" style={{ marginBottom: 4 }}>Fan-out searches ({fan.length})</div>
+          <div className="hint" style={{ marginBottom: 6 }}>What {label} searched the web for while answering. Ranking for these is how you get pulled into its answer.</div>
+          <div className="row wrap" style={{ gap: 6 }}>
+            {fan.map((q) => <button key={q} className={`chip ${picked.includes(q) ? "on" : ""}`} onClick={() => toggle(q)}>{q}</button>)}
+          </div>
+          {onAdd && (
+            <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
+              <button className="btn sm" onClick={() => setPicked(picked.length === fan.length ? [] : fan)}>{picked.length === fan.length ? "Clear" : "Select all"}</button>
+              <button className="btn sm" disabled={!picked.length} onClick={() => { onAdd("serp", picked); setPicked([]); }}><Icon name="search" size={12} />Track on Google</button>
+              <button className="btn sm" disabled={!picked.length} onClick={() => { onAdd("ai", picked); setPicked([]); }}><Icon name="sparkle" size={12} />Add as AI prompts</button>
+            </div>
+          )}
+        </div>
+      )}
+      {(c.searched ?? []).length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <button className="btn ghost sm" style={{ marginLeft: -8 }} onClick={() => setShowSearched((v) => !v)}>
+            {showSearched ? "Hide" : "Show"} the {c.searched!.length} pages its search returned{c.searched!.some((x) => x.ours) ? " (includes you)" : ""}
+          </button>
+          {showSearched && <div className="list">{c.searched!.map((s, i) => (
+            <div key={i} className="list-item" style={{ padding: "4px 0", alignItems: "flex-start" }}>
+              <div style={{ minWidth: 0, flex: 1 }}><div className="truncate" style={{ fontSize: 13 }}>{s.title}</div><Ext url={s.url} max={70} />{s.snippet && <div className="hint">{s.snippet}</div>}</div>
+              {s.ours && <Pill tone="good">You</Pill>}
+            </div>
+          ))}</div>}
+        </div>
+      )}
       <div style={{ maxWidth: 360, marginTop: 8 }}><Shot id={c.page_shot} label="Cited page" /></div>
     </div>
   );

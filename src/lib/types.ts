@@ -264,7 +264,9 @@ export interface RankCheck {
   aio_citations: string[] | null; aio_excerpt: string; aio_shot: number | null;
   maps_present: boolean | null; maps_rank: number | null; maps_names: string[] | null; maps_shot: number | null;
   error: string; created_at: string; finished_at: string | null;
+  ai_model?: string; fanout?: string[] | null; sources?: AISource[] | null; searched?: AISource[] | null;
 }
+export interface AISource { title: string; url: string; snippet?: string; ours?: boolean }
 export interface Visibility {
   queries: RankQuery[]; latest: RankCheck[]; pending: number; serviceCities: string[]; proxyLocation: string;
   limits: { serp: number; ai: number }; usage: { today: number; cap: number }; proxyGeo: string;
