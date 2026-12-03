@@ -31,6 +31,12 @@ fn session_set(token: String) -> Result<(), String> {
     entry()?.set_password(&token).map_err(|e| e.to_string())
 }
 
+/// Whether this build can update itself (direct-download builds with an updater config).
+#[tauri::command]
+fn updates_enabled(app: tauri::AppHandle) -> bool {
+    app.config().plugins.0.contains_key("updater")
+}
+
 #[tauri::command]
 fn session_clear() -> Result<(), String> {
     match entry()?.delete_credential() {
@@ -52,10 +58,20 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            // Auto-updates: only when the build carries an updater config (signed release builds).
+            // Microsoft Store builds leave it out — the Store updates the app itself.
+            if app.config().plugins.0.contains_key("updater") {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             session_get,
             session_set,
-            session_clear
+            session_clear,
+            updates_enabled
         ])
         .run(tauri::generate_context!())
         .expect("error while running AuthorityForge");

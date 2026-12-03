@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { SessionProvider, useSession } from "./lib/session";
 import { ThemeProvider } from "./lib/theme";
+import { UpdateProvider } from "./lib/updates";
 import { ToastProvider, PageLoader } from "./components/ui";
 import { Shell } from "./components/Shell";
 import Login from "./pages/Login";
@@ -33,9 +34,11 @@ export default function App() {
     <ThemeProvider>
       <ToastProvider>
         <SessionProvider>
-          <HashRouter>
-            <Routed />
-          </HashRouter>
+          <UpdateProvider>
+            <HashRouter>
+              <Routed />
+            </HashRouter>
+          </UpdateProvider>
         </SessionProvider>
       </ToastProvider>
     </ThemeProvider>

@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { useUpdates } from "../lib/updates";
 import { useSession } from "../lib/session";
 import { useTheme } from "../lib/theme";
 import { initials, cap } from "../lib/format";
@@ -45,8 +46,29 @@ export function Shell() {
         </div>
       </aside>
       <main className="main">
+        <UpdateBanner />
         <Outlet />
       </main>
+    </div>
+  );
+}
+
+function UpdateBanner() {
+  const u = useUpdates();
+  if (u.dismissed || !["available", "downloading", "ready"].includes(u.phase)) return null;
+  return (
+    <div className="update-banner">
+      <Icon name="download" size={16} />
+      <div style={{ flex: 1 }}>
+        {u.phase === "available" && <><b>AuthorityForge {u.version} is available.</b> Install it now — the app restarts in a few seconds and you stay signed in.</>}
+        {u.phase === "downloading" && <><b>Downloading {u.version}…</b> {u.progress}%</>}
+        {u.phase === "ready" && <b>Installing — AuthorityForge will restart…</b>}
+      </div>
+      {u.phase === "available" && <>
+        <button className="btn ghost sm" onClick={u.dismiss}>Later</button>
+        <button className="btn primary sm" onClick={() => void u.install()}>Update &amp; restart</button>
+      </>}
+      {u.phase === "downloading" && <div className="bar" style={{ width: 140 }}><i style={{ width: `${u.progress}%` }} /></div>}
     </div>
   );
 }

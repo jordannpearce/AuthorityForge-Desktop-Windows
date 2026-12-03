@@ -345,3 +345,4 @@ select.input { appearance: none; padding-right: 28px; background-image: linear-g
 button.chip { background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
 button.chip:hover:not(.on):not(:disabled) { border-color: var(--text-3); color: var(--text); }
 button.chip:disabled { opacity: .45; cursor: not-allowed; }
+.update-banner { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; padding: 10px 14px; border-radius: var(--r); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-size: 13px; }

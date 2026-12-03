@@ -3,6 +3,7 @@ import { api, apiUrl, setApiUrl } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useTheme, type ThemePref } from "../lib/theme";
 import { appVersion } from "../lib/secure";
+import { useUpdates } from "../lib/updates";
 import { cap } from "../lib/format";
 import { Field, Panel, Pill, Spinner, Switch, useAction, useLoad, useToast } from "../components/ui";
 import { Icon } from "../components/Icon";
@@ -87,6 +88,8 @@ export default function Settings() {
             </div>
           </Panel>
         )}
+
+        <UpdatesPanel version={version} />
 
         <div className="faint row between" style={{ fontSize: 12 }}>
           <span>AuthorityForge for Windows</span>
@@ -182,6 +185,41 @@ function GoogleAccounts() {
         </div>
       )}
       {data.serviceAccount && <div className="hint" style={{ marginTop: 10 }}>Service account: <span className="code selectable">{data.serviceAccount}</span></div>}
+    </Panel>
+  );
+}
+
+function UpdatesPanel({ version }: { version: string }) {
+  const u = useUpdates();
+  if (u.phase === "unsupported") {
+    return (
+      <Panel title="Updates">
+        <div className="hint">This copy updates through the Microsoft Store (or is a development build). Current version {version}.</div>
+      </Panel>
+    );
+  }
+  return (
+    <Panel title="Updates">
+      <div className="row between wrap" style={{ gap: 12 }}>
+        <div>
+          <div>Version <span className="mono">{version}</span></div>
+          <div className="hint">
+            {u.phase === "checking" && "Checking for updates…"}
+            {u.phase === "uptodate" && "You're on the latest version."}
+            {u.phase === "available" && `Version ${u.version} is ready to install.`}
+            {u.phase === "downloading" && `Downloading ${u.version}… ${u.progress}%`}
+            {u.phase === "ready" && "Installing — the app will restart."}
+            {u.phase === "error" && `Couldn't update: ${u.error}`}
+            {u.phase === "idle" && "AuthorityForge checks for updates automatically."}
+            {u.lastChecked && u.phase !== "checking" ? ` Last checked ${timeAgo(u.lastChecked.toISOString())}.` : ""}
+          </div>
+          {u.phase === "available" && u.notes && <div className="hint" style={{ marginTop: 6, whiteSpace: "pre-wrap" }}>{u.notes}</div>}
+        </div>
+        <div className="row">
+          {u.phase === "available" ? <button className="btn primary" onClick={() => void u.install()}>Update &amp; restart</button>
+            : <button className="btn" disabled={u.phase === "checking" || u.phase === "downloading" || u.phase === "ready"} onClick={() => void u.check(true)}>{u.phase === "checking" ? <Spinner /> : "Check for updates"}</button>}
+        </div>
+      </div>
     </Panel>
   );
 }
