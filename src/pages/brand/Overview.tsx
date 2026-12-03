@@ -6,6 +6,7 @@ import { Bar, Empty, Panel, ScoreRing, Spinner, useAction } from "../../componen
 import { Icon } from "../../components/Icon";
 import type { Audit, Signal } from "../../lib/types";
 import { Ext, type TabProps } from "./common";
+import MentionsPanel from "./Mentions";
 
 function Trend({ audits }: { audits: Audit[] }) {
   const pts = [...audits].reverse();
@@ -121,6 +122,8 @@ export default function Overview({ b, reload }: TabProps) {
           </div>
         </Panel>
       </div>
+
+      <MentionsPanel brandId={br.id} />
 
       <Panel title="Every signal" action={
         <div className="subtabs" style={{ margin: 0 }}>

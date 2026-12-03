@@ -1,4 +1,5 @@
 import type {
+  Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
@@ -163,6 +164,28 @@ export const api = {
   toggleKey: (provider: string, enabled: boolean) => request<unknown>("PATCH", `/v1/me/keys/${provider}`, { enabled }),
   deleteKey: (provider: string) => request<unknown>("DELETE", `/v1/me/keys/${provider}`),
   testKey: (provider: string) => request<{ ok: boolean; message: string }>("POST", `/v1/me/keys/${provider}/test`),
+
+  // mentions
+  mentions: (id: number) => request<{ scan: MentionScan | null; createdAt: string | null; kinds: Record<string, string> }>("GET", `${B(id)}/mentions`),
+  scanMentions: (id: number) => request<{ scan: MentionScan; createdAt: string; kinds: Record<string, string> }>("POST", `${B(id)}/mentions`),
+
+  // order center
+  services: () => request<{ services: ServiceItem[]; categories: Record<string, string> }>("GET", "/v1/services"),
+  orders: (id: number) => request<{ orders: ServiceOrder[] }>("GET", `${B(id)}/orders`),
+  placeOrder: (id: number, body: { serviceId: number; inputs: Record<string, string>; notes: string; quantity?: number }) => request<{ order: ServiceOrder }>("POST", `${B(id)}/orders`, body),
+  cancelOrder: (id: number, oid: number) => request<unknown>("POST", `${B(id)}/orders/${oid}/cancel`),
+  adminServices: () => request<{ services: ServiceItem[]; categories: Record<string, string>; packages: Record<string, { Label: string }>; propertyKinds: Record<string, string> }>("GET", "/v1/admin/services"),
+  adminCreateService: (body: Partial<ServiceItem>) => request<ServiceItem>("POST", "/v1/admin/services", body),
+  adminUpdateService: (sid: number, body: Partial<ServiceItem>) => request<ServiceItem>("PATCH", `/v1/admin/services/${sid}`, body),
+  adminDeleteService: (sid: number) => request<unknown>("DELETE", `/v1/admin/services/${sid}`),
+  adminServiceOrders: (status?: string) => request<{ orders: ServiceOrder[]; statuses: string[] }>("GET", `/v1/admin/service-orders${q({ status })}`),
+  adminUpdateServiceOrder: (oid: number, body: { status?: string; adminNotes?: string; deliverables?: Deliverable[] }) => request<{ order: ServiceOrder }>("PATCH", `/v1/admin/service-orders/${oid}`, body),
+
+  // email sending
+  emailSender: () => request<EmailSender>("GET", "/v1/me/email-sender"),
+  saveEmailSender: (body: { apiKey: string; from: string; replyTo: string }) => request<EmailSender>("PUT", "/v1/me/email-sender", body),
+  deleteEmailSender: () => request<EmailSender>("DELETE", "/v1/me/email-sender"),
+  testEmailSender: () => request<EmailSender>("POST", "/v1/me/email-sender/test"),
 
   // content studio
   posts: (id: number) => request<{ posts: Post[]; limits: StudioLimits }>("GET", `${B(id)}/posts`),

@@ -209,7 +209,7 @@ export interface CrawlPage {
   images: number; images_no_alt: number; internal_links: number; external_links: number; inlinks: number; schema_types: string[];
   lang: string; og: boolean; viewport: boolean; https: boolean; score: number; problems: string[]; indexed: boolean | null;
   content: PageContent | null; content_score: number | null;
-  index_source?: string; index_detail?: GscInspection | null;
+  index_source?: string; index_detail?: GscInspection | null; index_match?: string;
 }
 export interface GscInspection {
   verdict: string; coverageState: string; robotsTxtState?: string; indexingState?: string; pageFetchState?: string;
@@ -272,7 +272,7 @@ export interface Visibility {
 export interface BrandLink {
   id: number; url: string; source: string; label: string; http_status: number | null; live: boolean | null; checked_at: string | null;
   index_status: string; submitted_at: string | null; first_seen: string; last_seen: string; indexed: boolean | null; index_checked_at: string | null;
-  index_source?: string; index_detail?: GscInspection | null;
+  index_source?: string; index_detail?: GscInspection | null; index_match?: string;
 }
 export interface LinkGroupStat { key: string; label: string; total: number; live: number; dead: number; indexed: number; submitted: number }
 export interface LinksResponse { links: BrandLink[]; groups: LinkGroupStat[]; total: number }
@@ -363,3 +363,27 @@ export interface PlanRequest {
   kind: "reel" | "gbp"; topic: string; keyword?: string; location?: string; writer?: string; scenes?: number; seconds?: number;
   engine?: string; style?: string; tone?: string; offer?: string; postType?: string; cta?: string; ctaUrl?: string; image?: boolean;
 }
+
+// ---------- mentions, order center, email sending ----------
+
+export interface Mention { url: string; title: string; snippet: string; platform: string; kind: string; localMatch: boolean; byPhone?: boolean }
+export interface MentionScan {
+  items: Mention[];
+  summary: { total: number; socialPosts: number; socialProfiles: number; communities: number; forums: number; reviews: number; web: number; platforms: Record<string, number>; checked: boolean };
+  queries: string[];
+  failed: number;
+  checkedAt: string;
+}
+export interface ServiceField { key: string; label: string; type: "text" | "textarea" | "url" | "select" | "number"; options?: string[]; required?: boolean; hint?: string }
+export interface ServiceItem {
+  id: number; key: string; category: string; name: string; description: string; price: string; turnaround: string; fields: ServiceField[];
+  fulfillment?: string; active?: boolean; sort?: number;
+}
+export interface Deliverable { url: string; label: string }
+export interface ServiceOrder {
+  id: number; service_id: number | null; service_name: string; category: string; price: string; quantity: number; inputs: Record<string, string>;
+  notes: string; status: "requested" | "in_progress" | "delivered" | "cancelled"; deliverables: Deliverable[] | null; admin_notes: string;
+  linked_kind: string; linked_id: number | null; created_at: string; updated_at: string;
+  brand_name?: string; brand_website?: string; user_email?: string; brand_id?: number;
+}
+export interface EmailSender { connected: boolean; from: string; replyTo: string; hint: string; testedOk: boolean | null; testedAt: string | null; platform: boolean }

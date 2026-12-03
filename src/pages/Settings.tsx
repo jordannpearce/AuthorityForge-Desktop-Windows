@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, apiUrl, setApiUrl } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useTheme, type ThemePref } from "../lib/theme";
-import { appVersion } from "../lib/secure";
+import { appVersion, openExternal } from "../lib/secure";
 import { useUpdates } from "../lib/updates";
 import { cap } from "../lib/format";
 import { Field, Panel, Pill, Spinner, Switch, useAction, useLoad, useToast } from "../components/ui";
@@ -75,6 +75,7 @@ export default function Settings() {
           </div>
         </Panel>
 
+        {can("share_reports") && <EmailSending onChange={() => void refresh()} />}
         <GoogleAccounts />
         {config?.studio && <PublishingAccounts />}
         {can("own_keys") && <ApiConnections onChange={() => void refresh()} />}
@@ -110,6 +111,46 @@ const FIELD_LABEL: Record<string, string> = {
 const SECRET = new Set(["apiToken", "browserPass", "resiPass", "password", "apiKey"]);
 
 /** Bring-your-own provider accounts. The only screen that names the providers. */
+function EmailSending({ onChange }: { onChange: () => void }) {
+  const { data, setData } = useLoad(() => api.emailSender().catch(() => null));
+  const { busy, run } = useAction();
+  const [key, setKey] = useState("");
+  const [from, setFrom] = useState<string | null>(null);
+  const [reply, setReply] = useState<string | null>(null);
+  if (!data) return null;
+  const f = from ?? data.from;
+  const rt = reply ?? data.replyTo;
+  return (
+    <Panel title="Email sending">
+      <div className="stack">
+        <p className="muted" style={{ margin: 0 }}>
+          Reports you email go out from your own <b>Resend</b> account, so they come from your domain and replies come to you.
+          In Resend, verify your domain, then create an API key with "Sending access" and paste it here.
+        </p>
+        <div className="row wrap" style={{ gap: 8 }}>
+          {data.connected ? <Pill tone="good" dot>Connected · {data.hint}</Pill> : <Pill dot>Not connected</Pill>}
+          {data.testedOk === true && <Pill tone="good">Test email delivered</Pill>}
+          {data.testedOk === false && <Pill tone="bad">Last test failed</Pill>}
+          {!data.connected && data.platform && <span className="hint">Until you connect, reports are sent from AuthorityForge's address with replies to you.</span>}
+        </div>
+        <div className="grid cols-2">
+          <Field label={data.connected ? "Resend API key (leave blank to keep)" : "Resend API key"} type="password" autoComplete="off" placeholder="re_…" value={key} onChange={(e) => setKey(e.target.value)} />
+          <Field label="Send from" placeholder="Your Business <reports@yourdomain.com>" value={f} onChange={(e) => setFrom(e.target.value)} />
+        </div>
+        <Field label="Reply-to (optional)" placeholder="you@yourdomain.com" value={rt} onChange={(e) => setReply(e.target.value)} />
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button className="btn" onClick={() => void openExternal("https://resend.com/domains")}><Icon name="external" size={13} />Open Resend</button>
+          {data.connected && <button className="btn ghost" disabled={!!busy} onClick={() => run("rm", async () => { setData(await api.deleteEmailSender()); onChange(); }, "Disconnected")}>Disconnect</button>}
+          {data.connected && <button className="btn" disabled={!!busy} onClick={() => run("t", async () => setData(await api.testEmailSender()), "Test email sent to you")}>{busy === "t" ? <Spinner /> : <Icon name="mail" size={13} />}Send test</button>}
+          <button className="btn primary" disabled={!!busy || (!data.connected && !key.trim()) || !f.trim()} onClick={() => run("save", async () => {
+            setData(await api.saveEmailSender({ apiKey: key, from: f, replyTo: rt })); setKey(""); setFrom(null); setReply(null); onChange();
+          }, "Saved")}>{busy === "save" ? <Spinner /> : "Save"}</button>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
 function ApiConnections({ onChange }: { onChange: () => void }) {
   const { data, reload, loading } = useLoad(() => api.keys());
   const [open, setOpen] = useState<string | null>(null);

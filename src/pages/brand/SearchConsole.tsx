@@ -9,10 +9,12 @@ import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
 
 /** Small "how this was checked" tag for an Indexed cell. */
-export function IndexCell({ indexed, source, detail }: { indexed: boolean | null | undefined; source?: string; detail?: GscInspection | null }) {
-  const title = source === "gsc" && detail
+export function IndexCell({ indexed, source, detail, match, url }: { indexed: boolean | null | undefined; source?: string; detail?: GscInspection | null; match?: string; url?: string }) {
+  let title = source === "gsc" && detail
     ? `Search Console: ${detail.coverageState || detail.verdict}${detail.lastCrawlTime ? ` · last crawled ${timeAgo(detail.lastCrawlTime)}` : ""}`
-    : source === "search" ? "Checked with a Google site: search" : "";
+    : source === "search" ? "Checked with a Google search" : "";
+  const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "").toLowerCase();
+  if (indexed && match && url && norm(match) !== norm(url)) title += `${title ? " · " : ""}Indexed as ${match}`;
   return (
     <span title={title} className="row" style={{ gap: 6, display: "inline-flex" }}>
       <Tri v={indexed} />

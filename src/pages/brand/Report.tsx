@@ -33,7 +33,7 @@ export default function Report({ b }: TabProps) {
       <Panel title="Brand authority report">
         <div className="row wrap" style={{ justifyContent: "space-between", gap: 16 }}>
           <p className="muted" style={{ margin: 0, maxWidth: 560 }}>
-            A PDF with the authority score and trend, pillars and fixes, citations, footprint, backlinks, site crawl, Google & AI visibility (with screenshots) and live links.
+            An in-depth PDF covering every tab: the authority check (every signal, fixes and score history), citations, Google rankings and AI answers (with screenshots), the site crawl and which pages Google has indexed, the content audit and comparisons, Studio posts, brand search, footprint, mentions across Google, backlinks, live links, branded properties and orders.
           </p>
           <button className="btn primary" disabled={busy === "pdf"} onClick={() => run("pdf", () => download(`/v1/brands/${id}/report.pdf`, "report.pdf"))}>
             {busy === "pdf" ? <><Spinner /> Building…</> : <><Icon name="download" size={14} />Download PDF</>}
@@ -54,7 +54,7 @@ export default function Report({ b }: TabProps) {
           </Panel>
           <Panel title="Email the report">
             <div className="stack">
-              {!config?.email && <div className="callout warn">Email isn't set up on the server yet.</div>}
+              {!config?.email && <div className="callout warn"><Icon name="alert" />Connect your Resend account under Settings → Email sending to email reports from your own address.</div>}
               <input className="input" placeholder="client@example.com, owner@example.com" value={to} onChange={(e) => setTo(e.target.value)} />
               <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 80 }} placeholder="Message (optional)" value={msg} onChange={(e) => setMsg(e.target.value)} />
               <div className="row between">

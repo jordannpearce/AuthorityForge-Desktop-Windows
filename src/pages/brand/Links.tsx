@@ -71,7 +71,7 @@ export default function Links({ b }: TabProps) {
                   <td style={{ maxWidth: 420 }}>{l.label && <div className="truncate" style={{ fontSize: 12 }}>{l.label}</div>}<Ext url={l.url} max={60} /></td>
                   <td className="muted">{config?.linkSources[l.source] ?? l.source}</td>
                   <td><Tri v={l.live} yes={`${l.http_status ?? "Live"}`} no={l.http_status ? `${l.http_status}` : "Dead"} /></td>
-                  <td><IndexCell indexed={l.indexed} source={l.index_source} detail={l.index_detail} /></td>
+                  <td><IndexCell indexed={l.indexed} source={l.index_source} detail={l.index_detail} match={l.index_match} url={l.url} /></td>
                   <td>{l.index_status === "not_submitted" ? <span className="faint">—</span> : <Pill tone={l.index_status === "submitted" ? "good" : l.index_status === "failed" ? "bad" : "warn"}>{cap(l.index_status.replace("_", " "))}</Pill>}</td>
                   <td className="faint">{l.checked_at ? timeAgo(l.checked_at) : "—"}</td>
                   <td><button className="btn ghost sm" title="Remove" onClick={() => run("del", async () => { await api.deleteLink(id, l.id); await reload(); })}><Icon name="trash" size={13} /></button></td>

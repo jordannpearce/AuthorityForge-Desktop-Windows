@@ -118,7 +118,7 @@ export default function Crawl({ b }: TabProps) {
                           <td className="truncate" style={{ maxWidth: 260 }}>{p.title || <span className="faint">No title</span>}</td>
                           <td className="num">{fmtInt(p.words)}</td>
                           <td className="num">{p.ms}</td>
-                          <td><IndexCell indexed={p.indexed} source={p.index_source} detail={p.index_detail} /></td>
+                          <td><IndexCell indexed={p.indexed} source={p.index_source} detail={p.index_detail} match={p.index_match} url={p.url} /></td>
                           <td className="num">{p.problems.length}</td>
                         </tr>
                         {open === p.id && <tr><td colSpan={8} style={{ background: "var(--raised)" }}><PageDetail p={p} problems={problems} /></td></tr>}

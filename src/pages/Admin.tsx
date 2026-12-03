@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CatalogPanel, ServiceOrdersPanel } from "./AdminServices";
 import { api } from "../lib/api";
 import { useSession } from "../lib/session";
 import { cap, fmtDate, fmtPrice, timeAgo } from "../lib/format";
@@ -7,10 +8,10 @@ import { Empty, ErrorNote, Field, Kpi, Modal, PageLoader, Panel, Pill, Select, S
 import { Icon } from "../components/Icon";
 import { Ext } from "./brand/common";
 
-type Tab = "work" | "users" | "plans" | "indexing";
+type Tab = "services" | "catalog" | "work" | "users" | "plans" | "indexing";
 
 export default function Admin() {
-  const [tab, setTab] = useState<Tab>("work");
+  const [tab, setTab] = useState<Tab>("services");
   return (
     <div className="page">
       <div className="page-head">
@@ -19,7 +20,9 @@ export default function Admin() {
           <h1 style={{ marginTop: 6 }}>Run the <span className="serif">forge</span></h1>
         </div>
       </div>
-      <Tabs tabs={[{ id: "work", label: "Orders & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: "services", label: "Service orders" }, { id: "catalog", label: "Catalog" }, { id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
+      {tab === "services" && <ServiceOrdersPanel />}
+      {tab === "catalog" && <CatalogPanel />}
       {tab === "work" && <Work />}
       {tab === "users" && <Users />}
       {tab === "plans" && <Plans />}
