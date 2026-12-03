@@ -387,3 +387,6 @@ export interface ServiceOrder {
   brand_name?: string; brand_website?: string; user_email?: string; brand_id?: number;
 }
 export interface EmailSender { connected: boolean; from: string; replyTo: string; hint: string; testedOk: boolean | null; testedAt: string | null; platform: boolean }
+
+export interface TopicIdea { text: string; kind: "paa" | "related"; query: string }
+export interface IdeasResult { ideas: TopicIdea[]; queries: string[]; location: string; failed: number }

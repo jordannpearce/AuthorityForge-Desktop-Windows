@@ -3,7 +3,7 @@ import { api, mediaUrl, uploadMedia } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
-import type { BrandBundle, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene } from "../../lib/types";
+import type { BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene } from "../../lib/types";
 import { Empty, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
@@ -101,6 +101,48 @@ export function PublishingAccounts({ compact, onChange }: { compact?: boolean; o
   return compact ? body : <Panel title="Publishing accounts">{body}</Panel>;
 }
 
+// ---------- topic ideas (People also ask) ----------
+
+function TopicIdeas({ brandId, defaultLocation, keywords, onPick }: { brandId: number; defaultLocation: string; keywords: string[]; onPick: (topic: string, keyword: string) => void }) {
+  const [kw, setKw] = useState(keywords.slice(0, 3).join(", "));
+  const [loc, setLoc] = useState(defaultLocation);
+  const [res, setRes] = useState<IdeasResult | null>(null);
+  const { busy, run } = useAction();
+  useEffect(() => { if (!kw && keywords.length) setKw(keywords.slice(0, 3).join(", ")); }, [keywords]); // eslint-disable-line react-hooks/exhaustive-deps
+  const paa = res?.ideas.filter((i) => i.kind === "paa") ?? [];
+  const rel = res?.ideas.filter((i) => i.kind === "related") ?? [];
+  const chip = (i: { text: string; query: string }) => (
+    <button key={i.text} className="chip" title={`From “${i.query}” — click to use as the topic`} onClick={() => onPick(i.text, i.query)}>{i.text}</button>
+  );
+  return (
+    <div className="card" style={{ padding: 12 }}>
+      <div className="row between wrap" style={{ marginBottom: 8 }}>
+        <b>Topic ideas from Google</b>
+        <span className="hint">The questions people ask (“People also ask”) and related searches for your keywords, searched from your area.</span>
+      </div>
+      <div className="grid" style={{ gridTemplateColumns: "2fr 1fr auto", gap: 10, alignItems: "end" }}>
+        <label className="field"><span>Keywords (comma separated, up to 6)</span>
+          <input className="input" value={kw} onChange={(e) => setKw(e.target.value)} placeholder="water heater repair, drain cleaning" />
+        </label>
+        <label className="field"><span>Search from</span>
+          <input className="input" value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="Oakland, CA" />
+        </label>
+        <button className="btn" style={{ marginBottom: 2 }} disabled={!!busy} onClick={() => run("ideas", async () => setRes(await api.postIdeas(brandId, kw.split(",").map((x) => x.trim()).filter(Boolean), loc)))}>
+          {busy ? <Spinner /> : <Icon name="search" size={13} />}Find questions
+        </button>
+      </div>
+      {res && (
+        <div className="stack" style={{ marginTop: 10 }}>
+          {res.ideas.length === 0 && <div className="hint">Google didn't show questions for these searches. Try broader keywords.</div>}
+          {paa.length > 0 && <><div className="label">People also ask · {res.location}</div><div className="row wrap" style={{ gap: 6 }}>{paa.map(chip)}</div></>}
+          {rel.length > 0 && <><div className="label">Related searches</div><div className="row wrap" style={{ gap: 6 }}>{rel.map(chip)}</div></>}
+          {res.failed > 0 && <div className="hint">{res.failed} search{res.failed === 1 ? "" : "es"} failed.</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------- create ----------
 
 function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number; defaultLocation: string; onCreated: (p: Post) => void }) {
@@ -113,6 +155,8 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
   const [f, setF] = useState<PlanRequest>({ kind: "reel", topic: "", keyword: "", location: defaultLocation, writer: "", scenes: 3, seconds: 8, engine: engines[0] ?? "", style: "", tone: "", offer: "", postType: "STANDARD", cta: "LEARN_MORE", image: st.images });
   const set = <K extends keyof PlanRequest>(k: K, v: PlanRequest[K]) => setF((x) => ({ ...x, [k]: v }));
   const reel = f.kind === "reel";
+  const [showIdeas, setShowIdeas] = useState(false);
+  const trackedKw = (kw.data?.queries ?? []).filter((q) => q.kind === "serp").map((q) => q.text);
   const maxScenes = st.joinScenes ? 6 : 1;
   return (
     <Panel title="Create">
@@ -128,6 +172,15 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
           </span>
         </div>
         {writers.length === 0 && <div className="callout warn"><Icon name="alert" />The writer isn't connected yet (Claude or Gemini API key).</div>}
+        {config?.webSearch && (
+          <div>
+            <button className="btn ghost sm" style={{ marginLeft: -8 }} onClick={() => setShowIdeas((v) => !v)}>
+              <Icon name="search" size={13} />{showIdeas ? "Hide topic ideas" : "Need a topic? Find questions people ask on Google"}
+            </button>
+            {showIdeas && <div style={{ marginTop: 8 }}><TopicIdeas brandId={brandId} defaultLocation={defaultLocation} keywords={trackedKw}
+              onPick={(t, q) => setF((x) => ({ ...x, topic: t, keyword: x.keyword || q }))} /></div>}
+          </div>
+        )}
         {reel && engines.length === 0 && <div className="callout warn"><Icon name="alert" />Video generation isn't connected yet. You can still write the script and upload your own video.</div>}
         <div className="grid" style={{ gridTemplateColumns: "1.6fr 1fr 1fr", gap: 10 }}>
           <label className="field"><span>What's it about?</span>

@@ -1,6 +1,6 @@
 import type {
   Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
-  MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
+  IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
@@ -190,6 +190,7 @@ export const api = {
   // content studio
   posts: (id: number) => request<{ posts: Post[]; limits: StudioLimits }>("GET", `${B(id)}/posts`),
   post: (id: number, pid: number) => request<Post>("GET", `${B(id)}/posts/${pid}`),
+  postIdeas: (id: number, keywords: string[], location: string) => request<IdeasResult>("POST", `${B(id)}/posts/ideas`, { keywords, location }),
   planPost: (id: number, body: PlanRequest) => request<Post>("POST", `${B(id)}/posts/plan`, body),
   createPost: (id: number, kind: "reel" | "gbp") => request<Post>("POST", `${B(id)}/posts`, { kind }),
   updatePost: (id: number, pid: number, body: Partial<Pick<Post, "title" | "caption" | "hashtags" | "script" | "settings">> & { mediaId?: number | null; imageId?: number | null }) =>
