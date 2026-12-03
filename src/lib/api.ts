@@ -1,4 +1,5 @@
 import type {
+  MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
@@ -91,6 +92,38 @@ export async function download(path: string, fallbackName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+const mediaCache = new Map<number, Promise<string>>();
+/** Generated / uploaded media as an object URL (needs the auth header). */
+export function mediaUrl(id: number): Promise<string> {
+  let p = mediaCache.get(id);
+  if (!p) {
+    p = raw("GET", `/v1/media/${id}`).then((r) => r.blob()).then((b) => URL.createObjectURL(b));
+    p.catch(() => mediaCache.delete(id));
+    mediaCache.set(id, p);
+  }
+  return p;
+}
+
+/** Upload a photo or video file to a brand's media library. */
+export async function uploadMedia(brandId: number, file: File): Promise<{ id: number; kind: string; mime: string; size: number }> {
+  const headers: Record<string, string> = { "Content-Type": file.type || "application/octet-stream" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${apiUrl()}/v1/brands/${brandId}/media?name=${encodeURIComponent(file.name)}`, { method: "POST", headers, body: file });
+  } catch {
+    throw new ApiError(0, "The upload didn't reach AuthorityForge. Check your connection.");
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = `Upload failed (${res.status}).`;
+    try { msg = (JSON.parse(text) as { error?: string }).error ?? msg; } catch { /* ignore */ }
+    if (res.status === 401) onUnauthorized?.();
+    throw new ApiError(res.status, msg);
+  }
+  return JSON.parse(text);
+}
+
 const shotCache = new Map<number, Promise<string>>();
 /** Screenshot as an object URL (shots need the auth header). */
 export function shotUrl(id: number): Promise<string> {
@@ -130,6 +163,24 @@ export const api = {
   toggleKey: (provider: string, enabled: boolean) => request<unknown>("PATCH", `/v1/me/keys/${provider}`, { enabled }),
   deleteKey: (provider: string) => request<unknown>("DELETE", `/v1/me/keys/${provider}`),
   testKey: (provider: string) => request<{ ok: boolean; message: string }>("POST", `/v1/me/keys/${provider}/test`),
+
+  // content studio
+  posts: (id: number) => request<{ posts: Post[]; limits: StudioLimits }>("GET", `${B(id)}/posts`),
+  post: (id: number, pid: number) => request<Post>("GET", `${B(id)}/posts/${pid}`),
+  planPost: (id: number, body: PlanRequest) => request<Post>("POST", `${B(id)}/posts/plan`, body),
+  createPost: (id: number, kind: "reel" | "gbp") => request<Post>("POST", `${B(id)}/posts`, { kind }),
+  updatePost: (id: number, pid: number, body: Partial<Pick<Post, "title" | "caption" | "hashtags" | "script" | "settings">> & { mediaId?: number | null; imageId?: number | null }) =>
+    request<Post>("PATCH", `${B(id)}/posts/${pid}`, body),
+  deletePost: (id: number, pid: number) => request<unknown>("DELETE", `${B(id)}/posts/${pid}`),
+  generatePost: (id: number, pid: number, engine?: string) => request<Post>("POST", `${B(id)}/posts/${pid}/generate`, { engine }),
+  publishPost: (id: number, pid: number, targets: PostTarget[], at?: string) => request<Post>("POST", `${B(id)}/posts/${pid}/publish`, { targets, at }),
+  unschedulePost: (id: number, pid: number) => request<Post>("POST", `${B(id)}/posts/${pid}/unschedule`),
+  media: (id: number) => request<MediaItem[]>("GET", `${B(id)}/media`),
+  deleteMedia: (id: number, mid: number) => request<unknown>("DELETE", `${B(id)}/media/${mid}`),
+  publishConnections: () => request<{ connections: PublishConnection[]; google: boolean; meta: boolean }>("GET", "/v1/publish/connections"),
+  publishConnect: (platform: "google" | "meta") => request<{ url: string }>("GET", `/v1/publish/connect/${platform}`),
+  refreshConnection: (cid: number) => request<PublishConnection>("POST", `/v1/publish/connections/${cid}/refresh`),
+  deleteConnection: (cid: number) => request<unknown>("DELETE", `/v1/publish/connections/${cid}`),
 
   // Google Search Console
   googleConnect: (brandId?: number) => request<{ url: string }>("GET", `/v1/google/connect${q({ brand: brandId })}`),

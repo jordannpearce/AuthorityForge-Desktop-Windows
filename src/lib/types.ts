@@ -2,7 +2,7 @@
 
 export type Cap =
   | "manage_brands" | "run_checks" | "run_scans" | "run_visibility" | "edit_queries"
-  | "index_checks" | "order_services" | "share_reports" | "own_keys";
+  | "index_checks" | "order_services" | "share_reports" | "own_keys" | "create_content" | "publish_content";
 
 export type Caps = Partial<Record<Cap, boolean>>;
 
@@ -70,6 +70,20 @@ export interface AppConfig {
   linkSources: Record<string, string>;
   pageProblems: Record<string, [string, string, string]>;
   ownKeys: Record<string, boolean>;
+  studio?: StudioConfig;
+}
+
+export interface StudioLimits { clips: number; clipsLimit: number; images: number; imagesLimit: number }
+export interface StudioConfig {
+  videoEngines: { omni: boolean; veo: boolean };
+  images: boolean;
+  joinScenes: boolean;
+  google: boolean;
+  meta: boolean;
+  publicMedia: boolean;
+  kinds: Record<string, string>;
+  ctas: string[];
+  limits: StudioLimits;
 }
 
 export interface Brand {
@@ -304,4 +318,48 @@ export interface Draft {
 }
 export interface WriteRequest {
   kind: string; writer?: string; compareId?: number; keyword?: string; location?: string; target?: string; instructions?: string; tone?: string; words?: number;
+}
+
+// ---------- content studio ----------
+
+export interface Scene { prompt: string; narration: string; onScreen: string; seconds?: number }
+export interface PostScript { style: string; scenes: Scene[] | null; imagePrompt?: string }
+export interface PostSettings {
+  engine: string; aspect: string; resolution: string; seconds: number; overlay: boolean; privacy: string;
+  topic: string; cta: string; ctaUrl: string; eventTitle: string; eventStart: string; eventEnd: string;
+  coupon: string; terms: string; offerLink: string;
+}
+export interface PostTarget { conn: number; type: string; id: string; name: string; page?: string }
+export interface TargetResult { status: "published" | "failed"; url?: string; remoteId?: string; error?: string; at: string }
+export interface Post {
+  id: number;
+  brand_id: number;
+  kind: "reel" | "gbp";
+  title: string;
+  caption: string;
+  hashtags: string;
+  script: PostScript | null;
+  settings: PostSettings | null;
+  media_id: number | null;
+  image_id: number | null;
+  status: "draft" | "generating" | "ready" | "scheduled" | "publishing" | "published" | "partial" | "failed";
+  progress: string;
+  error: string;
+  targets: PostTarget[] | null;
+  results: Record<string, TargetResult> | null;
+  writer: string;
+  scheduled_at: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface PublishTarget { type: "youtube" | "gbp" | "facebook" | "instagram"; id: string; name: string; detail?: string; page?: string }
+export interface PublishConnection {
+  id: number; platform: "google" | "meta"; name: string; targets: PublishTarget[] | null; last_error: string;
+  created_at: string; refreshed_at: string; owner: string;
+}
+export interface MediaItem { id: number; kind: "image" | "video"; mime: string; size: number; meta: Record<string, unknown> | null; created_at: string }
+export interface PlanRequest {
+  kind: "reel" | "gbp"; topic: string; keyword?: string; location?: string; writer?: string; scenes?: number; seconds?: number;
+  engine?: string; style?: string; tone?: string; offer?: string; postType?: string; cta?: string; ctaUrl?: string; image?: boolean;
 }

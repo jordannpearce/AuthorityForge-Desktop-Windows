@@ -9,9 +9,10 @@ import { Field, Panel, Pill, Spinner, Switch, useAction, useLoad, useToast } fro
 import { Icon } from "../components/Icon";
 import { timeAgo } from "../lib/format";
 import type { KeyProvider, KeyStatus } from "../lib/types";
+import { PublishingAccounts } from "./brand/Studio";
 
 export default function Settings() {
-  const { user, plan, signOut, replaceToken, can, refresh } = useSession();
+  const { user, plan, signOut, replaceToken, can, refresh, config } = useSession();
   const { pref, setPref } = useTheme();
   const toast = useToast();
   const [cur, setCur] = useState("");
@@ -75,6 +76,7 @@ export default function Settings() {
         </Panel>
 
         <GoogleAccounts />
+        {config?.studio && <PublishingAccounts />}
         {can("own_keys") && <ApiConnections onChange={() => void refresh()} />}
 
         {user?.role === "admin" && (
