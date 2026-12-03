@@ -182,7 +182,7 @@ export const api = {
   saveQueries: (id: number, body: { serp: string[]; ai: string[]; serviceCities?: string[]; proxyLocation?: string }) =>
     request<Visibility>("PUT", `${B(id)}/visibility/queries`, body),
   runVisibility: (id: number, body: { kind?: string; engines?: string[]; queryIds?: number[]; location?: string }) =>
-    request<{ queued: number }>("POST", `${B(id)}/visibility/run`, body),
+    request<{ queued: number; skipped?: number }>("POST", `${B(id)}/visibility/run`, body),
   history: (id: number, qid: number) => request<{ checks: RankCheck[] }>("GET", `${B(id)}/visibility/history/${qid}`),
 
   links: (id: number, group?: string) => request<LinksResponse>("GET", `${B(id)}/links${q({ group })}`),

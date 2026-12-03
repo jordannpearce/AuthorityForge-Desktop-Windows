@@ -5,7 +5,7 @@ import { useSession } from "../../lib/session";
 import { fmtDate, timeAgo } from "../../lib/format";
 import type { RankCheck, Visibility } from "../../lib/types";
 import { CityPicker } from "../../components/BrandForm";
-import { Empty, ErrorNote, Kpi, Modal, PageLoader, Panel, Pill, Progress, Spinner, useAction, useLoad, usePoll } from "../../components/ui";
+import { Empty, ErrorNote, Kpi, Modal, PageLoader, Panel, Pill, Progress, Spinner, Switch, useAction, useLoad, usePoll } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext, Shot, type TabProps } from "./common";
 
@@ -28,6 +28,8 @@ export default function VisibilityTab({ b }: TabProps) {
   const [editing, setEditing] = useState(false);
   const [engines, setEngines] = useState<string[]>([]);
   const [once, setOnce] = useState("");
+  const [doGoogle, setDoGoogle] = useState(true);
+  const [doAI, setDoAI] = useState(true);
   const [open, setOpen] = useState<number | null>(null);
   const [hist, setHist] = useState<{ qid: number; text: string } | null>(null);
 
@@ -61,12 +63,19 @@ export default function VisibilityTab({ b }: TabProps) {
   const aiHit = aiDone.filter((c) => c.mentioned || c.cited).length;
   const engineList = (config?.engines ?? []).filter((e) => engines.includes(e.id));
 
-  async function start(kind: "serp" | "ai" | "all") {
-    await run(kind, async () => {
-      const r = await api.runVisibility(id, { kind, engines, location: once.trim() || undefined });
+  const googleReady = !!config?.rankings;
+  const useGoogle = doGoogle && googleReady && serp.length > 0;
+  const useAI = doAI && ai.length > 0 && engines.length > 0;
+  const estimate = (useGoogle ? serp.length : 0) + (useAI ? ai.length * engines.length : 0);
+  const pendingGoogle = data.latest.filter((c) => c.kind === "serp" && (c.status === "queued" || c.status === "running")).length;
+  const pendingAI = data.pending - pendingGoogle;
+
+  async function start(kind: "serp" | "ai" | "all", queryIds?: number[]) {
+    await run(queryIds ? `q${queryIds[0]}` : "run", async () => {
+      const r = await api.runVisibility(id, { kind, engines, queryIds, location: once.trim() || undefined });
       setData(await api.visibility(id));
       return r;
-    }, (r) => `${r.queued} checks queued`);
+    }, (r) => `${r.queued} check${r.queued === 1 ? "" : "s"} queued${r.skipped ? ` · ${r.skipped} already running` : ""}`);
   }
 
   return (
@@ -81,23 +90,36 @@ export default function VisibilityTab({ b }: TabProps) {
 
       <Panel title="Run checks" action={can("edit_queries") && <button className="btn sm" onClick={() => setEditing(true)}><Icon name="edit" size={14} />Keywords, prompts & locations</button>}>
         <div className="stack">
-          <div className="row wrap" style={{ gap: 6 }}>
-            <span className="label" style={{ marginRight: 6 }}>AI engines</span>
-            {(config?.engines ?? []).map((e) => (
-              <button key={e.id} disabled={!e.ready} title={e.ready ? "" : "Not connected"} className={`chip ${engines.includes(e.id) ? "on" : ""}`}
-                onClick={() => setEngines((x) => (x.includes(e.id) ? x.filter((y) => y !== e.id) : [...x, e.id]))}>{e.label}</button>
-            ))}
+          <div className="row wrap" style={{ gap: 18 }}>
+            <label className="row" style={{ gap: 8, fontSize: 13, opacity: googleReady && serp.length ? 1 : 0.5 }} title={googleReady ? "" : "Google checks aren't connected"}>
+              <Switch on={doGoogle && googleReady} onChange={(v) => setDoGoogle(v)} label="Google keywords" />
+              <span><b>Google keywords</b> <span className="faint">({serp.length})</span></span>
+            </label>
+            <label className="row" style={{ gap: 8, fontSize: 13, opacity: ai.length ? 1 : 0.5 }}>
+              <Switch on={doAI} onChange={(v) => setDoAI(v)} label="AI prompts" />
+              <span><b>AI prompts</b> <span className="faint">({ai.length} × {engines.length} engine{engines.length === 1 ? "" : "s"})</span></span>
+            </label>
           </div>
+          {doAI && (
+            <div className="row wrap" style={{ gap: 6 }}>
+              <span className="label" style={{ marginRight: 6 }}>AI engines</span>
+              {(config?.engines ?? []).map((e) => (
+                <button key={e.id} disabled={!e.ready} title={e.ready ? "" : "Not connected"} className={`chip ${engines.includes(e.id) ? "on" : ""}`}
+                  onClick={() => setEngines((x) => (x.includes(e.id) ? x.filter((y) => y !== e.id) : [...x, e.id]))}>{e.label}</button>
+              ))}
+            </div>
+          )}
           <div className="row wrap">
             <input className="input" style={{ maxWidth: 320 }} placeholder={`Location for this run (default: ${data.proxyGeo || "brand city"})`} value={once} onChange={(e) => setOnce(e.target.value)} />
-            {can("run_visibility") && <>
-              <button className="btn primary" disabled={!!busy || data.pending > 0 || !serp.length || !config?.rankings} onClick={() => start("serp")}>{busy === "serp" ? <Spinner /> : <Icon name="search" size={14} />}Check Google</button>
-              <button className="btn" disabled={!!busy || data.pending > 0 || !ai.length || !engines.length} onClick={() => start("ai")}>{busy === "ai" ? <Spinner /> : <Icon name="sparkle" size={14} />}Check AI</button>
-              <button className="btn" disabled={!!busy || data.pending > 0 || !data.queries.length} onClick={() => start("all")}>Run all</button>
-            </>}
+            {can("run_visibility") && (
+              <button className="btn primary" disabled={!!busy || estimate === 0} onClick={() => start(useGoogle && useAI ? "all" : useGoogle ? "serp" : "ai")}>
+                {busy === "run" ? <Spinner /> : <Icon name="play" size={14} />}
+                {useGoogle && useAI ? "Run Google + AI" : useGoogle ? "Run Google keywords" : useAI ? "Run AI prompts" : "Run checks"}{estimate ? ` (${estimate})` : ""}
+              </button>
+            )}
           </div>
           <div className="hint">Each keyword checks Google's top 100 from its location with screenshots of the results, AI Overview, Maps pack and landing page. Locations: <span className="code">City, ST</span> <span className="code">ST</span> <span className="code">94601</span> <span className="code">lat,lon,km</span> <span className="code">country:GB</span>.</div>
-          {data.pending > 0 && <><Progress active /><div className="hint">{data.pending} checks running — results fill in as they finish.</div></>}
+          {data.pending > 0 && <><Progress active /><div className="hint">{pendingGoogle > 0 && `${pendingGoogle} Google`}{pendingGoogle > 0 && pendingAI > 0 && " + "}{pendingAI > 0 && `${pendingAI} AI`} checks running — results fill in as they finish. You can start other checks meanwhile.</div></>}
         </div>
       </Panel>
 
@@ -120,7 +142,10 @@ export default function VisibilityTab({ b }: TabProps) {
                         <td>{c?.status === "done" ? (c.aio_present ? (c.aio_cited ? <Pill tone="good">Cited</Pill> : c.aio_mentioned ? <Pill tone="warn">Mentioned</Pill> : <Pill>Shown, not cited</Pill>) : <span className="faint">None</span>) : "—"}</td>
                         <td>{c?.status === "done" ? (c.maps_present ? (c.maps_rank ? <Pill tone="good">#{c.maps_rank}</Pill> : <Pill>Not in pack</Pill>) : <span className="faint">None</span>) : "—"}</td>
                         <td className="faint">{c?.finished_at ? timeAgo(c.finished_at) : ""}</td>
-                        <td><button className="btn ghost sm" onClick={(e) => { e.stopPropagation(); setHist({ qid: q.id, text: q.text }); }}>History</button></td>
+                        <td><div className="row" style={{ justifyContent: "flex-end", gap: 4 }}>
+                          {can("run_visibility") && googleReady && <button className="btn ghost sm" title="Check this keyword now" disabled={!!busy || c?.status === "queued" || c?.status === "running"} onClick={(e) => { e.stopPropagation(); void start("serp", [q.id]); }}><Icon name="play" size={12} /></button>}
+                          <button className="btn ghost sm" onClick={(e) => { e.stopPropagation(); setHist({ qid: q.id, text: q.text }); }}>History</button>
+                        </div></td>
                       </tr>
                       {isOpen && c && <tr><td colSpan={8} style={{ background: "var(--raised)" }}><SerpDetail c={c} /></td></tr>}
                     </Fragment>
@@ -147,7 +172,10 @@ export default function VisibilityTab({ b }: TabProps) {
                         return <td key={e.id}>{!c ? <span className="faint">—</span> : c.status !== "done" ? (c.status === "failed" ? <Pill tone="bad">Failed</Pill> : <Spinner />) :
                           c.cited ? <Pill tone="good">Cited{c.position ? ` #${c.position}` : ""}</Pill> : c.mentioned ? <Pill tone="warn">Mentioned</Pill> : <Pill tone="bad">Absent</Pill>}</td>;
                       })}
-                      <td><button className="btn ghost sm" onClick={(ev) => { ev.stopPropagation(); setHist({ qid: q.id, text: q.text }); }}>History</button></td>
+                      <td><div className="row" style={{ justifyContent: "flex-end", gap: 4 }}>
+                        {can("run_visibility") && <button className="btn ghost sm" title="Check this prompt on the selected engines now" disabled={!!busy || !engines.length} onClick={(ev) => { ev.stopPropagation(); void start("ai", [q.id]); }}><Icon name="play" size={12} /></button>}
+                        <button className="btn ghost sm" onClick={(ev) => { ev.stopPropagation(); setHist({ qid: q.id, text: q.text }); }}>History</button>
+                      </div></td>
                     </tr>
                     {open === -q.id && (
                       <tr><td colSpan={99} style={{ background: "var(--raised)" }}>
