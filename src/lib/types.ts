@@ -253,7 +253,11 @@ export interface SerpCrawl {
   results: SerpCrawlQuery[] | null; error: string; created_at: string; finished_at: string | null;
 }
 
-export interface RankQuery { id: number; kind: "serp" | "ai"; text: string; geo: string; created_at: string }
+export interface RankQuery { id: number; kind: "serp" | "ai"; text: string; geo: string; created_at: string; grp?: string; source?: string; volume?: number | null; paused?: boolean }
+export interface PrevCheck { query_id: number; engine: string; rank: number | null; found: boolean | null; mentioned: boolean | null; cited: boolean | null; finished_at: string | null }
+export interface TrackSchedule { every: "off" | "daily" | "weekly"; kind: "all" | "serp" | "ai"; engines: string[]; hour: number }
+export interface Suggestion { text: string; volume?: number; platform?: string; models?: string[]; from?: string[]; you?: boolean; brands?: string[]; extra?: string }
+export interface QueryIn { text: string; geo?: string; group?: string; source?: string; volume?: number | null }
 export interface RankCheck {
   id: number; query_id: number | null; kind: "serp" | "ai"; query: string; engine: string; geo: string; status: string;
   found: boolean | null; rank: number | null; page_num: number | null; result_url: string; result_title: string;
@@ -270,6 +274,7 @@ export interface AISource { title: string; url: string; snippet?: string; ours?:
 export interface Visibility {
   queries: RankQuery[]; latest: RankCheck[]; pending: number; serviceCities: string[]; proxyLocation: string;
   limits: { serp: number; ai: number }; usage: { today: number; cap: number }; proxyGeo: string;
+  previous?: PrevCheck[] | null; schedule?: TrackSchedule | null; lastTrackedAt?: string | null; trackNote?: string | null;
 }
 
 export interface BrandLink {

@@ -1,4 +1,4 @@
-import type {
+import type { QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
@@ -272,6 +272,12 @@ export const api = {
     request<Visibility>("PUT", `${B(id)}/visibility/queries`, body),
   runVisibility: (id: number, body: { kind?: string; engines?: string[]; queryIds?: number[]; location?: string }) =>
     request<{ queued: number; skipped?: number }>("POST", `${B(id)}/visibility/run`, body),
+  addQueries: (id: number, kind: "serp" | "ai", items: QueryIn[]) => request<Visibility>("POST", `${B(id)}/visibility/queries/add`, { kind, items }),
+  bulkQueries: (id: number, ids: number[], action: "delete" | "pause" | "resume" | "group", group?: string) =>
+    request<Visibility>("POST", `${B(id)}/visibility/queries/bulk`, { ids, action, group }),
+  suggest: (id: number, type: "prompts" | "keywords" | "fanout", seeds?: string[], refresh?: boolean) =>
+    request<{ items: Suggestion[] }>("GET", `${B(id)}/visibility/suggest?type=${type}${seeds?.length ? `&seeds=${encodeURIComponent(seeds.join(","))}` : ""}${refresh ? "&refresh=1" : ""}`),
+  saveSchedule: (id: number, s: TrackSchedule) => request<Visibility>("PUT", `${B(id)}/visibility/schedule`, s),
   history: (id: number, qid: number) => request<{ checks: RankCheck[] }>("GET", `${B(id)}/visibility/history/${qid}`),
 
   links: (id: number, group?: string) => request<LinksResponse>("GET", `${B(id)}/links${q({ group })}`),
