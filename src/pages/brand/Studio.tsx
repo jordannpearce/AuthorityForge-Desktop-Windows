@@ -3,7 +3,7 @@ import { api, mediaUrl, uploadMedia } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
-import type { BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene } from "../../lib/types";
+import type { TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene } from "../../lib/types";
 import { Empty, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
@@ -15,7 +15,8 @@ const STATUS: Record<Post["status"], [string, "good" | "warn" | "bad" | undefine
 };
 const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", gbp: "Business Profile" };
 const CTA_LABEL: Record<string, string> = { LEARN_MORE: "Learn more", CALL: "Call now", BOOK: "Book", ORDER: "Order online", SHOP: "Shop", SIGN_UP: "Sign up", NONE: "No button" };
-const ENGINE_LABEL: Record<string, string> = { omni: "Gemini Omni Flash", veo: "Veo" };
+const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo" };
+const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6] : engine === "veo" ? [4, 6, 8] : [4, 6, 8, 10]);
 
 function StatusPill({ s }: { s: Post["status"] }) {
   const [l, t] = STATUS[s] ?? [s, undefined];
@@ -109,16 +110,22 @@ function TopicIdeas({ brandId, defaultLocation, keywords, onPick }: { brandId: n
   const [res, setRes] = useState<IdeasResult | null>(null);
   const { busy, run } = useAction();
   useEffect(() => { if (!kw && keywords.length) setKw(keywords.slice(0, 3).join(", ")); }, [keywords]); // eslint-disable-line react-hooks/exhaustive-deps
-  const paa = res?.ideas.filter((i) => i.kind === "paa") ?? [];
-  const rel = res?.ideas.filter((i) => i.kind === "related") ?? [];
-  const chip = (i: { text: string; query: string }) => (
-    <button key={i.text} className="chip" title={`From “${i.query}” — click to use as the topic`} onClick={() => onPick(i.text, i.query)}>{i.text}</button>
+  const groups: { kind: TopicIdea["kind"]; label: string; hint: string }[] = [
+    { kind: "paa", label: "People also ask", hint: "questions Google shows for your searches" },
+    { kind: "faq", label: "FAQs", hint: "questions people search on Google and ask AI" },
+    { kind: "top", label: "Top Google searches", hint: "most-searched related terms, monthly searches" },
+    { kind: "related", label: "Related searches", hint: "what people search next" },
+  ];
+  const chip = (i: TopicIdea) => (
+    <button key={i.kind + i.text} className="chip" title={`From ${i.query.includes(" ") && !i.query.startsWith("questions") && i.query !== "Google searches" ? `“${i.query}”` : i.query} — click to make a reel about it`} onClick={() => onPick(i.text, i.kind === "top" ? i.text : i.query)}>
+      {i.text}{i.volume ? <span className="faint" style={{ marginLeft: 6 }}>{i.volume >= 1000 ? `${(i.volume / 1000).toFixed(i.volume >= 10000 ? 0 : 1)}k` : i.volume}</span> : null}
+    </button>
   );
   return (
     <div className="card" style={{ padding: 12 }}>
       <div className="row between wrap" style={{ marginBottom: 8 }}>
-        <b>Topic ideas from Google</b>
-        <span className="hint">The questions people ask (“People also ask”) and related searches for your keywords, searched from your area.</span>
+        <b>Find a topic people are searching for</b>
+        <span className="hint">People also ask, FAQs and top Google searches for your keywords, searched from your area. Click one to use it — questions become answer-style reels.</span>
       </div>
       <div className="grid" style={{ gridTemplateColumns: "2fr 1fr auto", gap: 10, alignItems: "end" }}>
         <label className="field"><span>Keywords (comma separated, up to 6)</span>
@@ -128,14 +135,19 @@ function TopicIdeas({ brandId, defaultLocation, keywords, onPick }: { brandId: n
           <input className="input" value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="Oakland, CA" />
         </label>
         <button className="btn" style={{ marginBottom: 2 }} disabled={!!busy} onClick={() => run("ideas", async () => setRes(await api.postIdeas(brandId, kw.split(",").map((x) => x.trim()).filter(Boolean), loc)))}>
-          {busy ? <Spinner /> : <Icon name="search" size={13} />}Find questions
+          {busy ? <Spinner /> : <Icon name="search" size={13} />}Find topics
         </button>
       </div>
+      {busy && <div style={{ marginTop: 10 }}><Progress active /></div>}
       {res && (
         <div className="stack" style={{ marginTop: 10 }}>
-          {res.ideas.length === 0 && <div className="hint">Google didn't show questions for these searches. Try broader keywords.</div>}
-          {paa.length > 0 && <><div className="label">People also ask · {res.location}</div><div className="row wrap" style={{ gap: 6 }}>{paa.map(chip)}</div></>}
-          {rel.length > 0 && <><div className="label">Related searches</div><div className="row wrap" style={{ gap: 6 }}>{rel.map(chip)}</div></>}
+          {res.ideas.length === 0 && <div className="hint">No ideas came back for these searches. Try broader keywords.</div>}
+          {groups.map((g) => {
+            const xs = res.ideas.filter((i) => i.kind === g.kind);
+            if (!xs.length) return null;
+            return <div key={g.kind}><div className="label" style={{ marginBottom: 6 }}>{g.label} <span className="faint" style={{ textTransform: "none", letterSpacing: 0 }}>· {g.hint}{g.kind === "paa" ? ` · ${res.location}` : ""}</span></div>
+              <div className="row wrap" style={{ gap: 6 }}>{xs.slice(0, 40).map(chip)}</div></div>;
+          })}
           {res.failed > 0 && <div className="hint">{res.failed} search{res.failed === 1 ? "" : "es"} failed.</div>}
         </div>
       )}
@@ -175,16 +187,24 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
         {config?.webSearch && (
           <div>
             <button className="btn ghost sm" style={{ marginLeft: -8 }} onClick={() => setShowIdeas((v) => !v)}>
-              <Icon name="search" size={13} />{showIdeas ? "Hide topic ideas" : "Need a topic? Find questions people ask on Google"}
+              <Icon name="search" size={13} />{showIdeas ? "Hide topic ideas" : "Need a topic? People also ask, FAQs & top Google searches"}
             </button>
             {showIdeas && <div style={{ marginTop: 8 }}><TopicIdeas brandId={brandId} defaultLocation={defaultLocation} keywords={trackedKw}
               onPick={(t, q) => setF((x) => ({ ...x, topic: t, keyword: x.keyword || q }))} /></div>}
           </div>
         )}
+        {reel && engines.includes("motion") && (
+          <div className="row wrap" style={{ gap: 6 }}>
+            <span className="label">Claude Motion reels</span>
+            {[["Coming soon teaser", "Coming soon teaser — show the business in action and build hype for the launch"], ["Grand opening", "Grand opening announcement"], ["Service spotlight", "Spotlight on our most popular service"], ["Why choose us", "Why locals choose us — what makes this business different"]].map(([l, t]) => (
+              <button key={l} className="chip" onClick={() => setF((x) => ({ ...x, kind: "reel", engine: "motion", topic: t, seconds: secondsFor("motion").includes(x.seconds ?? 0) ? x.seconds : 4, style: x.style || "bold, modern, high-contrast, energetic" }))}>{l}</button>
+            ))}
+          </div>
+        )}
         {reel && engines.length === 0 && <div className="callout warn"><Icon name="alert" />Video generation isn't connected yet. You can still write the script and upload your own video.</div>}
         <div className="grid" style={{ gridTemplateColumns: "1.6fr 1fr 1fr", gap: 10 }}>
           <label className="field"><span>What's it about?</span>
-            <input className="input" value={f.topic} onChange={(e) => set("topic", e.target.value)} placeholder={reel ? "3 signs your water heater is failing" : "Same-day drain cleaning this week"} />
+            <input className="input" value={f.topic} onChange={(e) => set("topic", e.target.value)} placeholder={reel ? (f.engine === "motion" ? "Coming soon — we're launching in Oakland" : "3 signs your water heater is failing") : "Same-day drain cleaning this week"} />
           </label>
           <label className="field"><span>Keyword (optional)</span>
             <input className="input" list="studio-kw" value={f.keyword} onChange={(e) => set("keyword", e.target.value)} placeholder="water heater repair" />
@@ -200,10 +220,10 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
               <Select value={String(f.scenes)} onChange={(v) => set("scenes", Number(v))} options={Array.from({ length: maxScenes }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
             </label>
             <label className="field"><span>Seconds each</span>
-              <Select value={String(f.seconds)} onChange={(v) => set("seconds", Number(v))} options={(f.engine === "veo" ? [4, 6, 8] : [4, 6, 8, 10]).map((n) => ({ value: String(n), label: `${n}s` }))} />
+              <Select value={String(f.seconds)} onChange={(v) => set("seconds", Number(v))} options={secondsFor(f.engine).map((n) => ({ value: String(n), label: `${n}s` }))} />
             </label>
             <label className="field"><span>Video engine</span>
-              <Select value={f.engine ?? ""} onChange={(v) => set("engine", v)} options={engines.length ? engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e })) : [{ value: "", label: "Not connected" }]} />
+              <Select value={f.engine ?? ""} onChange={(v) => setF((x) => ({ ...x, engine: v, seconds: secondsFor(v).includes(x.seconds ?? 0) ? x.seconds : v === "motion" ? 4 : 8 }))} options={engines.length ? engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e })) : [{ value: "", label: "Not connected" }]} />
             </label>
             <label className="field"><span>Look &amp; feel (optional)</span>
               <input className="input" value={f.style} onChange={(e) => set("style", e.target.value)} placeholder="bright, handheld, real job sites" />
@@ -235,7 +255,7 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
           </label>
         </div>
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <span className="hint">{reel ? "The writer scripts each scene (what the camera sees, the voiceover and on-screen text) from the brand's real details. You can edit everything before making the video." : "Written from the brand's real details. Anything the writer can't know is left as [ADD: …]."}</span>
+          <span className="hint">{reel && f.engine === "motion" ? "The writer plans each scene's headline and motion; then Claude designs the animation (kinetic text, shapes, your logo) and it's rendered to a phone-size MP4 — usually under a minute." : reel ? "The writer scripts each scene (what the camera sees, the voiceover and on-screen text) from the brand's real details. You can edit everything before making the video." : "Written from the brand's real details. Anything the writer can't know is left as [ADD: …]."}</span>
           <div className="row">
             <button className="btn" disabled={!!busy} onClick={() => run("blank", async () => onCreated(await api.createPost(brandId, f.kind)))}>Start blank</button>
             <button className="btn primary" disabled={!!busy || writers.length === 0 || !(f.topic.trim() || f.keyword?.trim())}
@@ -289,8 +309,9 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const script = { style, scenes, imagePrompt: imgPrompt };
-  const dirty = title !== post.title || caption !== post.caption || tags !== post.hashtags || JSON.stringify(script) !== JSON.stringify({ style: post.script?.style ?? "", scenes: post.script?.scenes ?? [], imagePrompt: post.script?.imagePrompt ?? "" })
+  const script = { style, scenes, imagePrompt: imgPrompt, motion: post.script?.motion };
+  const motion = reel && (set.engine || engines[0]) === "motion";
+  const dirty = title !== post.title || caption !== post.caption || tags !== post.hashtags || JSON.stringify({ style, scenes, imagePrompt: imgPrompt }) !== JSON.stringify({ style: post.script?.style ?? "", scenes: post.script?.scenes ?? [], imagePrompt: post.script?.imagePrompt ?? "" })
     || JSON.stringify(set) !== JSON.stringify(post.settings ?? {});
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -327,7 +348,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
           <button className="btn ghost sm" title="Delete" disabled={busyPost || !!busy || !can("create_content")} onClick={() => { if (window.confirm("Delete this post? Published copies stay where they are.")) void run("del", async () => { await api.deletePost(brandId, post.id); await reloadList(); }, "Deleted"); }}><Icon name="trash" size={13} /></button>
         </div>
       </div>
-      {busyPost && <div className="stack" style={{ gap: 6 }}><Progress active /><div className="hint"><Spinner /> {post.progress || (post.status === "generating" ? "Generating…" : "Publishing…")} {post.status === "generating" && reel ? "— each scene takes about 1–3 minutes." : ""}</div></div>}
+      {busyPost && <div className="stack" style={{ gap: 6 }}><Progress active /><div className="hint"><Spinner /> {post.progress || (post.status === "generating" ? "Generating…" : "Publishing…")} {post.status === "generating" && reel ? (motion ? "— usually under a minute." : "— each scene takes about 1–3 minutes.") : ""}</div></div>}
       {post.error && <div className="callout bad"><Icon name="alert" /><div style={{ flex: 1 }}>{post.error}</div></div>}
 
       <div className="grid" style={{ gridTemplateColumns: reel ? "minmax(0,1.5fr) minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)", gap: 16, alignItems: "start" }}>
@@ -355,19 +376,19 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
                     <b>Scene {i + 1}</b>
                     <div className="row">
                       <Select value={String(s.seconds || set.seconds || 8)} onChange={(v) => scene(i, "seconds", Number(v))} style={{ width: 80 }}
-                        options={(set.engine === "veo" ? [4, 6, 8] : [4, 6, 8, 10]).map((n) => ({ value: String(n), label: `${n}s` }))} />
+                        options={secondsFor(set.engine || engines[0]).map((n) => ({ value: String(n), label: `${n}s` }))} />
                       <button className="btn ghost sm" disabled={!canEdit || i === 0} title="Move up" onClick={() => setScenes((xs) => { const c = [...xs]; [c[i - 1], c[i]] = [c[i], c[i - 1]]; return c; })}>↑</button>
                       <button className="btn ghost sm" disabled={!canEdit || scenes.length <= 1} title="Remove scene" onClick={() => setScenes((xs) => xs.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button>
                     </div>
                   </div>
-                  <label className="field"><span>What the camera sees</span>
-                    <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} value={s.prompt} disabled={!canEdit} onChange={(e) => scene(i, "prompt", e.target.value)} placeholder="A plumber kneels under a kitchen sink, warm morning light, slow push-in" />
+                  <label className="field"><span>{motion ? "Motion direction (what animates and how)" : "What the camera sees"}</span>
+                    <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} value={s.prompt} disabled={!canEdit} onChange={(e) => scene(i, "prompt", e.target.value)} placeholder={motion ? "Big headline slides up, yellow bar wipes across, logo fades in" : "A plumber kneels under a kitchen sink, warm morning light, slow push-in"} />
                   </label>
                   <div className="grid" style={{ gridTemplateColumns: "1.5fr 1fr", gap: 10 }}>
-                    <label className="field"><span>Voiceover</span>
+                    <label className="field"><span>{motion ? "Supporting line" : "Voiceover"}</span>
                       <input className="input" value={s.narration} disabled={!canEdit} onChange={(e) => scene(i, "narration", e.target.value)} />
                     </label>
-                    <label className="field"><span>On-screen text</span>
+                    <label className="field"><span>{motion ? "Headline" : "On-screen text"}</span>
                       <input className="input" value={s.onScreen} disabled={!canEdit} maxLength={60} onChange={(e) => scene(i, "onScreen", e.target.value)} />
                     </label>
                   </div>
@@ -388,7 +409,8 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
                   <Select value={set.privacy || "public"} onChange={(v) => S("privacy", v)} options={[{ value: "public", label: "Public" }, { value: "unlisted", label: "Unlisted" }, { value: "private", label: "Private" }]} />
                 </label>
               </div>
-              <div className="row" style={{ gap: 8 }}><Switch on={!!set.overlay} onChange={(v) => S("overlay", v)} label="On-screen text" /><span>Burn the on-screen text into the video</span></div>
+              {motion ? (post.script?.motion ? <div className="row" style={{ gap: 8 }}><Switch on={!!set.keepDesign} onChange={(v) => S("keepDesign", v)} label="Keep design" /><span>Keep Claude's current design when re-rendering (off = a fresh design from your scenes)</span></div> : null)
+                : <div className="row" style={{ gap: 8 }}><Switch on={!!set.overlay} onChange={(v) => S("overlay", v)} label="On-screen text" /><span>Burn the on-screen text into the video</span></div>}
             </>
           ) : (
             <>
@@ -439,7 +461,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
               {reel ? (
                 <button className="btn primary sm" disabled={!canEdit || !!busy || engines.length === 0 || scenes.length === 0 || scenes.some((s) => !s.prompt.trim())}
                   onClick={() => run("gen", async () => { if (dirtyRef.current) await save(); setPost(await api.generatePost(brandId, post.id, set.engine || undefined)); }, "Making the video")}>
-                  {busy === "gen" ? <Spinner /> : <Icon name="play" size={13} />}{post.media_id ? "Make again" : "Make the video"}
+                  {busy === "gen" ? <Spinner /> : <Icon name={motion ? "sparkle" : "play"} size={13} />}{motion ? (post.media_id ? "Make again with Claude Motion" : "Create Claude Motion reel") : post.media_id ? "Make again" : "Make the video"}
                 </button>
               ) : st.images && (
                 <button className="btn primary sm" disabled={!canEdit || !!busy || !imgPrompt.trim()}
@@ -450,13 +472,13 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
               {canEdit && <UploadButton brandId={brandId} accept={reel ? "video/mp4,video/quicktime" : "image/jpeg,image/png,image/webp"} label={reel ? "Upload video" : "Upload photo"}
                 onDone={(m) => void run("att", async () => { setPost(await api.updatePost(brandId, post.id, { mediaId: m.id })); await media.reload(); })} />}
             </div>
-            {reel && engines.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{scenes.length} scene{scenes.length === 1 ? "" : "s"} · about {scenes.reduce((a, s) => a + (s.seconds || set.seconds || 8), 0)}s · uses {scenes.length} of your monthly clips.</div>}
+            {reel && engines.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{scenes.length} scene{scenes.length === 1 ? "" : "s"} · about {scenes.reduce((a, s) => a + (s.seconds || set.seconds || (motion ? 4 : 8)), 0)}s · {motion ? "Claude designs the animation and the server renders it — doesn't use your video clips." : `uses ${scenes.length} of your monthly clips.`}</div>}
           </div>
 
           {reel && (
             <div className="card" style={{ padding: 12 }}>
-              <b>First frame (optional)</b>
-              <div className="hint" style={{ margin: "4px 0 8px" }}>Start scene 1 from a real photo — your van, storefront or team.</div>
+              <b>{motion ? "Logo or photo (optional)" : "First frame (optional)"}</b>
+              <div className="hint" style={{ margin: "4px 0 8px" }}>{motion ? "Claude puts it in the animation — first scene and end card. PNG or JPG works best (a transparent PNG logo looks great)." : "Start scene 1 from a real photo — your van, storefront or team."}</div>
               <div className="row wrap" style={{ gap: 8 }}>
                 {images.slice(0, 8).map((m) => (
                   <button key={m.id} className="btn ghost" style={{ padding: 2, width: 64, height: 64, outline: post.image_id === m.id ? "2px solid var(--accent)" : undefined }} disabled={!canEdit}

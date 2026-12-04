@@ -331,9 +331,9 @@ export interface WriteRequest {
 // ---------- content studio ----------
 
 export interface Scene { prompt: string; narration: string; onScreen: string; seconds?: number }
-export interface PostScript { style: string; scenes: Scene[] | null; imagePrompt?: string }
+export interface PostScript { style: string; scenes: Scene[] | null; imagePrompt?: string; motion?: unknown }
 export interface PostSettings {
-  engine: string; aspect: string; resolution: string; seconds: number; overlay: boolean; privacy: string;
+  engine: string; aspect: string; resolution: string; seconds: number; overlay: boolean; privacy: string; keepDesign?: boolean;
   topic: string; cta: string; ctaUrl: string; eventTitle: string; eventStart: string; eventEnd: string;
   coupon: string; terms: string; offerLink: string;
 }
@@ -400,5 +400,5 @@ export interface AgencyService { id: number; category: string; name: string; des
 export interface AgencyClient { id: string; email: string; name: string; plan: string; status: string; created_at: string; brands: number; orders: number }
 export interface EmailSender { connected: boolean; from: string; replyTo: string; hint: string; testedOk: boolean | null; testedAt: string | null; platform: boolean }
 
-export interface TopicIdea { text: string; kind: "paa" | "related"; query: string }
+export interface TopicIdea { text: string; kind: "paa" | "related" | "faq" | "top"; query: string; volume?: number }
 export interface IdeasResult { ideas: TopicIdea[]; queries: string[]; location: string; failed: number }
