@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { api, mediaUrl, uploadMedia } from "../../lib/api";
+import { api, download, mediaUrl, uploadMedia } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
@@ -16,7 +16,7 @@ const STATUS: Record<Post["status"], [string, "good" | "warn" | "bad" | undefine
 const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", gbp: "Business Profile" };
 const CTA_LABEL: Record<string, string> = { LEARN_MORE: "Learn more", CALL: "Call now", BOOK: "Book", ORDER: "Order online", SHOP: "Shop", SIGN_UP: "Sign up", NONE: "No button" };
 const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo" };
-const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6] : engine === "veo" ? [4, 6, 8] : [4, 6, 8, 10]);
+const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6, 8, 10, 12, 15, 20] : engine === "veo" ? [4, 6, 8] : [4, 6, 8, 10]);
 
 function StatusPill({ s }: { s: Post["status"] }) {
   const [l, t] = STATUS[s] ?? [s, undefined];
@@ -453,7 +453,10 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
           <div className="card" style={{ padding: 12 }}>
             <div className="row between" style={{ marginBottom: 8 }}>
               <b>{reel ? "Video" : "Photo"}</b>
-              {post.media_id && <button className="btn ghost sm" disabled={!canEdit} onClick={() => run("rm", async () => setPost(await api.updatePost(brandId, post.id, { mediaId: null })))}>Remove</button>}
+              {post.media_id && <div className="row" style={{ gap: 4 }}>
+                <button className="btn ghost sm" disabled={!!busy} onClick={() => run("dl", () => download(`/v1/media/${post.media_id}`, `${(title || (reel ? "reel" : "photo")).replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "media"}.${reel ? "mp4" : "jpg"}`), "Downloading")}><Icon name="download" size={13} />Download</button>
+                <button className="btn ghost sm" disabled={!canEdit} onClick={() => run("rm", async () => setPost(await api.updatePost(brandId, post.id, { mediaId: null })))}>Remove</button>
+              </div>}
             </div>
             {post.media_id ? <MediaView id={post.media_id} kind={reel ? "video" : "image"} style={reel && set.aspect !== "16:9" ? { aspectRatio: "9 / 16", objectFit: "contain" } : undefined} />
               : <div className="empty" style={{ minHeight: 140 }}><Icon name={reel ? "video" : "image"} size={28} /><div className="hint">{reel ? "No video yet" : "No photo (optional)"}</div></div>}
