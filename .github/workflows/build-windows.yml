@@ -119,6 +119,12 @@ jobs:
             src-tauri/target/release/bundle/msi/*.sig
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AuthorityForge-Windows-${{ matrix.name }}-MSI-only
+          path: src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+
       - name: Write latest.json (update manifest)
         if: env.IS_RELEASE == 'true' && matrix.updater && steps.upd.outputs.config != ''
         shell: pwsh
