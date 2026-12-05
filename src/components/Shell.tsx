@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { BillingBanner } from "../pages/Billing";
 import { useUpdates } from "../lib/updates";
 import { useSession } from "../lib/session";
 import { useTheme } from "../lib/theme";
@@ -48,6 +49,7 @@ export function Shell() {
       </aside>
       <main className="main">
         <UpdateBanner />
+        <BillingBanner />
         <Outlet />
       </main>
     </div>

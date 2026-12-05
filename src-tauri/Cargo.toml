@@ -1,6 +1,6 @@
 [package]
 name = "authorityforge"
-version = "1.11.2"
+version = "1.12.0"
 description = "AuthorityForge for Windows — brand authority across search, maps and AI"
 authors = ["Pearce Studios LLC"]
 edition = "2021"

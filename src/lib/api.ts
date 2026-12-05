@@ -1,4 +1,4 @@
-import type { QueryIn, Suggestion, TrackSchedule,
+import type { AdminBilling, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
@@ -293,7 +293,13 @@ export const api = {
     request<{ sent: number; link: string }>("POST", `${B(id)}/report/email`, body),
 
   // admin
+  billing: () => request<BillingInfo>("GET", "/v1/me/billing"),
+  billingCheckout: () => request<{ url: string }>("POST", "/v1/me/billing/checkout"),
+  billingPortal: () => request<{ url: string }>("POST", "/v1/me/billing/portal"),
   admin: {
+    billing: () => request<AdminBilling>("GET", "/v1/admin/billing"),
+    saveBilling: (b: Partial<BillingSettings>) => request<AdminBilling>("PUT", "/v1/admin/billing", b),
+    syncSubscription: (id: string) => request<AdminBilling>("POST", `/v1/admin/billing/sync/${encodeURIComponent(id)}`),
     overview: () => request<{ stats: Record<string, number>; orders: Order[]; properties: Property[] }>("GET", "/v1/admin/overview"),
     updateOrder: (id: number, body: { status?: string; notes?: string }) => request<{ order: Order }>("PATCH", `/v1/admin/orders/${id}`, body),
     preflight: (id: number) => request<{ preflight: Preflight }>("GET", `/v1/admin/orders/${id}/preflight`),

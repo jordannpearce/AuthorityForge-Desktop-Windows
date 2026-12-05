@@ -12,7 +12,7 @@ export interface User {
   name: string;
   role: "admin" | "user";
   plan: string;
-  status: "active" | "suspended";
+  status: "active" | "suspended" | "pending";
   paid: boolean;
   paid_until?: string | null;
   notes?: string;
@@ -402,3 +402,17 @@ export interface EmailSender { connected: boolean; from: string; replyTo: string
 
 export interface TopicIdea { text: string; kind: "paa" | "related" | "faq" | "top"; query: string; volume?: number }
 export interface IdeasResult { ideas: TopicIdea[]; queries: string[]; location: string; failed: number }
+
+export interface BillingInfo {
+  enabled: boolean; status: string; renews: string | null; cancelAtEnd: boolean; paidUntil: string | null;
+  plan: string; canManage: boolean; price: number | null; period: string; planName: string; testMode: boolean;
+}
+export interface BillingSettings { productId: string; plan: string; lapsedPlan: string; trialDays: number; holdNew: boolean; downloadUrl: string }
+export interface AdminSubscription {
+  id: string; status: string; email: string; next_billing_date: string | null; cancel_at_period_end: boolean; last_event: string;
+  updated_at: string; created_at: string; user_id: string | null; user_name: string; user_plan: string;
+}
+export interface AdminBilling {
+  settings: BillingSettings; subscriptions: AdminSubscription[]; connected: boolean; webhookConnected: boolean; testMode: boolean;
+  webhookUrl: string; checkoutUrl: string; emailReady: boolean;
+}

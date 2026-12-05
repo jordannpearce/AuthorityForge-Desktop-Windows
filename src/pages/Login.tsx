@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useSession } from "../lib/session";
 import { Logo } from "../components/Icon";
 import { Spinner } from "../components/ui";
+import { openExternal } from "../lib/secure";
+import { apiUrl } from "../lib/api";
 
 export default function Login() {
   const { signIn } = useSession();
@@ -49,7 +51,7 @@ export default function Login() {
         <form onSubmit={submit} className="stack-lg">
           <div>
             <h2 style={{ fontSize: 26 }}>Sign in</h2>
-            <p className="muted" style={{ margin: "6px 0 0" }}>Use the account your AuthorityForge admin created for you.</p>
+            <p className="muted" style={{ margin: "6px 0 0" }}>Sign in with your AuthorityForge account.</p>
           </div>
           {error && <div className="callout bad">{error}</div>}
           <label className="field">
@@ -64,7 +66,8 @@ export default function Login() {
             {busy ? <Spinner /> : "Sign in"}
           </button>
           <p className="faint" style={{ fontSize: 12, margin: 0 }}>
-            Accounts are invite-only. Need access? Contact your AuthorityForge administrator.
+            <a href="#" style={{ color: "var(--accent)" }} onClick={(e) => { e.preventDefault(); void openExternal(apiUrl() + "/account/password"); }}>Forgot your password?</a>
+            {" · "}Need an account? <a href="#" style={{ color: "var(--accent)" }} onClick={(e) => { e.preventDefault(); void openExternal("https://authorityforge.org/#pricing"); }}>Subscribe on authorityforge.org</a>
           </p>
         </form>
       </div>

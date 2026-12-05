@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CatalogPanel, ServiceOrdersPanel } from "./AdminServices";
+import { AdminBillingPanel } from "./Billing";
 import { api } from "../lib/api";
 import { useSession } from "../lib/session";
 import { cap, fmtDate, fmtPrice, timeAgo } from "../lib/format";
@@ -8,7 +9,7 @@ import { Empty, ErrorNote, Field, Kpi, Modal, PageLoader, Panel, Pill, Select, S
 import { Icon } from "../components/Icon";
 import { Ext } from "./brand/common";
 
-type Tab = "services" | "catalog" | "work" | "users" | "plans" | "indexing";
+type Tab = "services" | "catalog" | "work" | "users" | "plans" | "billing" | "indexing";
 
 export default function Admin() {
   const [tab, setTab] = useState<Tab>("services");
@@ -20,12 +21,13 @@ export default function Admin() {
           <h1 style={{ marginTop: 6 }}>Run the <span className="serif">forge</span></h1>
         </div>
       </div>
-      <Tabs tabs={[{ id: "services", label: "Service orders" }, { id: "catalog", label: "Catalog" }, { id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: "services", label: "Service orders" }, { id: "catalog", label: "Catalog" }, { id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
       {tab === "services" && <ServiceOrdersPanel />}
       {tab === "catalog" && <CatalogPanel />}
       {tab === "work" && <Work />}
       {tab === "users" && <Users />}
       {tab === "plans" && <Plans />}
+      {tab === "billing" && <AdminBillingPanel />}
       {tab === "indexing" && <Indexing />}
     </div>
   );
@@ -178,7 +180,7 @@ function Users() {
             <tr key={u.id} className="click" onClick={() => setEditing(u)}>
               <td><b>{u.name || u.email}</b>{u.name && <div className="hint">{u.email}</div>}</td>
               <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : cap(u.plan)}</td>
-              <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
+              <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : u.status === "pending" ? <Pill tone="warn" dot>Awaiting approval</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
               <td>{u.paid_until ? fmtDate(u.paid_until) : "—"}</td>
               <td className="num">{u.brands ?? 0}</td><td className="num">{u.checks_today ?? 0}</td>
               <td className="faint">{u.last_login_at ? timeAgo(u.last_login_at) : "Never"}</td>
@@ -232,7 +234,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
           <Field label="Name" value={f.name} onChange={(e) => set("name", e.target.value)} />
           <label className="field"><span>Plan</span><Select value={f.plan} onChange={(v) => set("plan", v)} options={plans.map((p) => ({ value: p, label: cap(p) }))} /></label>
           <label className="field"><span>Role</span><Select value={f.role} onChange={(v) => set("role", v)} options={[{ value: "user", label: "Customer" }, { value: "admin", label: "Admin" }]} /></label>
-          {u && <label className="field"><span>Status</span><Select value={f.status} onChange={(v) => set("status", v)} options={[{ value: "active", label: "Active" }, { value: "suspended", label: "Suspended (signs them out)" }]} /></label>}
+          {u && <label className="field"><span>Status</span><Select value={f.status} onChange={(v) => set("status", v)} options={[{ value: "active", label: "Active" }, ...(f.status === "pending" ? [{ value: "pending", label: "Awaiting approval (paid, not yet set up)" }] : []), { value: "suspended", label: "Suspended (signs them out)" }]} /></label>}
           <label className="field"><span>Client of agency</span><Select value={f.agency_id} onChange={(v) => set("agency_id", v)}
             options={[{ value: "", label: "None — orders come to you" }, ...agencies.filter((a) => a.id !== u?.id).map((a) => ({ value: a.id, label: a.name ? `${a.name} (${a.email})` : a.email }))]} /></label>
           <Field label="Paid until" type="date" value={f.paid_until} onChange={(e) => set("paid_until", e.target.value)} />

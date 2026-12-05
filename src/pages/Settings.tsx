@@ -10,6 +10,7 @@ import { Icon } from "../components/Icon";
 import { timeAgo } from "../lib/format";
 import type { KeyProvider, KeyStatus } from "../lib/types";
 import { PublishingAccounts } from "./brand/Studio";
+import { BillingPanel } from "./Billing";
 
 export default function Settings() {
   const { user, plan, signOut, replaceToken, can, refresh, config } = useSession();
@@ -58,6 +59,8 @@ export default function Settings() {
             </div>
           </div>
         </Panel>
+
+        <BillingPanel />
 
         <Panel title="Account">
           <div className="grid cols-2" style={{ marginBottom: 16 }}>
