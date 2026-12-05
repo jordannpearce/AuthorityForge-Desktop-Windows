@@ -6,6 +6,7 @@ import "@fontsource/instrument-serif/400-italic.css";
 import "./styles.css";
 import { applyInitialTheme } from "./lib/theme";
 import App from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 applyInitialTheme();
 
@@ -19,6 +20,8 @@ if (import.meta.env.PROD) {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

@@ -193,18 +193,25 @@ export function CityPicker({ value, onChange, state }: { value: string[]; onChan
   const [text, setText] = useState("");
   const [opts, setOpts] = useState<City[]>([]);
   const t = useRef<number>();
+  const seq = useRef(0); // only the newest search may update the list (fast typing sends several)
   useEffect(() => {
     window.clearTimeout(t.current);
+    const my = ++seq.current;
     if (text.trim().length < 2) {
       setOpts([]);
       return;
     }
     t.current = window.setTimeout(() => {
-      api.cities(text.trim(), state).then((r) => setOpts(r.cities)).catch(() => setOpts([]));
+      api.cities(text.trim(), state)
+        .then((r) => { if (my === seq.current) setOpts(Array.isArray(r?.cities) ? r.cities.filter((c) => c && c.label) : []); })
+        .catch(() => { if (my === seq.current) setOpts([]); });
     }, 250);
+    return () => window.clearTimeout(t.current);
   }, [text, state]);
   const add = (c: string) => {
-    const v = c.trim();
+    seq.current++;
+    window.clearTimeout(t.current);
+    const v = (c ?? "").trim();
     if (v && !value.includes(v) && value.length < 25) onChange([...value, v]);
     setText("");
     setOpts([]);
@@ -224,7 +231,7 @@ export function CityPicker({ value, onChange, state }: { value: string[]; onChan
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(opts[0]?.label ?? text); } }} />
         {opts.length > 0 && (
           <div className="dropdown">
-            {opts.map((o) => <div key={o.label} className="opt" onMouseDown={() => add(o.label)}>{o.label}</div>)}
+            {opts.map((o, i) => <div key={`${o.label}-${i}`} className="opt" onMouseDown={(e) => { e.preventDefault(); add(o.label); }}>{o.label}</div>)}
           </div>
         )}
       </div>
