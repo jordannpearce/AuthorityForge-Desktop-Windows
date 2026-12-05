@@ -120,8 +120,9 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
+        if: matrix.name == 'installer'
         with:
-          name: AuthorityForge-Windows-${{ matrix.name }}-MSI-only
+          name: AuthorityForge-Windows-MSI-only
           path: src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
 
