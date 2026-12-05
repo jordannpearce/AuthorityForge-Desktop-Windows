@@ -40,7 +40,7 @@ export function BillingPanel() {
       <div className="stack">
         <div className="row between wrap" style={{ gap: 12 }}>
           <div>
-            <div style={{ fontWeight: 600 }}>{data.planName || "AuthorityForge"} {money(data) && <span className="muted" style={{ fontWeight: 400 }}>· {money(data)}</span>}</div>
+            <div style={{ fontWeight: 600 }}>{data.planName || "AuthorityForge"} {money(data) && <span className="muted" style={{ fontWeight: 400 }}>· {money(data)}</span>}{data.member && <> <Pill tone="good">Learning Center member price</Pill></>}</div>
             <div className="hint" style={{ marginTop: 4 }}>
               {st === "active" && !data.cancelAtEnd && data.renews && <>Renews {fmtDate(data.renews)}</>}
               {st === "active" && data.cancelAtEnd && <>Cancels on {fmtDate(data.renews ?? undefined)} — you keep full access until then.</>}
@@ -96,9 +96,9 @@ export function AdminBillingPanel() {
   const { data, error, loading, reload } = useLoad(() => api.admin.billing());
   const plans = useLoad(() => api.admin.plans());
   const { busy, run } = useAction();
-  const [f, setF] = useState<null | { productId: string; plan: string; lapsedPlan: string; trialDays: string; holdNew: boolean; downloadUrl: string }>(null);
+  const [f, setF] = useState<null | { productId: string; plan: string; lapsedPlan: string; trialDays: string; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: string }>(null);
   useEffect(() => {
-    if (data) setF({ ...data.settings, trialDays: String(data.settings.trialDays || 0) });
+    if (data) setF({ ...data.settings, memberProductId: data.settings.memberProductId ?? "", trialDays: String(data.settings.trialDays || 0), memberPrice: String(data.settings.memberPrice || 59) });
   }, [data]);
   if (loading && !data) return <PageLoader />;
   if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
@@ -136,10 +136,20 @@ export function AdminBillingPanel() {
             <label className="field"><span>Plan when a subscription ends (view-only)</span><Select value={f.lapsedPlan} onChange={(v) => set("lapsedPlan", v)} options={planOpts.length ? planOpts : [{ value: f.lapsedPlan, label: f.lapsedPlan }]} /></label>
             <Field label="Download link in the welcome email" value={f.downloadUrl} onChange={(e) => set("downloadUrl", e.target.value)} />
           </div>
+          <hr className="divider" />
+          <div className="row between wrap" style={{ gap: 8 }}>
+            <b>Learning Center member price</b>
+            <Pill tone={data.learningCenterConnected ? "good" : "warn"} dot>{data.learningCenterConnected ? "Learning Center linked" : "LEARNING_CENTER_SECRET not set"}</Pill>
+          </div>
+          <div className="grid cols-2">
+            <Field label="Dodo product ID for the member price" placeholder="pdt_… (a separate $59 / month product)" value={f.memberProductId} onChange={(e) => set("memberProductId", e.target.value)} />
+            <Field label="Member price shown in the app ($ / month)" type="number" min={0} value={f.memberPrice} onChange={(e) => set("memberPrice", e.target.value)} />
+          </div>
+          <div className="hint">Only approved Learning Center members can reach this price: the button in the Learning Center sends them here with a signed, 30-minute link locked to their email. They get the same full plan.</div>
           <div className="row" style={{ gap: 8 }}><Switch on={f.holdNew} onChange={(v) => set("holdNew", v)} label="Hold new accounts" />
             <span>Hold new subscribers for my approval <span className="hint">(off = their account is created and the welcome email goes out as soon as they pay)</span></span></div>
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button className="btn primary" disabled={!!busy} onClick={() => run("save", async () => { await api.admin.saveBilling({ ...f, trialDays: Number(f.trialDays) || 0 }); await reload(); }, "Billing settings saved")}>{busy === "save" ? <Spinner /> : "Save"}</button>
+            <button className="btn primary" disabled={!!busy} onClick={() => run("save", async () => { await api.admin.saveBilling({ ...f, trialDays: Number(f.trialDays) || 0, memberPrice: Number(f.memberPrice) || 0 }); await reload(); }, "Billing settings saved")}>{busy === "save" ? <Spinner /> : "Save"}</button>
           </div>
         </div>
       </Panel>
@@ -152,7 +162,7 @@ export function AdminBillingPanel() {
               <thead><tr><th>Customer</th><th>Status</th><th>Next charge</th><th>Account plan</th><th>Last update</th><th /></tr></thead>
               <tbody>{data.subscriptions.map((s) => (
                 <tr key={s.id}>
-                  <td><b>{s.user_name || s.email}</b><div className="hint">{s.email} · <span className="selectable">{s.id}</span></div></td>
+                  <td><b>{s.user_name || s.email}</b>{f.memberProductId && s.product_id === f.memberProductId && <> <Pill tone="good">Member price</Pill></>}<div className="hint">{s.email} · <span className="selectable">{s.id}</span></div></td>
                   <td><Pill tone={s.status === "active" ? (s.cancel_at_period_end ? "warn" : "good") : isTrouble(s.status) ? "bad" : undefined}>{s.cancel_at_period_end && s.status === "active" ? "Cancelling" : cap(s.status.replace("_", " "))}</Pill></td>
                   <td className="muted">{s.next_billing_date ? fmtDate(s.next_billing_date) : "—"}</td>
                   <td className="muted">{s.user_plan || (s.user_id ? "—" : "No account")}</td>

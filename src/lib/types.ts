@@ -405,14 +405,14 @@ export interface IdeasResult { ideas: TopicIdea[]; queries: string[]; location: 
 
 export interface BillingInfo {
   enabled: boolean; status: string; renews: string | null; cancelAtEnd: boolean; paidUntil: string | null;
-  plan: string; canManage: boolean; price: number | null; period: string; planName: string; testMode: boolean;
+  plan: string; canManage: boolean; price: number | null; period: string; planName: string; testMode: boolean; member?: boolean;
 }
-export interface BillingSettings { productId: string; plan: string; lapsedPlan: string; trialDays: number; holdNew: boolean; downloadUrl: string }
+export interface BillingSettings { productId: string; plan: string; lapsedPlan: string; trialDays: number; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: number }
 export interface AdminSubscription {
-  id: string; status: string; email: string; next_billing_date: string | null; cancel_at_period_end: boolean; last_event: string;
+  id: string; status: string; product_id: string; email: string; next_billing_date: string | null; cancel_at_period_end: boolean; last_event: string;
   updated_at: string; created_at: string; user_id: string | null; user_name: string; user_plan: string;
 }
 export interface AdminBilling {
   settings: BillingSettings; subscriptions: AdminSubscription[]; connected: boolean; webhookConnected: boolean; testMode: boolean;
-  webhookUrl: string; checkoutUrl: string; emailReady: boolean;
+  webhookUrl: string; checkoutUrl: string; emailReady: boolean; learningCenterConnected: boolean;
 }
