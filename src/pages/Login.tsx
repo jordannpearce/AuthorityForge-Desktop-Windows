@@ -67,8 +67,18 @@ export default function Login() {
           </button>
           <p className="faint" style={{ fontSize: 12, margin: 0 }}>
             <a href="#" style={{ color: "var(--accent)" }} onClick={(e) => { e.preventDefault(); void openExternal(apiUrl() + "/account/password"); }}>Forgot your password?</a>
-            {" · "}Need an account? <a href="#" style={{ color: "var(--accent)" }} onClick={(e) => { e.preventDefault(); void openExternal("https://authorityforge.org/#pricing"); }}>Subscribe on authorityforge.org</a>
           </p>
+          <hr className="divider" />
+          <div className="stack" style={{ gap: 10 }}>
+            <div>
+              <b>New to AuthorityForge?</b>
+              <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>Subscribe in your browser — $150 / month, every feature, unlimited brands and locations. Right after you pay we email you a link to set your password, then sign in here.</p>
+            </div>
+            <button type="button" className="btn block" style={{ height: 42 }} onClick={() => void openExternal(apiUrl() + "/v1/billing/checkout")}>Subscribe</button>
+            <p className="faint" style={{ fontSize: 12, margin: 0 }}>
+              Learning Center member? <a href="#" style={{ color: "var(--accent)" }} onClick={(e) => { e.preventDefault(); void openExternal("https://learn.jordanpearce.com/member/authorityforge"); }}>Get the $59 / month member price</a> (sign in to the Learning Center first).
+            </p>
+          </div>
         </form>
       </div>
     </div>
