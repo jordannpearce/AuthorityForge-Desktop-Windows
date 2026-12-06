@@ -476,3 +476,12 @@ tr.lg-ours td { background: var(--accent-soft); }
 .rp-item input { margin-top: 3px; accent-color: var(--accent); }
 .rp-item b { display: block; font-size: 13px; }
 .rp-item .hint { display: block; line-height: 1.35; }
+.wp-share { display: flex; justify-content: space-between; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 4px 4px 4px 10px; }
+.wp-share { align-items: flex-start; flex-direction: row; }
+.wp-decision { margin-top: 4px; font-size: 12px; border-radius: 6px; padding: 4px 7px; }
+.wp-decision.approved { background: color-mix(in srgb, var(--c-add) 14%, transparent); }
+.wp-decision.changes { background: var(--warn-soft); }
+.wp-decision.old { background: var(--raised); color: var(--text-2); }
+.wp-decision-c { font-style: italic; color: var(--text-2); margin-top: 2px; white-space: pre-wrap; }
+.wp-share { flex-direction: column-reverse; align-items: stretch; padding: 6px 8px 8px 10px; }
+.wp-share > .row { justify-content: flex-end; align-self: stretch !important; }

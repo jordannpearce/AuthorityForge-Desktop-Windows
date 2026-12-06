@@ -240,7 +240,7 @@ export default function Content({ b }: TabProps) {
       )}
 
       <ComparePanel brandId={id} canRun={canRun} prefill={prefill} onWrite={(w) => setWriteFor({ ...w, nonce: Date.now() })} />
-      <Writer brandId={id} prefill={writeFor} />
+      <Writer brandId={id} brandName={b.brand.name} prefill={writeFor} />
     </div>
   );
 }

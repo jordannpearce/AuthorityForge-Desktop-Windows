@@ -4,7 +4,11 @@ import { annotate, termUsage, type ChangeCounts, type Recommend } from "../../li
 import {
   cleanHtml, exportHtml, fullPage, htmlToMd, joinTitleMeta, mdToHtml, plainText, sanitizeHtml, splitTitleMeta, toJsx, toWordPressBlocks, wordCount,
 } from "../../lib/mdhtml";
-import { Modal, Switch, useToast } from "../../components/ui";
+import { Modal, Pill, Select, Switch, useAction, useLoad, useToast } from "../../components/ui";
+import { api } from "../../lib/api";
+import { openExternal } from "../../lib/secure";
+import { useSession } from "../../lib/session";
+import { reviewHtml, toReviewDoc } from "../../lib/review";
 import { Icon } from "../../components/Icon";
 
 type View = "visual" | "markdown" | "html";
@@ -39,8 +43,18 @@ async function copyRich(html: string, text: string) {
 }
 
 /** WordPress-style editor for a draft: Visual / Markdown / HTML, with the changes colour-coded. */
-export default function DraftEditor({ draft, text, onChange, onSave, saving, dirty }: {
-  draft: Draft; text: string; onChange: (md: string) => void; onSave: () => void; saving: boolean; dirty: boolean;
+const REVIEW: Record<string, [string, "good" | "warn" | undefined]> = {
+  ready: ["Approved by agency", "good"], sent: ["Waiting for client", undefined], approved: ["Client approved", "good"], changes: ["Changes requested", "warn"],
+};
+
+export function ReviewPill({ status }: { status?: string }) {
+  const r = status ? REVIEW[status] : undefined;
+  return r ? <Pill tone={r[1]}>{r[0]}</Pill> : null;
+}
+
+export default function DraftEditor({ draft, text, onChange, onSave, saving, dirty, brandId, brandName = "", onDraftChange }: {
+  draft: Draft; text: string; onChange: (md: string) => void; onSave: () => void; saving: boolean; dirty: boolean; brandId: number; brandName?: string;
+  onDraftChange?: (d: Draft) => void;
 }) {
   const toast = useToast();
   const ed = useRef<HTMLDivElement | null>(null);
@@ -126,6 +140,24 @@ export default function DraftEditor({ draft, text, onChange, onSave, saving, dir
     onInput();
     toast("Kept");
   };
+
+  // the colour-coded review, built off-screen from the current text so it matches what you see
+  const { can } = useSession();
+  const { busy: sbusy, run } = useAction();
+  const shares = useLoad(() => api.draftShares(brandId, draft.id), [brandId, draft.id]);
+  const [shareDays, setShareDays] = useState("30");
+  const reviewDoc = () => {
+    const div = document.createElement("div");
+    div.innerHTML = mdToHtml(currentBody());
+    const c = annotate(div, { original: meta?.original, allNew, recommend: rec });
+    return toReviewDoc(div, { title, meta: metaDesc, keyword: draft.keyword ?? "", url: draft.target_url ?? "", kind: draft.kind, counts: c });
+  };
+  const copyLink = async (u: string) => { try { await navigator.clipboard.writeText(u); toast("Link copied"); } catch { toast(u); } };
+  const liveShares = (shares.data?.shares ?? []).filter((x) => !x.revoked_at && !(x.expires_at && new Date(x.expires_at) < new Date()));
+  const [sendTo, setSendTo] = useState<number | null>(null);
+  const [toAddr, setToAddr] = useState("");
+  const [toMsg, setToMsg] = useState("");
+  const status = draft.review_status ?? "draft";
 
   const clean = () => cleanHtml(view === "visual" && ed.current ? ed.current.innerHTML : mdToHtml(currentBody()));
   const docTitle = title || draft.title;
@@ -241,6 +273,58 @@ export default function DraftEditor({ draft, text, onChange, onSave, saving, dir
               )}
             </div>
             <button className="btn ghost sm" onClick={() => setImporting(true)}><Icon name="file" size={13} />Import HTML, WordPress or Markdown</button>
+          </div>
+        </div>
+
+        <div className="wp-box">
+          <div className="wp-box-h">Client approval <ReviewPill status={status} /></div>
+          {draft.review_note && status !== "draft" && <p className="hint" style={{ margin: "0 0 8px" }}>{draft.review_note}{draft.reviewed_at ? ` · ${new Date(draft.reviewed_at).toLocaleDateString()}` : ""}</p>}
+          <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
+            {status === "draft" || status === "changes"
+              ? <button className="btn sm primary" disabled={!!sbusy || dirty} title={dirty ? "Save the draft first" : "Mark the changes as approved by your team, ready to send to the client"} onClick={() => run("appr", async () => { const r = await api.reviewDraft(brandId, draft.id, "ready"); onDraftChange?.(r.draft); }, "Changes approved")}><Icon name="check" size={12} />Approve changes</button>
+              : <button className="btn sm ghost" disabled={!!sbusy} onClick={() => run("unappr", async () => { const r = await api.reviewDraft(brandId, draft.id, "draft"); onDraftChange?.(r.draft); }, "Back to draft")}>Back to draft</button>}
+          </div>
+          <p className="hint" style={{ margin: "0 0 8px" }}>Share a colour-coded copy with a legend. The client can approve it or request changes right on the page, and you're emailed their answer.</p>
+          <div className="stack" style={{ gap: 8 }}>
+            {can("share_reports") && (
+              <div className="row" style={{ gap: 6 }}>
+                <Select value={shareDays} onChange={setShareDays} style={{ flex: 1 }} options={[{ value: "7", label: "Link expires in 7 days" }, { value: "30", label: "Expires in 30 days" }, { value: "90", label: "Expires in 90 days" }, { value: "0", label: "Never expires" }]} />
+                <button className="btn primary sm" disabled={!!sbusy} onClick={() => run("rshare", async () => { const r = await api.createDraftShare(brandId, draft.id, { doc: reviewDoc(), days: Number(shareDays) }); await shares.reload(); await copyLink(r.share.url); })}><Icon name="share" size={12} />Create link</button>
+              </div>
+            )}
+            {liveShares.map((x) => (
+              <div key={x.id} className="wp-share">
+                <div style={{ minWidth: 0 }}>
+                  <div className="hint">Link · {x.views} view{x.views === 1 ? "" : "s"} · {x.expires_at ? `expires ${new Date(x.expires_at).toLocaleDateString()}` : "never expires"}{x.sent_to ? ` · sent to ${x.sent_to}` : ""}</div>
+                  {x.decision && <div className={`wp-decision ${x.decision.outdated ? "old" : x.decision.decision}`}>
+                    <b>{x.decision.decision === "approved" ? "✓ Approved" : "✎ Changes requested"} by {x.decision.name}</b> · {new Date(x.decision.created_at).toLocaleDateString()}{x.decision.outdated ? " · for an earlier version" : ""}
+                    {x.decision.comment && <div className="wp-decision-c">“{x.decision.comment}”</div>}
+                  </div>}
+                  {sendTo === x.id && (
+                    <div className="stack" style={{ gap: 6, marginTop: 6 }}>
+                      <input className="input" placeholder="client@example.com" value={toAddr} onChange={(e) => setToAddr(e.target.value)} />
+                      <textarea className="input" style={{ minHeight: 60, fontFamily: "var(--font-sans)" }} placeholder="Message (optional)" value={toMsg} onChange={(e) => setToMsg(e.target.value)} />
+                      <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
+                        <button className="btn ghost sm" onClick={() => setSendTo(null)}>Cancel</button>
+                        <button className="btn primary sm" disabled={!!sbusy || !toAddr.trim()} onClick={() => run("send", async () => { await api.sendDraftShare(brandId, draft.id, x.id, { to: [toAddr], message: toMsg }); setSendTo(null); setToAddr(""); setToMsg(""); await shares.reload(); onDraftChange?.({ ...draft, review_status: status === "approved" || status === "changes" ? status : "sent" }); }, "Sent for approval")}><Icon name="mail" size={12} />Send</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div className="row" style={{ gap: 4, alignSelf: "flex-start" }}>
+                  {can("share_reports") && <button className="btn ghost sm" title="Email this link to the client for approval" onClick={() => setSendTo(sendTo === x.id ? null : x.id)}><Icon name="mail" size={12} /></button>}
+                  <button className="btn ghost sm" title="Copy link" onClick={() => void copyLink(x.url)}><Icon name="copy" size={12} /></button>
+                  <button className="btn ghost sm" title="Open" onClick={() => void openExternal(x.url)}><Icon name="external" size={12} /></button>
+                  {can("share_reports") && <button className="btn ghost sm" title="Replace what the link shows with the current draft" disabled={!!sbusy} onClick={() => run("rup", async () => { await api.updateDraftShare(brandId, draft.id, x.id, { doc: reviewDoc() }); await shares.reload(); }, "Link updated with this version")}>Update</button>}
+                  {can("share_reports") && <button className="btn ghost sm" disabled={!!sbusy} onClick={() => run("rrv", async () => { await api.revokeDraftShare(brandId, draft.id, x.id); await shares.reload(); }, "Link revoked")}>Revoke</button>}
+                </div>
+              </div>
+            ))}
+            <div className="row wrap" style={{ gap: 6 }}>
+              <button className="btn sm" onClick={() => downloadFile(`${slug(docTitle)}-review.html`, reviewHtml(reviewDoc(), brandName), "text/html;charset=utf-8")}><Icon name="download" size={12} />Review copy (.html)</button>
+              <button className="btn sm" onClick={() => downloadFile(`${slug(docTitle)}-review.doc`, reviewHtml(reviewDoc(), brandName), "application/msword")}><Icon name="download" size={12} />Word (.doc)</button>
+            </div>
+            <span className="hint">The .html copy opens in any browser; print it to save a PDF with the colours.</span>
           </div>
         </div>
 

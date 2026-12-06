@@ -6,7 +6,7 @@ import type { Draft, WriteRequest } from "../../lib/types";
 import { Empty, Panel, Pill, Select, Spinner, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
-import DraftEditor from "./DraftEditor";
+import DraftEditor, { ReviewPill } from "./DraftEditor";
 
 export const WRITER_LABEL: Record<string, string> = { claude: "Claude", gemini: "Gemini" };
 
@@ -24,7 +24,7 @@ export function EngineSelect({ value, onChange }: { value: string; onChange: (v:
 
 export interface WriterPrefill { kind: string; keyword?: string; target?: string; location?: string; compareId?: number; writer?: string; instructions?: string; nonce: number }
 
-export default function Writer({ brandId, prefill }: { brandId: number; prefill: WriterPrefill | null }) {
+export default function Writer({ brandId, prefill, brandName = "" }: { brandId: number; prefill: WriterPrefill | null; brandName?: string }) {
   const { can, config } = useSession();
   const { busy, run } = useAction();
   const list = useLoad(() => api.drafts(brandId), [brandId]);
@@ -118,7 +118,7 @@ export default function Writer({ brandId, prefill }: { brandId: number; prefill:
               </div>
             </div>
             {cur.target_url && <div className="hint">Page: <Ext url={cur.target_url} max={80} /></div>}
-            <DraftEditor draft={cur} text={text} onChange={setText} dirty={!!dirty} saving={busy === "save"}
+            <DraftEditor draft={cur} brandId={brandId} brandName={brandName} onDraftChange={(d) => { setCur(d); void list.reload(); }} text={text} onChange={setText} dirty={!!dirty} saving={busy === "save"}
               onSave={() => void run("save", async () => { const r = await api.saveDraft(brandId, cur.id, { output: text }); setCur(r.draft); await list.reload(); }, "Saved")} />
             {cur.meta && <div className="hint mono" style={{ fontSize: 11 }}>{cur.meta.inputTokens.toLocaleString()} input · {cur.meta.outputTokens.toLocaleString()} output tokens · {(cur.meta.ms / 1000).toFixed(1)}s</div>}
           </div>
@@ -127,7 +127,7 @@ export default function Writer({ brandId, prefill }: { brandId: number; prefill:
             {drafts.map((d) => (
               <div key={d.id} className="list-item click" style={{ alignItems: "flex-start" }} onClick={() => setSel(d.id)}>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <b className="truncate" style={{ display: "block" }}>{d.title}</b>
+                  <b className="truncate" style={{ display: "block" }}>{d.title} <ReviewPill status={d.review_status} /></b>
                   <div className="hint truncate">{kinds[d.kind] ?? d.kind} · {WRITER_LABEL[d.writer] ?? d.writer} · {timeAgo(d.created_at)}{d.chars ? ` · ${Math.round(d.chars / 5.5)} words` : ""}</div>
                 </div>
                 <span className="hint">Open →</span>

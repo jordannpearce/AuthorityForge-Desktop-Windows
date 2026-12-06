@@ -1,4 +1,4 @@
-import type { AdminBilling, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
@@ -259,6 +259,12 @@ export const api = {
   draft: (id: number, did: number) => request<{ draft: Draft }>("GET", `${B(id)}/content/drafts/${did}`),
   saveDraft: (id: number, did: number, body: { title?: string; output?: string }) => request<{ draft: Draft }>("PATCH", `${B(id)}/content/drafts/${did}`, body),
   deleteDraft: (id: number, did: number) => request<unknown>("DELETE", `${B(id)}/content/drafts/${did}`),
+  draftShares: (id: number, did: number) => request<{ shares: DraftShare[] }>("GET", `${B(id)}/content/drafts/${did}/shares`),
+  createDraftShare: (id: number, did: number, body: { doc: unknown; days: number }) => request<{ share: DraftShare }>("POST", `${B(id)}/content/drafts/${did}/shares`, body),
+  updateDraftShare: (id: number, did: number, sid: number, body: { doc: unknown }) => request<{ share: DraftShare }>("PUT", `${B(id)}/content/drafts/${did}/shares/${sid}`, body),
+  reviewDraft: (id: number, did: number, status: "draft" | "ready") => request<{ draft: Draft }>("POST", `${B(id)}/content/drafts/${did}/review`, { status }),
+  sendDraftShare: (id: number, did: number, sid: number, body: { to: string[]; message: string }) => request<{ sent: number }>("POST", `${B(id)}/content/drafts/${did}/shares/${sid}/send`, body),
+  revokeDraftShare: (id: number, did: number, sid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/content/drafts/${did}/shares/${sid}`),
   reportSections: (id: number) => request<{ sections: ReportSection[]; source: "brand" | "default" }>("GET", `${B(id)}/report/sections`),
   saveReportSections: (id: number, body: { sections?: Record<string, boolean>; reset?: boolean }) =>
     request<{ sections: ReportSection[]; source: "brand" | "default" }>("PUT", `${B(id)}/report/sections`, body),
