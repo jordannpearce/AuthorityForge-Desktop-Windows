@@ -475,3 +475,5 @@ export interface LocalScan {
   points?: LocalPoint[]; summary?: (LocalSummary & LocalAISummary) | null; search?: LocalSearchPage | null;
   arp?: number | null; share?: number | null; found?: number | null; top3?: number | null;
 }
+
+export interface ReportSection { id: string; title: string; about: string; on: boolean }

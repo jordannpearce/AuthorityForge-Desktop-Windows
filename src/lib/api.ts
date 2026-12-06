@@ -1,4 +1,4 @@
-import type { AdminBilling, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { AdminBilling, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
@@ -259,6 +259,10 @@ export const api = {
   draft: (id: number, did: number) => request<{ draft: Draft }>("GET", `${B(id)}/content/drafts/${did}`),
   saveDraft: (id: number, did: number, body: { title?: string; output?: string }) => request<{ draft: Draft }>("PATCH", `${B(id)}/content/drafts/${did}`, body),
   deleteDraft: (id: number, did: number) => request<unknown>("DELETE", `${B(id)}/content/drafts/${did}`),
+  reportSections: (id: number) => request<{ sections: ReportSection[]; source: "brand" | "default" }>("GET", `${B(id)}/report/sections`),
+  saveReportSections: (id: number, body: { sections?: Record<string, boolean>; reset?: boolean }) =>
+    request<{ sections: ReportSection[]; source: "brand" | "default" }>("PUT", `${B(id)}/report/sections`, body),
+  saveReportDefaults: (sections: Record<string, boolean>) => request<{ sections: ReportSection[] }>("PUT", "/v1/admin/report-sections", { sections }),
   local: (id: number) => request<{ center: { lat: number; lng: number; source: string } | null; tracks: LocalTrack[]; ready: { grid: boolean; search: boolean; aio: boolean; aimode: boolean }; settings?: { aiSource: string } }>("GET", `${B(id)}/local`),
   localScan: (id: number, sid: number) => request<{ scan: LocalScan }>("GET", `${B(id)}/local/scans/${sid}`),
   localTrackScans: (id: number, tid: number) => request<{ scans: LocalScanLite[] }>("GET", `${B(id)}/local/tracks/${tid}/scans`),

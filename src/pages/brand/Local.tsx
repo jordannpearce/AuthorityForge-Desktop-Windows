@@ -158,14 +158,17 @@ export default function Local({ b }: TabProps) {
   const [tid, setTid] = useState<number | null>(null);
   const [scans, setScans] = useState<LocalScanLite[]>([]);
   const [sid, setSid] = useState<number | null>(null);
-  const [scan, setScan] = useState<LocalScan | null>(null);
+  const [rawScan, setScan] = useState<LocalScan | null>(null);
   const [cmpId, setCmpId] = useState<number | null>(null);
-  const [cmp, setCmp] = useState<LocalScan | null>(null);
+  const [rawCmp, setCmp] = useState<LocalScan | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [custom, setCustom] = useState<{ lat: number; lng: number } | null>(null);
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<"main" | "search" | "named" | "history">("main");
 
+  // only show a scan of the kind on screen (switching tabs can briefly leave the last one loaded)
+  const scan = rawScan && (rawScan.kind ?? "maps") === kind && (!tid || !rawScan.track_id || rawScan.track_id === tid) ? rawScan : null;
+  const cmp = rawCmp && scan && (rawCmp.kind ?? "maps") === kind ? rawCmp : null;
   const tracks = info.data?.tracks ?? [];
   const ready = info.data?.ready ?? { grid: false, search: false, aio: false, aimode: false };
   const mine = tracks.filter((t) => t.kind === kind);
@@ -182,7 +185,7 @@ export default function Local({ b }: TabProps) {
 
   const loadScans = useCallback(async (t: number) => { const r = await api.localTrackScans(id, t); setScans(r.scans); return r.scans; }, [id]);
   useEffect(() => {
-    setFocus(null); setCmpId(null); setCustom(null); setTab("main");
+    setFocus(null); setCmpId(null); setCustom(null); setTab("main"); setScan(null); setCmp(null);
     if (!tid) { setScans([]); setSid(null); return; }
     void loadScans(tid).then((s) => setSid(s[0]?.id ?? null));
   }, [tid, loadScans]);
@@ -211,7 +214,7 @@ export default function Local({ b }: TabProps) {
   const pins = scan && !custom && scan.points?.length ? pinsFor(scan, kind, kind === "maps" ? focus : null, comparable ? cmp : null) : null;
   const sum = scan?.summary ?? null;
   const prevSum = cmp?.summary ?? null;
-  const competitors = sum?.competitors ?? [];
+  const competitors = (kind === "maps" ? sum?.competitors : null) ?? [];
   const focusName = focus ? competitors.find((c) => (c.placeId || c.name) === focus)?.name : null;
   const suggestions = (kwl.data?.queries ?? []).filter((q) => q.kind === (kind === "maps" ? "serp" : "ai")).map((q) => q.text);
   const done = (t: LocalTrack) => t.history.filter((h) => h.status === "done");
@@ -305,9 +308,9 @@ export default function Local({ b }: TabProps) {
                   <Kpi label="At the centre" value={!sum.center?.present ? "No answer" : sum.center.cited ? "Cited" : sum.center.mentioned ? "Named" : "Left out"} />
                 </div>
               )}
-              {sum && sum.insights.length > 0 && (
+              {sum && (sum.insights?.length ?? 0) > 0 && (
                 <div className="lg-insights">
-                  {sum.insights.map((x, i) => <div key={i} className={`callout ${x.tone}`}><Icon name={x.tone === "good" ? "check" : "alert"} /><div><b>{x.title}</b><div className="muted">{x.detail}</div></div></div>)}
+                  {(sum.insights ?? []).map((x, i) => <div key={i} className={`callout ${x.tone}`}><Icon name={x.tone === "good" ? "check" : "alert"} /><div><b>{x.title}</b><div className="muted">{x.detail}</div></div></div>)}
                 </div>
               )}
             </div>
@@ -347,7 +350,7 @@ export default function Local({ b }: TabProps) {
 
           {kind === "maps" && tab === "main" && (!sum ? <Empty title="No finished scan yet" /> : (
             <div className="stack">
-              {sum.topCategories.length > 0 && <div className="row wrap" style={{ gap: 6 }}><span className="hint">Map pack categories:</span>{sum.topCategories.slice(0, 5).map((c) => <span key={c.name} className="chip">{c.name} · {c.count}</span>)}</div>}
+              {(sum.topCategories?.length ?? 0) > 0 && <div className="row wrap" style={{ gap: 6 }}><span className="hint">Map pack categories:</span>{sum.topCategories.slice(0, 5).map((c) => <span key={c.name} className="chip">{c.name} · {c.count}</span>)}</div>}
               <div className="table-wrap"><table className="table">
                 <thead><tr><th>Business</th><th>Category</th><th>Rating</th><th>Top-3 share</th><th>Avg rank</th><th>Seen at</th><th /></tr></thead>
                 <tbody>{competitors.map((c: LocalPlace) => {
@@ -371,12 +374,12 @@ export default function Local({ b }: TabProps) {
 
           {kind === "maps" && tab === "search" && <SearchPage scan={scan} />}
 
-          {kind !== "maps" && tab === "main" && (!sum ? <Empty title="No finished scan yet" /> : sum.sources.length === 0 ? <Empty title="No sources cited" /> : (
+          {kind !== "maps" && tab === "main" && (!sum ? <Empty title="No finished scan yet" /> : (sum.sources?.length ?? 0) === 0 ? <Empty title="No sources cited" /> : (
             <div className="stack">
               <p className="hint" style={{ margin: 0 }}>The sites Google's {KIND_LABEL[kind]} cites across the grid. Being listed, reviewed or mentioned on these makes it likelier the answer includes you.</p>
               <div className="table-wrap"><table className="table">
                 <thead><tr><th>Site</th><th>Cited at</th></tr></thead>
-                <tbody>{sum.sources.map((x) => (
+                <tbody>{(sum.sources ?? []).map((x) => (
                   <tr key={x.host} className={x.ours ? "lg-ours" : undefined}>
                     <td><Ext url={`https://${x.host}`} max={48} />{x.ours && <Pill tone="good">You</Pill>}</td>
                     <td style={{ minWidth: 160 }}><div className="bar"><i style={{ width: `${(x.count / Math.max(1, sum.checked)) * 100}%` }} /></div><span className="hint">{x.count} of {sum.checked} points</span></td>
@@ -393,10 +396,10 @@ export default function Local({ b }: TabProps) {
                 <thead><tr><th>Business</th><th>Named at</th></tr></thead>
                 <tbody>
                   <tr className="lg-ours"><td><b>{b.brand.name}</b> <Pill tone="good">You</Pill></td><td style={{ minWidth: 160 }}><div className="bar"><i style={{ width: `${sum.mentionPct}%` }} /></div><span className="hint">{sum.mentioned} of {sum.checked} points</span></td></tr>
-                  {sum.named.map((n) => <tr key={n.name}><td>{n.name}</td><td style={{ minWidth: 160 }}><div className="bar"><i style={{ width: `${(n.count / Math.max(1, sum.checked)) * 100}%` }} /></div><span className="hint">{n.count} of {sum.checked} points</span></td></tr>)}
+                  {(sum.named ?? []).map((n) => <tr key={n.name}><td>{n.name}</td><td style={{ minWidth: 160 }}><div className="bar"><i style={{ width: `${(n.count / Math.max(1, sum.checked)) * 100}%` }} /></div><span className="hint">{n.count} of {sum.checked} points</span></td></tr>)}
                 </tbody>
               </table></div>
-              {sum.named.length === 0 && <p className="hint" style={{ margin: 0 }}>{tracks.some((t) => t.kind === "maps" && t.runs > 0) ? "The answers didn't name any of your map competitors." : "Run a Google Maps keyword first so there's a list of competitors to look for."}</p>}
+              {(sum.named?.length ?? 0) === 0 && <p className="hint" style={{ margin: 0 }}>{tracks.some((t) => t.kind === "maps" && t.runs > 0) ? "The answers didn't name any of your map competitors." : "Run a Google Maps keyword first so there's a list of competitors to look for."}</p>}
             </div>
           ))}
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, download } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { fmtDate, timeAgo } from "../../lib/format";
@@ -9,7 +9,7 @@ import type { TabProps } from "./common";
 
 export default function Report({ b }: TabProps) {
   const id = b.brand.id;
-  const { can, config } = useSession();
+  const { can, config, isAdmin } = useSession();
   const toast = useToast();
   const { busy, run } = useAction();
   const shares = useLoad(() => api.shares(id), [id]);
@@ -18,6 +18,12 @@ export default function Report({ b }: TabProps) {
   const [msg, setMsg] = useState("");
   const [withLink, setWithLink] = useState(true);
   const canShare = can("share_reports");
+  const secs = useLoad(() => api.reportSections(id), [id]);
+  const [pick, setPick] = useState<Record<string, boolean>>({});
+  useEffect(() => { if (secs.data) setPick(Object.fromEntries(secs.data.sections.map((x) => [x.id, x.on]))); }, [secs.data]);
+  const changed = !!secs.data && secs.data.sections.some((x) => pick[x.id] !== x.on);
+  const canPick = can("manage_brands");
+  const onCount = Object.values(pick).filter(Boolean).length;
 
   const copy = async (u: string) => {
     try {
@@ -33,12 +39,35 @@ export default function Report({ b }: TabProps) {
       <Panel title="Brand authority report">
         <div className="row wrap" style={{ justifyContent: "space-between", gap: 16 }}>
           <p className="muted" style={{ margin: 0, maxWidth: 560 }}>
-            An in-depth PDF covering every tab: the authority check (every signal, fixes and score history), citations, Google rankings and AI answers (with screenshots), the site crawl and which pages Google has indexed, the content audit and comparisons, Studio posts, brand search, footprint, mentions across Google, backlinks, live links, branded properties and orders.
+            An in-depth PDF of the sections you pick below: the authority check, citations, Google rankings and AI answers, Local (Maps grids, AI Overview and AI Mode by location, progress), the site crawl and indexing, content and Authority Content findings, Studio posts, brand search, footprint, mentions, backlinks, live links and orders. Share links and emailed reports use the same choice.
           </p>
           <button className="btn primary" disabled={busy === "pdf"} onClick={() => run("pdf", () => download(`/v1/brands/${id}/report.pdf`, "report.pdf"))}>
             {busy === "pdf" ? <><Spinner /> Building…</> : <><Icon name="download" size={14} />Download PDF</>}
           </button>
         </div>
+      </Panel>
+
+      <Panel title="What's in the report" action={secs.data && <span className="hint">{secs.data.source === "brand" ? "Chosen for this brand" : "Using the default"} · {onCount} of {secs.data.sections.length} sections</span>}>
+        {!secs.data ? <Spinner /> : (
+          <div className="stack">
+            <div className="rp-grid">
+              {secs.data.sections.map((x) => (
+                <label key={x.id} className={`rp-item${pick[x.id] ? " on" : ""}`}>
+                  <input type="checkbox" checked={!!pick[x.id]} disabled={!canPick} onChange={(e) => setPick((p) => ({ ...p, [x.id]: e.target.checked }))} />
+                  <span><b>{x.title}</b><span className="hint">{x.about}</span></span>
+                </label>
+              ))}
+            </div>
+            {canPick && (
+              <div className="row wrap" style={{ gap: 8, justifyContent: "flex-end" }}>
+                <button className="btn ghost sm" onClick={() => setPick(Object.fromEntries(secs.data!.sections.map((x) => [x.id, true])))}>Select all</button>
+                {secs.data.source === "brand" && <button className="btn sm" disabled={!!busy} onClick={() => run("rs", async () => { await api.saveReportSections(id, { reset: true }); await secs.reload(); }, "Back to the default")}>Use the default</button>}
+                {isAdmin && <button className="btn sm" disabled={!!busy || onCount === 0} title="The starting choice for every brand that hasn't picked its own" onClick={() => run("rd", async () => { await api.saveReportDefaults(pick); await secs.reload(); }, "Saved as the default for all reports")}>Make this the default for everyone</button>}
+                <button className="btn primary sm" disabled={!!busy || !changed || onCount === 0} onClick={() => run("rsave", async () => { await api.saveReportSections(id, { sections: pick }); await secs.reload(); }, "Report sections saved")}>Save for this brand</button>
+              </div>
+            )}
+          </div>
+        )}
       </Panel>
 
       {canShare && (

@@ -468,3 +468,11 @@ tr.lg-ours td { background: var(--accent-soft); }
 .lg-answer { border: 1px solid var(--border); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .lg-tip-x { color: #444; max-width: 280px; white-space: normal; margin: 4px 0; line-height: 1.4; }
 .lg-tip { white-space: normal; max-width: 300px; }
+
+/* report sections picker */
+.rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.rp-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.rp-item.on { border-color: color-mix(in srgb, var(--accent-ink) 45%, transparent); background: var(--accent-soft); }
+.rp-item input { margin-top: 3px; accent-color: var(--accent); }
+.rp-item b { display: block; font-size: 13px; }
+.rp-item .hint { display: block; line-height: 1.35; }
