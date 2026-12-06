@@ -10,6 +10,7 @@ import { Ext } from "./common";
 import Overview from "./Overview";
 import Citations from "./Citations";
 import VisibilityTab from "./Visibility";
+import Local from "./Local";
 import Crawl from "./Crawl";
 import Content from "./Content";
 import SearchCrawl from "./SearchCrawl";
@@ -24,6 +25,7 @@ const TABS = [
   { id: "overview", label: "Authority" },
   { id: "citations", label: "Citations" },
   { id: "visibility", label: "Rankings & AI" },
+  { id: "local", label: "Local" },
   { id: "crawl", label: "Site crawl" },
   { id: "content", label: "Content" },
   { id: "studio", label: "Studio" },
@@ -87,6 +89,7 @@ export default function BrandDetail() {
       {tab === "overview" && <Overview {...props} />}
       {tab === "citations" && <Citations {...props} />}
       {tab === "visibility" && <VisibilityTab {...props} />}
+      {tab === "local" && <Local {...props} />}
       {tab === "crawl" && <Crawl {...props} />}
       {tab === "content" && <Content {...props} />}
       {tab === "studio" && <Studio {...props} />}

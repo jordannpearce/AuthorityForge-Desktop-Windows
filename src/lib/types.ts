@@ -63,6 +63,7 @@ export interface AppConfig {
   contentEngines: { standard: boolean; claude: boolean; gemini: boolean };
   writers: { claude: boolean; gemini: boolean };
   authority?: Record<string, boolean>;
+  local?: { grid: boolean; search: boolean };
   writeKinds: Record<string, string>;
   contentFlags: { Key: string; Label: string; Statement: string; Good: boolean }[];
   engines: Engine[];
@@ -435,4 +436,27 @@ export interface AdminSubscription {
 export interface AdminBilling {
   settings: BillingSettings; subscriptions: AdminSubscription[]; connected: boolean; webhookConnected: boolean; testMode: boolean;
   webhookUrl: string; checkoutUrl: string; emailReady: boolean; learningCenterConnected: boolean;
+}
+
+// ---------- local (Google Maps grid) ----------
+
+export interface LocalTop { rank: number; name: string; placeId?: string; ours?: boolean }
+export interface LocalPoint { row: number; col: number; lat: number; lng: number; rank: number | null; top: LocalTop[]; error?: string; done: boolean }
+export interface LocalPlace {
+  rank: number; name: string; placeId: string; cid: string; domain: string; url: string; phone: string; address: string;
+  category: string; categories: string[]; rating: number | null; reviews: number | null; lat: number | null; lng: number | null; claimed: boolean | null; photos: number | null;
+  ours: boolean; appearances: number; top3: number; avgRank: number | null; bestRank: number; share: number;
+}
+export interface LocalInsight { tone: "good" | "warn" | "bad"; title: string; detail: string }
+export interface LocalSummary {
+  points: number; checked: number; found: number; top3: number; top10: number; avgRank: number | null; arp: number; share: number;
+  centerRank: number | null; ours: LocalPlace | null; competitors: LocalPlace[]; topCategories: { name: string; count: number }[]; insights: LocalInsight[]; weakest?: string;
+}
+export interface LocalBlock { present: boolean; mentioned?: boolean; cited?: boolean; position?: number; url?: string; citations?: string[]; excerpt?: string; names?: string[] }
+export interface LocalSearchPage { aio: LocalBlock; mapPack: LocalBlock; organicRank: number | null; organicUrl?: string; topOrganic: string[]; peopleAlsoAsk: string[]; error?: string; checked: boolean }
+export interface LocalScan {
+  id: number; keyword: string; grid_size: number; spacing_km: number; center_lat: number; center_lng: number; zoom?: number;
+  status: "running" | "done" | "failed"; progress: number; total: number; error: string; created_at: string; finished_at: string | null;
+  points?: LocalPoint[]; summary?: LocalSummary | null; search?: LocalSearchPage | null;
+  arp?: number | null; share?: number | null; found?: number | null; top3?: number | null;
 }

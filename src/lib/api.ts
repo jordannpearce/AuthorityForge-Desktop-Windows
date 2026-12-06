@@ -1,4 +1,4 @@
-import type { AdminBilling, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { AdminBilling, LocalScan, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
@@ -259,6 +259,11 @@ export const api = {
   draft: (id: number, did: number) => request<{ draft: Draft }>("GET", `${B(id)}/content/drafts/${did}`),
   saveDraft: (id: number, did: number, body: { title?: string; output?: string }) => request<{ draft: Draft }>("PATCH", `${B(id)}/content/drafts/${did}`, body),
   deleteDraft: (id: number, did: number) => request<unknown>("DELETE", `${B(id)}/content/drafts/${did}`),
+  local: (id: number) => request<{ center: { lat: number; lng: number; source: string } | null; scans: LocalScan[]; ready: { grid: boolean; search: boolean } }>("GET", `${B(id)}/local`),
+  localScan: (id: number, sid: number) => request<{ scan: LocalScan }>("GET", `${B(id)}/local/scans/${sid}`),
+  startLocalScan: (id: number, body: { keyword: string; size: number; spacingKm: number; lat?: number; lng?: number; search?: boolean }) =>
+    request<{ scan: LocalScan }>("POST", `${B(id)}/local/scans`, body),
+  deleteLocalScan: (id: number, sid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/local/scans/${sid}`),
   compares: (id: number) => request<{ compares: Compare[] }>("GET", `${B(id)}/content/compare`),
   compare: (id: number, cid: number) => request<{ compare: Compare }>("GET", `${B(id)}/content/compare/${cid}`),
   startCompare: (id: number, body: { keyword: string; location?: string; target?: string; depth?: number; semantic?: boolean; authority?: boolean; engine?: string }) =>

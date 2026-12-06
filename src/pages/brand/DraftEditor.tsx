@@ -195,7 +195,7 @@ export default function DraftEditor({ draft, text, onChange, onSave, saving, dir
         </div>
         {view === "visual" && (
           <div className="wp-legend">
-            <Switch on={show} onChange={(v) => { setBody(currentBody()); setShow(v); }} label="Show changes" />
+            <span className="row" style={{ gap: 6, marginRight: 4 }}><Switch on={show} onChange={(v) => { setBody(currentBody()); setShow(v); }} label="Show changes" /><span className="hint">Show changes</span></span>
             {show && LEGEND.filter((l) => !counts || l.count(counts) > 0 || (l.key === "rec" && rec.length > 0) || (hasDiff && (l.key === "add" || l.key === "edit" || l.key === "del"))).map((l) => (
               <button key={l.key} title={l.hint} className={`wp-key key-${l.key}${hidden.has(l.key) ? " off" : ""}`}
                 onClick={() => setHidden((h) => { const n = new Set(h); if (n.has(l.key)) n.delete(l.key); else n.add(l.key); return n; })}>

@@ -422,3 +422,24 @@ button.chip:disabled { opacity: .45; cursor: not-allowed; }
 .wp-doc.hide-ph .chg-ph { background: none; border-color: transparent; color: inherit; font-weight: inherit; }
 .wp-doc.hide-place .chg-place { border-left-color: transparent; background: none; }
 .wp-doc.hide-place .chg-place::before { content: none; }
+
+/* ---------- local (Google Maps grid) ---------- */
+.link-btn { background: none; border: 0; padding: 0; color: var(--accent-ink); font: inherit; cursor: pointer; text-decoration: underline; }
+.quote { border-left: 3px solid var(--border-strong); padding: 6px 12px; color: var(--text-2); font-size: 13px; line-height: 1.55; background: var(--raised); border-radius: 0 8px 8px 0; }
+.lg-wrap { position: relative; border: 1px solid var(--border-strong); border-radius: var(--r); overflow: hidden; }
+.lg-map { height: 480px; width: 100%; background: #dfe3e8; }
+.lg-legend { position: absolute; z-index: 500; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: center; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+.lg-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.lg-legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.lg-pin { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 12.5px var(--font-sans); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+.lg-pin.sm { font-size: 10.5px; letter-spacing: -.3px; }
+.lg-pin.preview { width: 14px; height: 14px; margin: 10px; background: #0b1000 !important; border: 2px solid #d4ff4f; box-shadow: 0 0 0 3px rgba(212,255,79,.25); }
+.lg-tip { font: 12px var(--font-sans); min-width: 170px; }
+.lg-tip-h { font-weight: 700; margin-bottom: 4px; }
+.lg-tip-row.ours { color: #11994f; font-weight: 700; }
+.lg-insights { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+.lg-insights .callout { margin: 0; align-items: flex-start; }
+.lg-list { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.7; }
+.lg-list li.ours { color: var(--accent-ink); font-weight: 700; }
+tr.lg-ours td { background: var(--accent-soft); }
+.leaflet-container { font-family: var(--font-sans); }
