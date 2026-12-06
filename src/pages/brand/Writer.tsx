@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { timeAgo } from "../../lib/format";
+import { fmtInt, timeAgo } from "../../lib/format";
 import type { Draft, WriteRequest } from "../../lib/types";
 import { Empty, Panel, Pill, Select, Spinner, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
 import DraftEditor, { ReviewPill } from "./DraftEditor";
 
-export const WRITER_LABEL: Record<string, string> = { claude: "Claude", gemini: "Gemini" };
+export const WRITER_LABEL: Record<string, string> = { claude: "Claude", gemini: "Gemini", plan: "Page review" };
 
 /** Selector for content-analysis engines. */
 export function EngineSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -123,7 +123,9 @@ export default function Writer({ brandId, prefill, brandName = "" }: { brandId: 
             {cur.target_url && <div className="hint">Page: <Ext url={cur.target_url} max={80} /></div>}
             <DraftEditor draft={cur} brandId={brandId} brandName={brandName} onDraftChange={(d) => { setCur(d); void list.reload(); }} text={text} onChange={setText} dirty={!!dirty} saving={busy === "save"}
               onSave={() => void run("save", async () => { const r = await api.saveDraft(brandId, cur.id, { output: text }); setCur(r.draft); await list.reload(); }, "Saved")} />
-            {cur.meta && <div className="hint mono" style={{ fontSize: 11 }}>{cur.meta.inputTokens.toLocaleString()} input · {cur.meta.outputTokens.toLocaleString()} output tokens · {(cur.meta.ms / 1000).toFixed(1)}s</div>}
+            {cur.meta && ((cur.meta as { fromPlan?: boolean; applied?: number }).fromPlan
+              ? <div className="hint" style={{ fontSize: 11 }}>Your page with {(cur.meta as { applied?: number }).applied ?? 0} changes from the page review</div>
+              : <div className="hint mono" style={{ fontSize: 11 }}>{fmtInt(cur.meta.inputTokens)} input · {fmtInt(cur.meta.outputTokens)} output tokens · {((cur.meta.ms ?? 0) / 1000).toFixed(1)}s</div>)}
           </div>
         ) : (
           <div className="list" style={{ maxHeight: 620, overflow: "auto" }}>
