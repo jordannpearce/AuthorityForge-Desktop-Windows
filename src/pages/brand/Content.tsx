@@ -423,7 +423,8 @@ function CompareView({ c, onWrite }: { c: Compare; onWrite: (w: WriteAsk) => voi
         </div>
       )}
 
-      {c.authority && <AuthorityView a={c.authority} onWrite={canWrite ? () => onWrite({ kind: "improve", keyword: c.keyword, target: s.targetUrl, location: c.geo, compareId: c.id }) : undefined} />}
+      {c.authority && <AuthorityView a={c.authority} onWrite={canWrite ? (kind, writer) => onWrite({ kind, writer, keyword: c.keyword, target: s.targetUrl, location: c.geo, compareId: c.id,
+        instructions: "Apply every Authority Content finding: add the missing entities and key phrases naturally, answer each weak search with its own focused section, rewrite the weak passages, fix spelling & grammar, use active voice and short sentences, keep the tone positive." }) : undefined} />}
 
       <div>
         <div className="label" style={{ marginBottom: 8 }}>Every page compared</div>

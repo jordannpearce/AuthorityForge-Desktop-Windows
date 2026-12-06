@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { AuthorityReport } from "../../lib/types";
-import { Kpi, Pill, Tabs } from "../../components/ui";
+import { Kpi, Pill, Select, Tabs } from "../../components/ui";
+import { useSession } from "../../lib/session";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
 import { cap } from "../../lib/format";
@@ -21,7 +22,30 @@ function Missing({ what }: { what: string }) {
   return <p className="muted" style={{ margin: 0 }}>{what} isn't connected, so this part was skipped.</p>;
 }
 
-export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: () => void }) {
+type WriteKind = "improve" | "sections" | "faq" | "brief";
+const WRITE_KINDS: [WriteKind, string][] = [["improve", "Rewrite the whole page"], ["sections", "Write the missing sections"], ["faq", "Write FAQs for the weak searches"], ["brief", "Write a content brief"]];
+const WRITER_NAME: Record<string, string> = { claude: "Claude", gemini: "Gemini" };
+
+function RewriteBar({ onWrite }: { onWrite: (kind: WriteKind, writer: string) => void }) {
+  const { config } = useSession();
+  const writers = Object.entries(config?.writers ?? {}).filter(([, on]) => on).map(([k]) => k);
+  const [kind, setKind] = useState<WriteKind>("improve");
+  if (!writers.length) return null;
+  return (
+    <div className="callout" style={{ alignItems: "center" }}>
+      <Icon name="edit" />
+      <div className="row wrap" style={{ gap: 8, flex: 1, alignItems: "center" }}>
+        <b>Fix it with AI</b>
+        <Select value={kind} onChange={(v) => setKind(v as WriteKind)} style={{ maxWidth: 260 }} options={WRITE_KINDS.map(([value, label]) => ({ value, label }))} />
+        <span className="hint">using every finding below</span>
+        <span style={{ flex: 1 }} />
+        {writers.map((w) => <button key={w} className="btn primary sm" onClick={() => onWrite(kind, w)}><Icon name="sparkle" size={13} />{kind === "improve" ? "Rewrite" : "Write"} with {WRITER_NAME[w] ?? w}</button>)}
+      </div>
+    </div>
+  );
+}
+
+export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (kind: WriteKind, writer: string) => void }) {
   const [tab, setTab] = useState<Tab>("actions");
   const errs = Object.entries(a.errors ?? {});
   const ok = a.connected ?? {};
@@ -33,7 +57,7 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: ()
         <div className="row between wrap" style={{ gap: 8 }}>
           <div className="row" style={{ gap: 10 }}><Icon name="sparkle" /><b style={{ fontSize: 16 }}>Authority Content</b>
             <span className="hint">for “{a.query}” · {a.competitors} competing page{a.competitors === 1 ? "" : "s"} analysed</span></div>
-          {onWrite && <button className="btn sm" onClick={onWrite}><Icon name="edit" size={13} />Rewrite with these fixes</button>}
+
         </div>
 
         <div className="kpis">
@@ -45,10 +69,12 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: ()
           <Kpi label="Spelling & grammar" value={ok.grammar ? edits.length : "—"} sub={ok.grammar ? "suggested fixes" : "not connected"} />
         </div>
 
+        {onWrite && <RewriteBar onWrite={onWrite} />}
+
         {errs.length > 0 && <div className="callout warn"><Icon name="alert" /><div>{errs.map(([k, v]) => <div key={k}><b>{PART_LABEL[k] ?? cap(k)}:</b> {v}</div>)}</div></div>}
 
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[
-          { id: "actions", label: `Actions${a.actions.length ? ` (${a.actions.length})` : ""}` },
+          { id: "actions", label: `Recommendations${a.actions.length ? ` (${a.actions.length})` : ""}` },
           { id: "entities", label: "Entities & topics" },
           { id: "phrases", label: "Key phrases" },
           { id: "semantic", label: "BERT & MUVERA" },
@@ -60,6 +86,7 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: ()
         {tab === "actions" && (
           <div className="stack">
             {a.summary && <div className="callout"><Icon name="sparkle" /><div>{a.summary}</div></div>}
+            {quick(a).length > 0 && <div className="row wrap" style={{ gap: 6 }}>{quick(a).map((q) => <span key={q} className="chip">{q}</span>)}</div>}
             {a.actions.length === 0 ? <p className="muted">{ok.writer ? "No recommendations came back." : "Connect Claude or Gemini to get a written action list."}</p> :
               a.actions.map((x, i) => (
                 <div key={i} className="row" style={{ gap: 10, alignItems: "flex-start", padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
@@ -212,4 +239,19 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: ()
       </div>
     </div>
   );
+}
+
+/** One-line counts of what the analysis found, shown above the recommendations. */
+function quick(a: AuthorityReport): string[] {
+  const out: string[] = [];
+  if (a.entityGaps?.length) out.push(`${a.entityGaps.length} missing entities`);
+  if (a.phraseGaps?.length) out.push(`${a.phraseGaps.length} missing key phrases`);
+  const weak = (a.queryCoverage ?? []).filter((q) => q.target < q.competitors - 2).length;
+  if (weak) out.push(`${weak} search${weak === 1 ? "" : "es"} answered weaker than competitors`);
+  if (a.weakPassages?.length) out.push(`${a.weakPassages.length} weak passages`);
+  if (a.edits?.length) out.push(`${a.edits.length} spelling & grammar fixes`);
+  if (a.syntax?.passiveCount) out.push(`${a.syntax.passiveCount} passive sentences`);
+  if (a.syntax?.longCount) out.push(`${a.syntax.longCount} long sentences`);
+  if (a.targeted?.negative) out.push(`${a.targeted.negative} negative mentions`);
+  return out;
 }
