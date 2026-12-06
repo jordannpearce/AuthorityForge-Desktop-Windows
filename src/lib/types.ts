@@ -260,6 +260,7 @@ export interface AuthorityReport {
   alignment?: number; alignmentAvg?: number;
   pages: { url: string; rank: number; target: boolean; own: boolean; bert?: number; muvera?: number; alignment?: number; sentiment?: number; entities?: string[]; readVia?: string }[] | null;
   summary?: string; actions: { title: string; detail: string; priority: "high" | "medium" | "low" }[];
+  placements?: { item: string; kind: string; where: string; after: string; action: "add" | "replace" | "new-section"; text: string; why: string }[] | null;
 }
 
 export interface SerpCrawlResult { rank: number; url: string; title: string; kind: string; platform: string; domain: string }

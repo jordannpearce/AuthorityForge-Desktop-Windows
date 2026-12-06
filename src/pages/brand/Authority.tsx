@@ -1,18 +1,18 @@
 import { useState } from "react";
 import type { AuthorityReport } from "../../lib/types";
-import { Kpi, Pill, Select, Tabs } from "../../components/ui";
+import { Kpi, Pill, Select, Tabs, useToast } from "../../components/ui";
 import { useSession } from "../../lib/session";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
 import { cap } from "../../lib/format";
 
-type Tab = "actions" | "entities" | "phrases" | "semantic" | "sentiment" | "writing" | "pages";
+type Tab = "actions" | "place" | "entities" | "phrases" | "semantic" | "sentiment" | "writing" | "pages";
 
 const pct = (v?: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const num = (v?: number | null, d = 0) => (v == null ? "—" : v.toFixed(d));
 const tone = (v: number) => (v >= 70 ? "good" : v >= 45 ? "warn" : "bad");
 const POS_LABEL: Record<string, string> = { NOUN: "Nouns", VERB: "Verbs", ADJ: "Adjectives", ADV: "Adverbs", PRON: "Pronouns", NUM: "Numbers", ADP: "Prepositions", DET: "Determiners", CONJ: "Conjunctions", PRT: "Particles" };
-const PART_LABEL: Record<string, string> = { entities: "Entity analysis", phrases: "Key phrases", targeted: "Entity sentiment", grammar: "Spelling & grammar", semantic: "BERT / MUVERA scoring", writer: "Recommendations", page: "Page" };
+const PART_LABEL: Record<string, string> = { placements: "Placement suggestions",  entities: "Entity analysis", phrases: "Key phrases", targeted: "Entity sentiment", grammar: "Spelling & grammar", semantic: "BERT / MUVERA scoring", writer: "Recommendations", page: "Page" };
 
 function Vs({ you, avg, top }: { you?: number; avg?: number; top?: number }) {
   return <span>{num(you)} <span className="faint" style={{ fontSize: 13, fontWeight: 400, fontFamily: "var(--font-sans, inherit)" }}>vs {num(top ?? avg)}{top != null ? " top 10" : " avg"}</span></span>;
@@ -75,6 +75,7 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (k
 
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[
           { id: "actions", label: `Recommendations${a.actions.length ? ` (${a.actions.length})` : ""}` },
+          { id: "place", label: `Where to add it${a.placements?.length ? ` (${a.placements.length})` : ""}` },
           { id: "entities", label: "Entities & topics" },
           { id: "phrases", label: "Key phrases" },
           { id: "semantic", label: "BERT & MUVERA" },
@@ -96,6 +97,8 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (k
               ))}
           </div>
         )}
+
+        {tab === "place" && <Placements a={a} />}
 
         {tab === "entities" && (!ok.entities ? <Missing what="Entity analysis" /> : (
           <div className="grid" style={{ gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)", gap: 16 }}>
@@ -254,4 +257,38 @@ function quick(a: AuthorityReport): string[] {
   if (a.syntax?.longCount) out.push(`${a.syntax.longCount} long sentences`);
   if (a.targeted?.negative) out.push(`${a.targeted.negative} negative mentions`);
   return out;
+}
+
+const KIND_LABEL: Record<string, string> = { entity: "Entity", phrase: "Key phrase", search: "Search to answer", topic: "Topic", fix: "Weak passage" };
+
+/** Where on the existing page each missing item fits, with natural copy to paste (no full rewrite). */
+function Placements({ a }: { a: AuthorityReport }) {
+  const toast = useToast();
+  const ps = a.placements ?? [];
+  if (!a.connected?.writer) return <p className="muted">Connect Claude or Gemini to get placement suggestions.</p>;
+  if (!ps.length) return <p className="muted">Nothing to place: your page already covers what the top results do.</p>;
+  const copy = (t: string) => navigator.clipboard.writeText(t.replace(/^## /gm, "")).then(() => toast("Copied"), () => toast("Couldn't copy", "bad"));
+  return (
+    <div className="stack">
+      <div className="hint">Prefer small edits to a full rewrite? Each suggestion says where it goes on your current page and gives wording that fits around it. Replace any <span className="code">[ADD: …]</span> with your real details before publishing.</div>
+      {ps.map((p, i) => (
+        <div key={i} className="card" style={{ padding: 14 }}>
+          <div className="row between wrap" style={{ gap: 8 }}>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <Pill tone={p.kind === "search" ? "warn" : p.kind === "fix" ? "bad" : "good"}>{KIND_LABEL[p.kind] ?? cap(p.kind)}</Pill>
+              <b>{p.item}</b>
+            </div>
+            <span className="faint" style={{ fontSize: 12 }}>{p.action === "new-section" ? "New section" : p.action === "replace" ? "Replace" : "Add"}</span>
+          </div>
+          <div style={{ fontSize: 13, marginTop: 8 }}><Icon name="target" size={13} /> {p.where}</div>
+          {p.after && <div className="hint" style={{ marginTop: 6, borderLeft: "2px solid var(--border)", paddingLeft: 10 }}>{p.action === "replace" ? "Replace: " : "After: "}“{p.after}”</div>}
+          <div className="row" style={{ gap: 8, alignItems: "flex-start", marginTop: 10 }}>
+            <div style={{ flex: 1, whiteSpace: "pre-wrap", fontSize: 14, background: "var(--raised)", padding: "10px 12px", borderRadius: 10 }} className="selectable">{p.text}</div>
+            <button className="btn ghost sm" onClick={() => void copy(p.text)}><Icon name="copy" size={13} />Copy</button>
+          </div>
+          {p.why && <div className="faint" style={{ fontSize: 12, marginTop: 6 }}>{p.why}</div>}
+        </div>
+      ))}
+    </div>
+  );
 }
