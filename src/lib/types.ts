@@ -342,7 +342,7 @@ export interface QueueLink { id: number; url: string; source: string; label: str
 export interface Draft {
   id: number; kind: string; title: string; keyword: string; location: string; target_url: string; compare_id: number | null;
   writer: string; model: string; output?: string; preview?: string; chars?: number; created_at: string; updated_at: string;
-  meta?: { tone: string; words: number; ms: number; inputTokens: number; outputTokens: number; usedResearch: boolean; usedPage: boolean } | null;
+  meta?: { tone: string; words: number; ms: number; inputTokens: number; outputTokens: number; usedResearch: boolean; usedPage: boolean; original?: string; originalTitle?: string; originalMeta?: string; recommend?: { text: string; kind: string }[] } | null;
 }
 export interface WriteRequest {
   kind: string; writer?: string; compareId?: number; keyword?: string; location?: string; target?: string; instructions?: string; tone?: string; words?: number;

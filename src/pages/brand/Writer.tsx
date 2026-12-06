@@ -3,9 +3,10 @@ import { api } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { timeAgo } from "../../lib/format";
 import type { Draft, WriteRequest } from "../../lib/types";
-import { Empty, Panel, Pill, Select, Spinner, useAction, useLoad, useToast } from "../../components/ui";
+import { Empty, Panel, Pill, Select, Spinner, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
+import DraftEditor from "./DraftEditor";
 
 export const WRITER_LABEL: Record<string, string> = { claude: "Claude", gemini: "Gemini" };
 
@@ -21,20 +22,10 @@ export function EngineSelect({ value, onChange }: { value: string; onChange: (v:
   return <Select value={value} onChange={onChange} options={opts} style={{ width: 170 }} />;
 }
 
-function downloadText(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 export interface WriterPrefill { kind: string; keyword?: string; target?: string; location?: string; compareId?: number; writer?: string; instructions?: string; nonce: number }
 
 export default function Writer({ brandId, prefill }: { brandId: number; prefill: WriterPrefill | null }) {
   const { can, config } = useSession();
-  const toast = useToast();
   const { busy, run } = useAction();
   const list = useLoad(() => api.drafts(brandId), [brandId]);
   const kw = useLoad(() => api.visibility(brandId).catch(() => null), [brandId]);
@@ -111,38 +102,37 @@ export default function Writer({ brandId, prefill }: { brandId: number; prefill:
           </>
         )}
 
-        {drafts.length === 0 ? (writers.length > 0 && <Empty title="No drafts yet" />) : (
-          <div className="grid" style={{ gridTemplateColumns: "minmax(0,0.9fr) minmax(0,2fr)", gap: 16, alignItems: "start" }}>
-            <div className="list" style={{ maxHeight: 620, overflow: "auto" }}>
-              {drafts.map((d) => (
-                <div key={d.id} className="list-item click" style={{ background: sel === d.id ? "var(--raised)" : undefined, alignItems: "flex-start" }} onClick={() => setSel(d.id)}>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <b className="truncate" style={{ display: "block" }}>{d.title}</b>
-                    <div className="hint truncate">{WRITER_LABEL[d.writer] ?? d.writer} · {timeAgo(d.created_at)}{d.chars ? ` · ${Math.round(d.chars / 5.5)} words` : ""}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {cur ? (
-              <div className="stack">
-                <div className="row between wrap">
-                  <div className="row wrap" style={{ gap: 6 }}>
-                    <Pill>{kinds[cur.kind] ?? cur.kind}</Pill><span className="chip">{WRITER_LABEL[cur.writer] ?? cur.writer} · {cur.model}</span>
-                    {cur.meta?.usedResearch && <span className="chip on">Used comparison</span>}
-                    {cur.meta?.usedPage && <span className="chip on">Read the page</span>}
-                  </div>
-                  <div className="row">
-                    <button className="btn sm" onClick={() => { void navigator.clipboard?.writeText(text); toast("Copied"); }}><Icon name="copy" size={13} />Copy</button>
-                    <button className="btn sm" onClick={() => downloadText(`${cur.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.md`, text)}><Icon name="download" size={13} />.md</button>
-                    <button className="btn primary sm" disabled={!dirty || !!busy} onClick={() => run("save", async () => { const r = await api.saveDraft(brandId, cur.id, { output: text }); setCur(r.draft); await list.reload(); }, "Saved")}>Save</button>
-                    <button className="btn ghost sm" title="Delete draft" onClick={() => { if (window.confirm("Delete this draft?")) void run("del", async () => { await api.deleteDraft(brandId, cur.id); setSel(null); await list.reload(); }, "Deleted"); }}><Icon name="trash" size={13} /></button>
-                  </div>
-                </div>
-                {cur.target_url && <div className="hint">Page: <Ext url={cur.target_url} max={80} /></div>}
-                <textarea className="input" style={{ minHeight: 520, fontSize: 13, lineHeight: 1.6 }} value={text} onChange={(e) => setText(e.target.value)} spellCheck />
-                {cur.meta && <div className="hint mono" style={{ fontSize: 11 }}>{cur.meta.inputTokens.toLocaleString()} input · {cur.meta.outputTokens.toLocaleString()} output tokens · {(cur.meta.ms / 1000).toFixed(1)}s</div>}
+        {drafts.length === 0 ? (writers.length > 0 && <Empty title="No drafts yet" />) : cur ? (
+          <div className="stack">
+            <div className="row between wrap">
+              <div className="row wrap" style={{ gap: 6 }}>
+                <button className="btn ghost sm" onClick={() => { if (!dirty || window.confirm("Leave without saving your changes?")) setSel(null); }}>← All drafts</button>
+                <Select value={String(cur.id)} onChange={(v) => { if (!dirty || window.confirm("Leave without saving your changes?")) setSel(Number(v)); }}
+                  options={drafts.map((d) => ({ value: String(d.id), label: `${d.title} · ${timeAgo(d.created_at)}` }))} style={{ width: 340 }} />
+                <Pill>{kinds[cur.kind] ?? cur.kind}</Pill><span className="chip">{WRITER_LABEL[cur.writer] ?? cur.writer} · {cur.model}</span>
+                {cur.meta?.usedResearch && <span className="chip on">Used comparison</span>}
+                {cur.meta?.usedPage && <span className="chip on">Read the page</span>}
               </div>
-            ) : <Empty title="Pick a draft" />}
+              <div className="row">
+                <button className="btn ghost sm" title="Delete draft" onClick={() => { if (window.confirm("Delete this draft?")) void run("del", async () => { await api.deleteDraft(brandId, cur.id); setSel(null); await list.reload(); }, "Deleted"); }}><Icon name="trash" size={13} /></button>
+              </div>
+            </div>
+            {cur.target_url && <div className="hint">Page: <Ext url={cur.target_url} max={80} /></div>}
+            <DraftEditor draft={cur} text={text} onChange={setText} dirty={!!dirty} saving={busy === "save"}
+              onSave={() => void run("save", async () => { const r = await api.saveDraft(brandId, cur.id, { output: text }); setCur(r.draft); await list.reload(); }, "Saved")} />
+            {cur.meta && <div className="hint mono" style={{ fontSize: 11 }}>{cur.meta.inputTokens.toLocaleString()} input · {cur.meta.outputTokens.toLocaleString()} output tokens · {(cur.meta.ms / 1000).toFixed(1)}s</div>}
+          </div>
+        ) : (
+          <div className="list" style={{ maxHeight: 620, overflow: "auto" }}>
+            {drafts.map((d) => (
+              <div key={d.id} className="list-item click" style={{ alignItems: "flex-start" }} onClick={() => setSel(d.id)}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <b className="truncate" style={{ display: "block" }}>{d.title}</b>
+                  <div className="hint truncate">{kinds[d.kind] ?? d.kind} · {WRITER_LABEL[d.writer] ?? d.writer} · {timeAgo(d.created_at)}{d.chars ? ` · ${Math.round(d.chars / 5.5)} words` : ""}</div>
+                </div>
+                <span className="hint">Open →</span>
+              </div>
+            ))}
           </div>
         )}
       </div>
