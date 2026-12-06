@@ -81,8 +81,8 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
   );
 }
 
-export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
-  return <button type="button" className={`switch ${on ? "on" : ""}`} aria-pressed={on} aria-label={label} onClick={() => onChange(!on)} />;
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean }) {
+  return <button type="button" className={`switch ${on ? "on" : ""}`} aria-pressed={on} aria-label={label} disabled={disabled} style={disabled ? { opacity: 0.4, cursor: "not-allowed" } : undefined} onClick={() => !disabled && onChange(!on)} />;
 }
 
 export function Modal({ title, onClose, children, wide, footer }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode }) {

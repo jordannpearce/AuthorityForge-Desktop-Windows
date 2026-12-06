@@ -62,6 +62,7 @@ export interface AppConfig {
   searchConsole: boolean;
   contentEngines: { standard: boolean; claude: boolean; gemini: boolean };
   writers: { claude: boolean; gemini: boolean };
+  authority?: Record<string, boolean>;
   writeKinds: Record<string, string>;
   contentFlags: { Key: string; Label: string; Statement: string; Good: boolean }[];
   engines: Engine[];
@@ -241,6 +242,24 @@ export interface Compare {
   id: number; keyword: string; geo: string; target_url: string; depth: number; status: string; phase: string; progress: number; total: number;
   summary: CompareSummary | null; pages: ComparePage[] | null; gaps: ContentGap[] | null; error: string; created_at: string; finished_at: string | null;
   competitors?: number | null; target_score?: number | null; average_score?: number | null;
+  authority?: AuthorityReport | null; step?: string;
+}
+
+export interface NLEntity { name: string; type: string; salience: number; mentions: number; metadata?: Record<string, string>; sentiment?: { score: number; magnitude: number } }
+export interface AuthorityReport {
+  connected: Record<string, boolean>; errors?: Record<string, string> | null; query: string; fanOuts: string[] | null; competitors: number; score: number;
+  entities: NLEntity[] | null; entityGaps: { name: string; type: string; wiki?: string; competitorPct: number; avgSalience: number; targetSalience: number }[] | null;
+  categories: { name: string; confidence: number }[] | null; competitorCategories: { name: string; pct: number }[] | null;
+  phrases: { text: string; score: number }[] | null; phraseGaps: { phrase: string; competitorPct: number }[] | null;
+  sentiment?: { score: number; magnitude: number }; sentimentAvg?: number; entitySentiment?: NLEntity[] | null;
+  targeted?: Record<string, number> | null; negatives?: { text: string; type: string; sentiment: string }[] | null;
+  syntax?: { sentences: number; words: number; avgSentence: number; longSentences: string[]; longCount: number; passive: string[]; passiveCount: number; pos: Record<string, number>; readingEase: number; competitorAvgSentence?: number } | null;
+  edits: { sentence: string; error: string; replacement: string; type: string; general?: string }[]; editCounts?: Record<string, number> | null;
+  bert?: number; bertAvg?: number; bertTop10?: number; bestPassages?: { text: string; score: number }[] | null; weakPassages?: { text: string; score: number }[] | null;
+  muvera?: number; muveraAvg?: number; muveraTop10?: number; queryCoverage?: { query: string; target: number; competitors: number; best?: string }[] | null;
+  alignment?: number; alignmentAvg?: number;
+  pages: { url: string; rank: number; target: boolean; own: boolean; bert?: number; muvera?: number; alignment?: number; sentiment?: number; entities?: string[]; readVia?: string }[] | null;
+  summary?: string; actions: { title: string; detail: string; priority: "high" | "medium" | "low" }[];
 }
 
 export interface SerpCrawlResult { rank: number; url: string; title: string; kind: string; platform: string; domain: string }

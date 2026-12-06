@@ -1,3 +1,4 @@
+import { AuthorityView } from "./Authority";
 import { Fragment, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../lib/api";
@@ -254,7 +255,10 @@ function ComparePanel({ brandId, canRun, prefill, onWrite }: { brandId: number; 
   const list = useLoad(() => api.compares(brandId), [brandId]);
   const vis = useLoad(() => api.visibility(brandId).catch(() => null), [brandId]);
   const urls = useLoad(() => api.crawlPages(brandId, { limit: 500, sort: "" }).catch(() => null), [brandId]);
-  const [form, setForm] = useState({ keyword: "", location: "", target: "", depth: "20", semantic: false });
+  const [form, setForm] = useState({ keyword: "", location: "", target: "", depth: "20", semantic: false, authority: false });
+  const { config: cfg } = useSession();
+  const authReady = cfg?.authority ?? {};
+  const authAny = !!(authReady.entities || authReady.phrases || authReady.grammar || authReady.semantic);
   const [sel, setSel] = useState<number | null>(null);
   const [cur, setCur] = useState<Compare | null>(null);
 
@@ -291,7 +295,7 @@ function ComparePanel({ brandId, canRun, prefill, onWrite }: { brandId: number; 
               <Select value={form.depth} onChange={(v) => setForm({ ...form, depth: v })} options={["10", "20", "30", "50", "100"].map((d) => ({ value: d, label: `Top ${d}` }))} />
             </label>
             <button className="btn primary" style={{ height: 40 }} disabled={!!busy || running || !form.keyword.trim()} onClick={() => run("cmp", async () => {
-              const r = await api.startCompare(brandId, { keyword: form.keyword, location: form.location || undefined, target: form.target || undefined, depth: Number(form.depth), semantic: form.semantic, engine: engine || undefined });
+              const r = await api.startCompare(brandId, { keyword: form.keyword, location: form.location || undefined, target: form.target || undefined, depth: Number(form.depth), semantic: form.semantic, authority: form.authority || undefined, engine: engine || undefined });
               await list.reload();
               setSel(r.compare.id);
               setCur(r.compare);
@@ -300,7 +304,9 @@ function ComparePanel({ brandId, canRun, prefill, onWrite }: { brandId: number; 
         )}
 
         {canRun && <div className="row" style={{ gap: 14, alignItems: "flex-start" }}><EngineSelect value={engine} onChange={setEngine} /><label className="row" style={{ gap: 8, fontSize: 13 }}><Switch on={form.semantic} onChange={(v) => setForm({ ...form, semantic: v })} label="Semantic review" />
-          <span>Semantic review <span className="hint">— optional, billable: your page's entities, claims, experience and internal links, plus up to 16 competitor terms judged for offering & audience fit and intent labels for up to 6 "People also ask" questions (one extra request).</span></span></label></div>}
+          <span>Semantic review <span className="hint">— optional, billable: your page's entities, claims, experience and internal links, plus up to 16 competitor terms judged for offering & audience fit and intent labels for up to 6 "People also ask" questions (one extra request).</span></span></label>
+          <label className="row" style={{ gap: 8, fontSize: 13 }} title={authAny ? undefined : "None of the Authority Content analysis services are connected yet."}><Switch on={form.authority} onChange={(v) => setForm({ ...form, authority: v })} label="Authority Content" disabled={!authAny} />
+          <span>Authority Content <span className="hint">— deep analysis of your page and every page in the {form.depth === "10" ? "top 10" : `top ${form.depth}`}: entities (NER) &amp; salience, key phrases, topics, sentiment, syntax, spelling &amp; grammar, BERT relevance and MUVERA passage coverage, then a prioritised action list. More results = longer run and higher cost.</span></span></label></div>}
         {items.length > 0 && (
           <div className="subtabs">{items.slice(0, 12).map((c) => (
             <button key={c.id} className={`chip ${sel === c.id ? "on" : ""}`} onClick={() => setSel(c.id)}>
@@ -319,7 +325,7 @@ function CompareView({ c, onWrite }: { c: Compare; onWrite: (w: WriteAsk) => voi
   const { config } = useSession();
   const canWrite = !!(config?.writers?.claude || config?.writers?.gemini);
   if (c.status === "running") {
-    const label = c.phase === "search" ? "Reading Google's results…" : c.phase === "fetch" ? `Loading ${c.total} pages…` : `Analyzing pages · ${c.progress} of ${c.total}`;
+    const label = c.phase === "search" ? "Reading Google's results…" : c.phase === "fetch" ? `Loading ${c.total} pages…` : c.phase === "authority" ? `Authority Content · ${c.step || "analyzing"}…` : `Analyzing pages · ${c.progress} of ${c.total}`;
     return <div className="stack"><Progress value={c.phase === "analyze" && c.total ? (c.progress / c.total) * 100 : 0} active /><div className="hint">{label}</div></div>;
   }
   if (c.status === "failed") return <div className="callout bad"><Icon name="alert" />{c.error || "The comparison failed."}</div>;
@@ -416,6 +422,8 @@ function CompareView({ c, onWrite }: { c: Compare; onWrite: (w: WriteAsk) => voi
           {s.targetSemantic && <div><div className="label" style={{ marginBottom: 10 }}>Semantic review of your page</div><SemanticView s={s.targetSemantic} /></div>}
         </div>
       )}
+
+      {c.authority && <AuthorityView a={c.authority} onWrite={canWrite ? () => onWrite({ kind: "improve", keyword: c.keyword, target: s.targetUrl, location: c.geo, compareId: c.id }) : undefined} />}
 
       <div>
         <div className="label" style={{ marginBottom: 8 }}>Every page compared</div>

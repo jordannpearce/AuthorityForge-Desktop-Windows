@@ -261,7 +261,7 @@ export const api = {
   deleteDraft: (id: number, did: number) => request<unknown>("DELETE", `${B(id)}/content/drafts/${did}`),
   compares: (id: number) => request<{ compares: Compare[] }>("GET", `${B(id)}/content/compare`),
   compare: (id: number, cid: number) => request<{ compare: Compare }>("GET", `${B(id)}/content/compare/${cid}`),
-  startCompare: (id: number, body: { keyword: string; location?: string; target?: string; depth?: number; semantic?: boolean; engine?: string }) =>
+  startCompare: (id: number, body: { keyword: string; location?: string; target?: string; depth?: number; semantic?: boolean; authority?: boolean; engine?: string }) =>
     request<{ compare: Compare }>("POST", `${B(id)}/content/compare`, body),
 
   startSerpCrawl: (id: number, queries: string[]) => request<{ crawl: SerpCrawl }>("POST", `${B(id)}/serp-crawl`, { queries }),
