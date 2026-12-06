@@ -263,7 +263,15 @@ export interface AuthorityReport {
   alignment?: number; alignmentAvg?: number;
   pages: { url: string; rank: number; target: boolean; own: boolean; bert?: number; muvera?: number; alignment?: number; sentiment?: number; entities?: string[]; gaps?: string[]; gapCount?: number; readVia?: string }[] | null;
   summary?: string; actions: { title: string; detail: string; priority: "high" | "medium" | "low" }[];
-  placements?: { item: string; kind: string; where: string; after: string; action: "add" | "replace" | "new-section"; text: string; why: string }[] | null;
+  placements?: AuthEdit[] | null;
+  targetUrl?: string; targetTitle?: string; targetMeta?: string; targetBlocks?: { tag: string; text: string }[] | null;
+  covered?: { name: string; type: string; competitorPct: number; salience: number }[] | null;
+  coverage?: { competitors: number; entities: number; phrases: number };
+}
+/** One suggested change to the target page, tied to a block of it. */
+export interface AuthEdit {
+  id?: string; item: string; kind: string; where: string; after: string; action: "add" | "replace" | "remove" | "strengthen" | "new-section";
+  block?: number; find?: string; text: string; why: string; priority?: "high" | "medium" | "low";
 }
 
 export interface SerpCrawlResult { rank: number; url: string; title: string; kind: string; platform: string; domain: string }

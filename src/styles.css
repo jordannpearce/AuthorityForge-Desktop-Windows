@@ -486,3 +486,38 @@ tr.lg-ours td { background: var(--accent-soft); }
 .wp-share { flex-direction: column-reverse; align-items: stretch; padding: 6px 8px 8px 10px; }
 .wp-share > .row { justify-content: flex-end; align-self: stretch !important; }
 .chip.au-gap { padding: 2px 8px; font-size: 11.5px; border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); }
+/* Authority Content page review (same colours as the content editor) */
+.rv-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .rv-grid { grid-template-columns: 1fr; } }
+.rv-doc { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 18px 22px; max-height: 760px; overflow: auto; font-size: 15px; line-height: 1.65; }
+.rv-doc h1 { font-size: 24px; margin: 6px 0 10px; } .rv-doc h2 { font-size: 19px; margin: 18px 0 6px; } .rv-doc h3 { font-size: 16px; margin: 14px 0 4px; }
+.rv-doc p { margin: 0 0 10px; } .rv-li { padding-left: 18px; position: relative; margin: 0 0 4px; } .rv-li::before { content: "•"; position: absolute; left: 4px; color: var(--text-3, var(--text-2)); }
+.rv-serp { border: 1px dashed var(--border-strong); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; }
+.rv-serp-t { color: var(--c-edit); font-size: 15px; } .rv-serp-d { color: var(--text-2); font-size: 13px; }
+.rv-mark { cursor: pointer; border-radius: 3px; }
+.rv-edit .rv-old, .rv-more .rv-old, .rv-remove .rv-old { color: var(--c-del); text-decoration: line-through; text-decoration-thickness: 1.5px; background: color-mix(in srgb, var(--c-del) 8%, transparent); }
+.rv-edit .rv-new { background: color-mix(in srgb, var(--c-edit) 16%, transparent); box-shadow: inset 0 -2px 0 var(--c-edit); }
+.rv-more .rv-new { background: color-mix(in srgb, var(--c-rec) 16%, transparent); box-shadow: inset 0 -2px 0 var(--c-rec); }
+.rv-off .rv-old { text-decoration: none; background: none; color: inherit; }
+.rv-ins { margin: 4px 0 12px; padding: 8px 12px; border-left: 3px solid var(--c-add); background: color-mix(in srgb, var(--c-add) 11%, transparent); border-radius: 0 8px 8px 0; cursor: pointer; }
+.rv-ins-h { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--c-add); margin-bottom: 4px; display: flex; gap: 4px; align-items: center; }
+.rv-newh { font-weight: 700; font-size: 17px; margin: 2px 0 4px; }
+.rv-ins.rv-off { opacity: .4; border-left-style: dashed; background: transparent; }
+.rv-sel { outline: 2px solid var(--c-place); outline-offset: 2px; }
+.rv-has { text-decoration: underline dotted var(--c-add) 2px; text-underline-offset: 3px; }
+.rv-gap { text-decoration: underline dotted var(--c-rec) 2px; text-underline-offset: 3px; }
+.rv-side { position: sticky; top: 8px; max-height: 780px; overflow: auto; padding-right: 4px; }
+.rv-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.rv-item { border: 1px solid var(--border); border-left-width: 3px; border-radius: 8px; padding: 8px 10px; cursor: pointer; background: var(--surface, transparent); }
+.rv-item.rv-off { opacity: .55; }
+.rv-b-add { border-left-color: var(--c-add); } .rv-b-edit { border-left-color: var(--c-edit); } .rv-b-more { border-left-color: var(--c-rec); } .rv-b-remove { border-left-color: var(--c-del); }
+.rv-g { font-size: 12px; } .rv-g-add { color: var(--c-add); } .rv-g-edit { color: var(--c-edit); } .rv-g-more { color: var(--c-rec); } .rv-g-remove { color: var(--c-del); }
+.rv-q { font-size: 12.5px; margin-top: 4px; padding: 4px 8px; border-radius: 6px; }
+.rv-q-old { color: var(--c-del); text-decoration: line-through; background: color-mix(in srgb, var(--c-del) 7%, transparent); }
+.rv-q-new { background: color-mix(in srgb, var(--c-add) 10%, transparent); }
+.rv-ents { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.rv-key i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.rv-key-add i { background: var(--c-add); } .rv-key-edit i { background: var(--c-edit); } .rv-key-more i { background: var(--c-rec); } .rv-key-remove i { background: var(--c-del); }
+.rv-key-has i { background: none; border-bottom: 2px dotted var(--c-add); border-radius: 0; } .rv-key-gap i { background: none; border-bottom: 2px dotted var(--c-rec); border-radius: 0; }
+.rv-key:not(.on) { opacity: .5; }
+.rv-key-has, .rv-key-gap { opacity: 1 !important; }

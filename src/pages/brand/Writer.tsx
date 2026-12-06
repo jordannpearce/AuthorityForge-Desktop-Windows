@@ -22,7 +22,9 @@ export function EngineSelect({ value, onChange }: { value: string; onChange: (v:
   return <Select value={value} onChange={onChange} options={opts} style={{ width: 170 }} />;
 }
 
-export interface WriterPrefill { kind: string; keyword?: string; target?: string; location?: string; compareId?: number; writer?: string; instructions?: string; nonce: number }
+export interface WriterPrefill { kind: string; keyword?: string; target?: string; location?: string; compareId?: number; writer?: string; instructions?: string; nonce: number;
+  /** Open this saved draft in the editor (e.g. the optimised page from the page review). */
+  openDraft?: number }
 
 export default function Writer({ brandId, prefill, brandName = "" }: { brandId: number; prefill: WriterPrefill | null; brandName?: string }) {
   const { can, config } = useSession();
@@ -39,6 +41,7 @@ export default function Writer({ brandId, prefill, brandName = "" }: { brandId: 
   useEffect(() => {
     if (!prefill) return;
     setF((x) => ({ ...x, kind: prefill.kind, keyword: prefill.keyword ?? x.keyword, target: prefill.target ?? x.target, location: prefill.location ?? x.location, compareId: prefill.compareId, writer: prefill.writer ?? x.writer, instructions: prefill.instructions ?? x.instructions }));
+    if (prefill.openDraft) { void list.reload(); setSel(prefill.openDraft); }
     document.getElementById("writer-panel")?.scrollIntoView({ behavior: "smooth" });
   }, [prefill]);
   useEffect(() => {

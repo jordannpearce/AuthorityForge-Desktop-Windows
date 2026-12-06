@@ -5,6 +5,7 @@ import { useSession } from "../../lib/session";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
 import { cap } from "../../lib/format";
+import { PageReview } from "./PageReview";
 
 type Tab = "actions" | "place" | "entities" | "phrases" | "semantic" | "sentiment" | "writing" | "pages";
 
@@ -47,8 +48,9 @@ function RewriteBar({ onWrite }: { onWrite: (kind: WriteKind, writer: string) =>
   );
 }
 
-export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (kind: WriteKind, writer: string) => void }) {
-  const [tab, setTab] = useState<Tab>("actions");
+export function AuthorityView({ a, onWrite, onOpenDraft }: { a: AuthorityReport; onWrite?: (kind: WriteKind, writer: string) => void; onOpenDraft?: (skip: string[]) => Promise<void> }) {
+  const hasReview = (a.targetBlocks?.length ?? 0) > 0;
+  const [tab, setTab] = useState<Tab>(hasReview ? "place" : "actions");
   const errs = Object.entries(a.errors ?? {});
   const ok = a.connected ?? {};
   const negs = a.targeted?.negative ?? 0;
@@ -76,8 +78,9 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (k
         {errs.length > 0 && <div className="callout warn"><Icon name="alert" /><div>{errs.map(([k, v]) => <div key={k}><b>{PART_LABEL[k] ?? cap(k)}:</b> {v}</div>)}</div></div>}
 
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[
+          ...(hasReview ? [{ id: "place" as Tab, label: `Page review${a.placements?.length ? ` · ${a.placements.length} changes` : ""}` }] : []),
           { id: "actions", label: `Recommendations${a.actions.length ? ` (${a.actions.length})` : ""}` },
-          { id: "place", label: `Where to add it${a.placements?.length ? ` (${a.placements.length})` : ""}` },
+          ...(!hasReview ? [{ id: "place" as Tab, label: `Where to add it${a.placements?.length ? ` (${a.placements.length})` : ""}` }] : []),
           { id: "entities", label: "Entities & topics" },
           { id: "phrases", label: "Key phrases" },
           { id: "semantic", label: "BERT & MUVERA" },
@@ -100,7 +103,7 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (k
           </div>
         )}
 
-        {tab === "place" && <Placements a={a} />}
+        {tab === "place" && (hasReview ? <PageReview a={a} onOpen={onOpenDraft} canOpen={!!onOpenDraft} /> : <Placements a={a} />)}
 
         {tab === "entities" && (!ok.entities ? <Missing what="Entity analysis" /> : (
           <div className="grid" style={{ gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)", gap: 16 }}>

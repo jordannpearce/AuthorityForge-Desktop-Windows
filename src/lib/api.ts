@@ -256,6 +256,7 @@ export const api = {
   startContentAudit: (id: number, semantic: boolean, engine?: string, maxPages?: number) => request<{ crawl: CrawlRun }>("POST", `${B(id)}/crawl/content`, { maxPages, semantic, engine }),
   write: (id: number, body: WriteRequest) => request<{ draft: Draft }>("POST", `${B(id)}/content/write`, body),
   drafts: (id: number) => request<{ drafts: Draft[]; kinds: Record<string, string> }>("GET", `${B(id)}/content/drafts`),
+  optimizeCompare: (id: number, cid: number, skip: string[]) => request<{ draft: Draft }>("POST", `${B(id)}/content/compare/${cid}/optimize`, { skip }),
   draft: (id: number, did: number) => request<{ draft: Draft }>("GET", `${B(id)}/content/drafts/${did}`),
   saveDraft: (id: number, did: number, body: { title?: string; output?: string }) => request<{ draft: Draft }>("PATCH", `${B(id)}/content/drafts/${did}`, body),
   deleteDraft: (id: number, did: number) => request<unknown>("DELETE", `${B(id)}/content/drafts/${did}`),

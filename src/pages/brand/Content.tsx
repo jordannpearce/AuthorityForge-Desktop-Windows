@@ -315,14 +315,14 @@ function ComparePanel({ brandId, canRun, prefill, onWrite }: { brandId: number; 
           ))}</div>
         )}
 
-        {!cur ? (items.length === 0 && <Empty title="No comparisons yet" />) : <CompareView c={cur} onWrite={onWrite} />}
+        {!cur ? (items.length === 0 && <Empty title="No comparisons yet" />) : <CompareView c={cur} brandId={brandId} onWrite={onWrite} />}
       </div>
     </Panel>
   );
 }
 
-function CompareView({ c, onWrite }: { c: Compare; onWrite: (w: WriteAsk) => void }) {
-  const { config } = useSession();
+function CompareView({ c, brandId, onWrite }: { c: Compare; brandId: number; onWrite: (w: WriteAsk) => void }) {
+  const { config, can } = useSession();
   const canWrite = !!(config?.writers?.claude || config?.writers?.gemini);
   if (c.status === "running") {
     const label = c.phase === "search" ? "Reading Google's results…" : c.phase === "fetch" ? `Loading ${c.total} pages…` : c.phase === "authority" ? `Authority Content · ${c.step || "analyzing"}…` : `Analyzing pages · ${c.progress} of ${c.total}`;
@@ -424,7 +424,11 @@ function CompareView({ c, onWrite }: { c: Compare; onWrite: (w: WriteAsk) => voi
       )}
 
       {c.authority && <AuthorityView a={c.authority} onWrite={canWrite ? (kind, writer) => onWrite({ kind, writer, keyword: c.keyword, target: s.targetUrl, location: c.geo, compareId: c.id,
-        instructions: "Apply every Authority Content finding: add the missing entities and key phrases naturally, answer each weak search with its own focused section, rewrite the weak passages, fix spelling & grammar, use active voice and short sentences, keep the tone positive." }) : undefined} />}
+        instructions: "Apply every Authority Content finding: add the missing entities and key phrases naturally, answer each weak search with its own focused section, rewrite the weak passages, fix spelling & grammar, use active voice and short sentences, keep the tone positive." }) : undefined}
+        onOpenDraft={can("run_scans") ? async (skip) => {
+          const r = await api.optimizeCompare(brandId, c.id, skip);
+          onWrite({ kind: "improve", keyword: c.keyword, target: s.targetUrl, location: c.geo, compareId: c.id, openDraft: r.draft.id });
+        } : undefined} />}
 
       <div>
         <div className="label" style={{ marginBottom: 8 }}>Every page compared</div>
