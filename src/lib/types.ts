@@ -228,6 +228,8 @@ export interface ComparePage {
   rank: number; url: string; domain: string; title: string; target: boolean; own: boolean; words: number; headings: number;
   schema: string[] | null; scores: Record<string, number> | null; flags: Record<string, number> | null; intent: string;
   covers: Record<string, number> | null; composite: number; error?: string; semantic?: Semantic | null;
+  /** Google hid this result's page address; only the site is known. */
+  hidden?: boolean;
 }
 export interface ContentGap { topic: string; competitors: number; target: number; pages: number }
 export interface CompareMetric { key: string; label: string; target: number; average: number; top10: number; best: number; percentile: number; unit: string }
@@ -249,9 +251,9 @@ export interface Compare {
 export interface NLEntity { name: string; type: string; salience: number; mentions: number; metadata?: Record<string, string>; sentiment?: { score: number; magnitude: number } }
 export interface AuthorityReport {
   connected: Record<string, boolean>; errors?: Record<string, string> | null; query: string; fanOuts: string[] | null; competitors: number; score: number;
-  entities: NLEntity[] | null; entityGaps: { name: string; type: string; wiki?: string; competitorPct: number; avgSalience: number; targetSalience: number }[] | null;
+  entities: NLEntity[] | null; entityGaps: { name: string; type: string; wiki?: string; competitorPct: number; top10Pct?: number; ranks?: number[]; avgSalience: number; targetSalience: number }[] | null;
   categories: { name: string; confidence: number }[] | null; competitorCategories: { name: string; pct: number }[] | null;
-  phrases: { text: string; score: number }[] | null; phraseGaps: { phrase: string; competitorPct: number }[] | null;
+  phrases: { text: string; score: number }[] | null; phraseGaps: { phrase: string; competitorPct: number; top10Pct?: number; ranks?: number[] }[] | null;
   sentiment?: { score: number; magnitude: number }; sentimentAvg?: number; entitySentiment?: NLEntity[] | null;
   targeted?: Record<string, number> | null; negatives?: { text: string; type: string; sentiment: string }[] | null;
   syntax?: { sentences: number; words: number; avgSentence: number; longSentences: string[]; longCount: number; passive: string[]; passiveCount: number; pos: Record<string, number>; readingEase: number; competitorAvgSentence?: number } | null;
@@ -259,7 +261,7 @@ export interface AuthorityReport {
   bert?: number; bertAvg?: number; bertTop10?: number; bestPassages?: { text: string; score: number }[] | null; weakPassages?: { text: string; score: number }[] | null;
   muvera?: number; muveraAvg?: number; muveraTop10?: number; queryCoverage?: { query: string; target: number; competitors: number; best?: string }[] | null;
   alignment?: number; alignmentAvg?: number;
-  pages: { url: string; rank: number; target: boolean; own: boolean; bert?: number; muvera?: number; alignment?: number; sentiment?: number; entities?: string[]; readVia?: string }[] | null;
+  pages: { url: string; rank: number; target: boolean; own: boolean; bert?: number; muvera?: number; alignment?: number; sentiment?: number; entities?: string[]; gaps?: string[]; gapCount?: number; readVia?: string }[] | null;
   summary?: string; actions: { title: string; detail: string; priority: "high" | "medium" | "low" }[];
   placements?: { item: string; kind: string; where: string; after: string; action: "add" | "replace" | "new-section"; text: string; why: string }[] | null;
 }

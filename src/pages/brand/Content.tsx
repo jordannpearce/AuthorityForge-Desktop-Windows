@@ -435,7 +435,8 @@ function CompareView({ c, onWrite }: { c: Compare; onWrite: (w: WriteAsk) => voi
             return (
               <tr key={p.url} style={p.target ? { background: "var(--accent-soft)" } : undefined}>
                 <td className="num">{p.rank || "—"}</td>
-                <td style={{ maxWidth: 380 }}><div className="truncate" style={{ fontSize: 13 }}>{p.target && <Pill tone="good">Yours</Pill>} {p.title || p.domain}</div><Ext url={p.url} max={60} /></td>
+                <td style={{ maxWidth: 380 }}><div className="truncate" style={{ fontSize: 13 }}>{p.target && <Pill tone="good">Yours</Pill>} {p.title || p.domain}</div>
+                  {p.hidden ? <span className="faint" style={{ fontSize: 12 }}>{p.domain || "Unknown site"} · page address hidden by Google</span> : <Ext url={p.url} max={60} />}</td>
                 {p.scores ? <>
                   <td className="num"><Pill tone={tone(p.composite)}>{p.composite}</Pill></td>
                   <td className="num">{p.scores.relevance}</td><td className="num">{p.scores.coverage}</td><td className="num">{p.scores.depth}</td>

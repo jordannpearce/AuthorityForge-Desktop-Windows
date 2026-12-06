@@ -10,6 +10,8 @@ type Tab = "actions" | "place" | "entities" | "phrases" | "semantic" | "sentimen
 
 const pct = (v?: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const num = (v?: number | null, d = 0) => (v == null ? "—" : v.toFixed(d));
+/** Ranking positions that use an item, e.g. "#1, #3, #7 +2". */
+const ranksTxt = (r?: number[]) => (!r?.length ? "—" : r.slice(0, 5).map((n) => `#${n}`).join(", ") + (r.length > 5 ? ` +${r.length - 5}` : ""));
 const tone = (v: number) => (v >= 70 ? "good" : v >= 45 ? "warn" : "bad");
 const POS_LABEL: Record<string, string> = { NOUN: "Nouns", VERB: "Verbs", ADJ: "Adjectives", ADV: "Adverbs", PRON: "Pronouns", NUM: "Numbers", ADP: "Prepositions", DET: "Determiners", CONJ: "Conjunctions", PRT: "Particles" };
 const PART_LABEL: Record<string, string> = { placements: "Placement suggestions",  entities: "Entity analysis", phrases: "Key phrases", targeted: "Entity sentiment", grammar: "Spelling & grammar", semantic: "BERT / MUVERA scoring", writer: "Recommendations", page: "Page" };
@@ -106,10 +108,10 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (k
               <div className="label" style={{ marginBottom: 8 }}>Entities competitors use that your page doesn't (or barely does)</div>
               {!a.entityGaps?.length ? <p className="muted">No entity gaps: your page names the entities the top results rely on.</p> : (
                 <div className="table-wrap" style={{ maxHeight: 420, overflow: "auto" }}><table className="table compact">
-                  <thead><tr><th>Entity</th><th>Type</th><th className="num">Competitors</th><th className="num">Their salience</th><th className="num">Yours</th></tr></thead>
+                  <thead><tr><th>Entity</th><th>Type</th><th className="num">Top 10</th><th className="num">All results</th><th>Used by</th><th className="num">Their salience</th><th className="num">Yours</th></tr></thead>
                   <tbody>{a.entityGaps.map((g) => (
                     <tr key={g.name}><td><b>{g.name}</b>{g.wiki && <> <Ext url={g.wiki}>wiki</Ext></>}</td><td className="faint">{cap(g.type.toLowerCase().replace("_", " "))}</td>
-                      <td className="num">{pct(g.competitorPct)}</td><td className="num">{num(g.avgSalience * 100, 1)}</td>
+                      <td className="num">{g.top10Pct == null ? "—" : <b>{pct(g.top10Pct)}</b>}</td><td className="num">{pct(g.competitorPct)}</td><td className="faint" style={{ whiteSpace: "nowrap" }}>{ranksTxt(g.ranks)}</td><td className="num">{num(g.avgSalience * 100, 1)}</td>
                       <td className="num">{g.targetSalience > 0 ? num(g.targetSalience * 100, 1) : <span className="bad">missing</span>}</td></tr>
                   ))}</tbody>
                 </table></div>
@@ -139,8 +141,8 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (k
               <div className="label" style={{ marginBottom: 8 }}>Key phrases competitors use that aren't on your page</div>
               {!a.phraseGaps?.length ? <p className="muted">None: your page already uses the phrases the top results share.</p> : (
                 <div className="table-wrap" style={{ maxHeight: 420, overflow: "auto" }}><table className="table compact">
-                  <thead><tr><th>Phrase</th><th className="num">Competing pages</th></tr></thead>
-                  <tbody>{a.phraseGaps.map((g) => <tr key={g.phrase}><td>{g.phrase}</td><td className="num">{pct(g.competitorPct)}</td></tr>)}</tbody>
+                  <thead><tr><th>Phrase</th><th className="num">Top 10</th><th className="num">All results</th><th>Used by</th></tr></thead>
+                  <tbody>{a.phraseGaps.map((g) => <tr key={g.phrase}><td>{g.phrase}</td><td className="num">{g.top10Pct == null ? "—" : <b>{pct(g.top10Pct)}</b>}</td><td className="num">{pct(g.competitorPct)}</td><td className="faint" style={{ whiteSpace: "nowrap" }}>{ranksTxt(g.ranks)}</td></tr>)}</tbody>
                 </table></div>
               )}
             </div>
@@ -227,17 +229,22 @@ export function AuthorityView({ a, onWrite }: { a: AuthorityReport; onWrite?: (k
         )}
 
         {tab === "pages" && (
-          <div className="table-wrap" style={{ maxHeight: 520, overflow: "auto" }}><table className="table compact">
-            <thead><tr><th className="num">#</th><th>Page</th><th className="num">BERT</th><th className="num">MUVERA</th><th className="num">Alignment</th><th className="num">Sentiment</th><th>Main entities</th></tr></thead>
+          <div className="stack">
+          <div className="hint">Every ranking page that could be read, by position. <b>Has, you don't</b> lists the missing entities and key phrases each page uses: start with what the top 3 share.</div>
+          <div className="table-wrap" style={{ maxHeight: 560, overflow: "auto" }}><table className="table compact">
+            <thead><tr><th className="num">#</th><th>Page</th><th className="num">BERT</th><th className="num">MUVERA</th><th className="num">Alignment</th><th className="num">Sentiment</th><th>Has, you don't</th><th>Main entities</th></tr></thead>
             <tbody>{[...(a.pages ?? [])].sort((x, y) => (x.target ? -1 : y.target ? 1 : (x.rank || 999) - (y.rank || 999))).map((p) => (
               <tr key={p.url} style={p.target ? { background: "var(--accent-soft)" } : undefined}>
                 <td className="num">{p.rank || "—"}</td>
                 <td style={{ maxWidth: 320 }}>{p.target && <Pill tone="good">Yours</Pill>} <Ext url={p.url} max={55} />{p.readVia && <div className="faint" style={{ fontSize: 11 }}>read with the page reader</div>}</td>
                 <td className="num">{num(p.bert)}</td><td className="num">{num(p.muvera)}</td><td className="num">{num(p.alignment)}</td><td className="num">{num(p.sentiment, 2)}</td>
-                <td className="hint" style={{ maxWidth: 280 }}>{(p.entities ?? []).join(", ")}</td>
+                <td style={{ maxWidth: 320 }}>{p.target ? <span className="faint">—</span> : !p.gaps?.length ? <span className="faint">nothing you're missing</span> :
+                  <div className="row wrap" style={{ gap: 4 }}>{p.gaps.map((g) => <span key={g} className="chip au-gap">{g}</span>)}{(p.gapCount ?? 0) > p.gaps.length && <span className="faint" style={{ fontSize: 12 }}>+{(p.gapCount ?? 0) - p.gaps.length} more</span>}</div>}</td>
+                <td className="hint" style={{ maxWidth: 240 }}>{(p.entities ?? []).join(", ")}</td>
               </tr>
             ))}</tbody>
           </table></div>
+          </div>
         )}
       </div>
     </div>

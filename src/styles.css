@@ -485,3 +485,4 @@ tr.lg-ours td { background: var(--accent-soft); }
 .wp-decision-c { font-style: italic; color: var(--text-2); margin-top: 2px; white-space: pre-wrap; }
 .wp-share { flex-direction: column-reverse; align-items: stretch; padding: 6px 8px 8px 10px; }
 .wp-share > .row { justify-content: flex-end; align-self: stretch !important; }
+.chip.au-gap { padding: 2px 8px; font-size: 11.5px; border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); }
