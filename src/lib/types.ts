@@ -441,7 +441,8 @@ export interface AdminBilling {
 // ---------- local (Google Maps grid) ----------
 
 export interface LocalTop { rank: number; name: string; placeId?: string; ours?: boolean }
-export interface LocalPoint { row: number; col: number; lat: number; lng: number; rank: number | null; top: LocalTop[]; error?: string; done: boolean }
+export interface LocalAI { present: boolean; mentioned: boolean; cited: boolean; position?: number; sources: string[]; named: string[]; excerpt?: string }
+export interface LocalPoint { row: number; col: number; lat: number; lng: number; rank: number | null; top: LocalTop[]; error?: string; done: boolean; ai?: LocalAI }
 export interface LocalPlace {
   rank: number; name: string; placeId: string; cid: string; domain: string; url: string; phone: string; address: string;
   category: string; categories: string[]; rating: number | null; reviews: number | null; lat: number | null; lng: number | null; claimed: boolean | null; photos: number | null;
@@ -454,9 +455,23 @@ export interface LocalSummary {
 }
 export interface LocalBlock { present: boolean; mentioned?: boolean; cited?: boolean; position?: number; url?: string; citations?: string[]; excerpt?: string; names?: string[] }
 export interface LocalSearchPage { aio: LocalBlock; mapPack: LocalBlock; organicRank: number | null; organicUrl?: string; topOrganic: string[]; peopleAlsoAsk: string[]; error?: string; checked: boolean }
+export type LocalKind = "maps" | "aio" | "aimode";
+export interface LocalAISummary {
+  kind: string; points: number; checked: number; present: number; mentioned: number; cited: number; presentPct: number; mentionPct: number; citedPct: number;
+  center: LocalAI | null; sources: { host: string; count: number; ours?: boolean }[]; named: { name: string; count: number }[]; insights: LocalInsight[]; weakest?: string;
+}
+export interface LocalScanLite {
+  id: number; created_at: string; status: "queued" | "running" | "done" | "failed"; progress: number; total: number; grid_size: number; error: string;
+  score: number | null; arp: number | null; cited: number | null; present: number | null; found: number | null; top3: number | null;
+  keyword?: string; kind?: LocalKind; spacing_km?: number; center_lat?: number; center_lng?: number; finished_at?: string | null;
+}
+export interface LocalTrack {
+  id: number; kind: LocalKind; text: string; grid_size: number; spacing_km: number; center_lat: number | null; center_lng: number | null;
+  schedule: "off" | "daily" | "weekly"; active: boolean; last_run_at: string | null; created_at: string; runs: number; history: LocalScanLite[];
+}
 export interface LocalScan {
-  id: number; keyword: string; grid_size: number; spacing_km: number; center_lat: number; center_lng: number; zoom?: number;
-  status: "running" | "done" | "failed"; progress: number; total: number; error: string; created_at: string; finished_at: string | null;
-  points?: LocalPoint[]; summary?: LocalSummary | null; search?: LocalSearchPage | null;
+  id: number; keyword: string; kind?: LocalKind; track_id?: number; grid_size: number; spacing_km: number; center_lat: number; center_lng: number; zoom?: number;
+  status: "queued" | "running" | "done" | "failed"; progress: number; total: number; error: string; created_at: string; finished_at: string | null;
+  points?: LocalPoint[]; summary?: (LocalSummary & LocalAISummary) | null; search?: LocalSearchPage | null;
   arp?: number | null; share?: number | null; found?: number | null; top3?: number | null;
 }

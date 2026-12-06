@@ -443,3 +443,28 @@ button.chip:disabled { opacity: .45; cursor: not-allowed; }
 .lg-list li.ours { color: var(--accent-ink); font-weight: 700; }
 tr.lg-ours td { background: var(--accent-soft); }
 .leaflet-container { font-family: var(--font-sans); }
+.lg-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .lg-layout { grid-template-columns: 1fr; } }
+.lg-tracks { display: flex; flex-direction: column; gap: 6px; max-height: 760px; overflow: auto; padding-right: 2px; }
+.lg-track { text-align: left; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; color: var(--text); cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 4px; }
+.lg-track:hover { border-color: var(--border-strong); }
+.lg-track.on { border-color: var(--accent-ink); background: var(--accent-soft); }
+.lg-track.paused { opacity: .55; }
+.lg-track-t { font-weight: 600; font-size: 13px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lg-track-v { font: 700 15px var(--font-mono); display: inline-flex; align-items: baseline; gap: 6px; }
+.lg-spark path { fill: none; stroke: var(--accent-ink); stroke-width: 1.6; }
+.lg-trackbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--raised); }
+.lg-delta { font: 600 11.5px var(--font-mono); color: var(--text-3); margin-left: 6px; }
+.lg-delta.up { color: #2fbf71; } .lg-delta.down { color: var(--danger); }
+.lg-trend svg { display: block; }
+.lg-grid { stroke: var(--border); stroke-width: 1; }
+.lg-axis { fill: var(--text-3); font: 10px var(--font-mono); }
+.lg-line { fill: none; stroke: var(--accent-ink); stroke-width: 2.2; }
+.lg-line2 { fill: none; stroke: #5aa9ff; stroke-width: 1.8; stroke-dasharray: 5 4; }
+.lg-dot { fill: var(--accent-ink); stroke: var(--panel); stroke-width: 1.5; }
+.lg-key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--accent-ink); margin-right: 6px; vertical-align: middle; }
+.lg-key.k2 { background: #5aa9ff; }
+.lg-answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.lg-answer { border: 1px solid var(--border); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.lg-tip-x { color: #444; max-width: 280px; white-space: normal; margin: 4px 0; line-height: 1.4; }
+.lg-tip { white-space: normal; max-width: 300px; }

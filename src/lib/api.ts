@@ -1,4 +1,4 @@
-import type { AdminBilling, LocalScan, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { AdminBilling, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
@@ -259,11 +259,17 @@ export const api = {
   draft: (id: number, did: number) => request<{ draft: Draft }>("GET", `${B(id)}/content/drafts/${did}`),
   saveDraft: (id: number, did: number, body: { title?: string; output?: string }) => request<{ draft: Draft }>("PATCH", `${B(id)}/content/drafts/${did}`, body),
   deleteDraft: (id: number, did: number) => request<unknown>("DELETE", `${B(id)}/content/drafts/${did}`),
-  local: (id: number) => request<{ center: { lat: number; lng: number; source: string } | null; scans: LocalScan[]; ready: { grid: boolean; search: boolean } }>("GET", `${B(id)}/local`),
+  local: (id: number) => request<{ center: { lat: number; lng: number; source: string } | null; tracks: LocalTrack[]; ready: { grid: boolean; search: boolean; aio: boolean; aimode: boolean }; settings?: { aiSource: string } }>("GET", `${B(id)}/local`),
   localScan: (id: number, sid: number) => request<{ scan: LocalScan }>("GET", `${B(id)}/local/scans/${sid}`),
-  startLocalScan: (id: number, body: { keyword: string; size: number; spacingKm: number; lat?: number; lng?: number; search?: boolean }) =>
-    request<{ scan: LocalScan }>("POST", `${B(id)}/local/scans`, body),
+  localTrackScans: (id: number, tid: number) => request<{ scans: LocalScanLite[] }>("GET", `${B(id)}/local/tracks/${tid}/scans`),
+  addLocalTracks: (id: number, body: { kind: LocalKind; texts: string[]; size: number; spacingKm: number; lat?: number; lng?: number; schedule: string; run: boolean }) =>
+    request<{ tracks: LocalTrack[]; queued: number }>("POST", `${B(id)}/local/tracks`, body),
+  updateLocalTrack: (id: number, tid: number, body: { size?: number; spacingKm?: number; lat?: number; lng?: number; resetCenter?: boolean; schedule?: string; active?: boolean; text?: string }) =>
+    request<{ track: LocalTrack }>("PATCH", `${B(id)}/local/tracks/${tid}`, body),
+  deleteLocalTrack: (id: number, tid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/local/tracks/${tid}`),
+  runLocal: (id: number, body: { trackIds?: number[]; kind?: LocalKind }) => request<{ queued: number }>("POST", `${B(id)}/local/run`, body),
   deleteLocalScan: (id: number, sid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/local/scans/${sid}`),
+  localSettings: (aiSource: string) => request<{ settings: { aiSource: string } }>("PUT", "/v1/admin/local-settings", { aiSource }),
   compares: (id: number) => request<{ compares: Compare[] }>("GET", `${B(id)}/content/compare`),
   compare: (id: number, cid: number) => request<{ compare: Compare }>("GET", `${B(id)}/content/compare/${cid}`),
   startCompare: (id: number, body: { keyword: string; location?: string; target?: string; depth?: number; semantic?: boolean; authority?: boolean; engine?: string }) =>
