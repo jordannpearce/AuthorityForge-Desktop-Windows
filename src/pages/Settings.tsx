@@ -110,8 +110,9 @@ const FIELD_LABEL: Record<string, string> = {
   apiToken: "API token", serpZone: "SERP API zone name", browserUser: "Browser API username", browserPass: "Browser API password",
   resiUser: "Residential proxy username", resiPass: "Residential proxy password", geminiDataset: "Gemini dataset ID", grokDataset: "Grok dataset ID",
   login: "API login", password: "API password", apiKey: "API key", model: "Model (blank = default)",
+  accessKeyId: "Access key ID", secretAccessKey: "Secret access key", region: "Region (blank = us-east-1)",
 };
-const SECRET = new Set(["apiToken", "browserPass", "resiPass", "password", "apiKey"]);
+const SECRET = new Set(["apiToken", "browserPass", "resiPass", "password", "apiKey", "secretAccessKey"]);
 
 /** Bring-your-own provider accounts. The only screen that names the providers. */
 function EmailSending({ onChange }: { onChange: () => void }) {
@@ -181,7 +182,8 @@ function ProviderRow({ p, k, open, onToggle, onChange }: { p: KeyProvider; k?: K
       <div className="row between">
         <div style={{ minWidth: 0 }}>
           <div className="row" style={{ gap: 8 }}><b>{p.name}</b>{k?.connected ? (k.testedOk === false ? <Pill tone="bad">Test failed</Pill> : <Pill tone="good" dot>Connected</Pill>) : <Pill>Not connected</Pill>}</div>
-          <div className="hint">{p.use}</div>
+          {p.about && <div className="hint">{p.about}</div>}
+          <div className="hint"><b>Used for:</b> {p.use}</div>
           {k?.connected && <div className="hint mono">{k.hint}{k.testedAt ? ` · tested ${timeAgo(k.testedAt)}` : ""}</div>}
         </div>
         <div className="row">
@@ -191,6 +193,7 @@ function ProviderRow({ p, k, open, onToggle, onChange }: { p: KeyProvider; k?: K
       </div>
       {open && (
         <div className="stack" style={{ marginTop: 12 }}>
+          {p.getKey && <div className="hint"><b>Where to get it:</b> {p.getKey}</div>}
           <div className="grid cols-2">
             {fields.map((f) => (
               <Field key={f} label={`${FIELD_LABEL[f] ?? f}${p.optional.includes(f) ? " (optional)" : ""}`} type={SECRET.has(f) ? "password" : "text"} autoComplete="off"

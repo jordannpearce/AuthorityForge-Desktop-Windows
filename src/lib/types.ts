@@ -324,7 +324,7 @@ export interface Dashboard {
   brands: Brand[]; activity: Activity[]; averageScore: number; checksToday: number; dailyCap: number; me: Me;
 }
 
-export interface KeyProvider { id: string; name: string; use: string; fields: string[]; optional: string[] }
+export interface KeyProvider { id: string; name: string; about?: string; use: string; getKey?: string; fields: string[]; optional: string[] }
 export interface KeyStatus { provider: string; connected: boolean; hint: string; enabled: boolean; testedOk: boolean | null; testedAt: string | null }
 
 export interface IndexBatch { id: number; campaign: string; url_count: number; status: string; created_at: string; brand_name?: string | null; user_email?: string | null }
