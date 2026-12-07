@@ -5,7 +5,11 @@ import type { AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, Loc
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
 } from "./types";
-import { secureStore } from "./secure";
+import { appVersion, secureStore } from "./secure";
+
+/** This app's version, sent with every request so admins can see who is on which version. */
+let appVer: string | null = null;
+const appVerReady = appVersion().then((v) => { appVer = v; }, () => { appVer = ""; });
 
 const DEFAULT_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "https://api.authorityforge.org";
 const URL_KEY = "af.apiUrl";
@@ -51,6 +55,8 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (appVer === null) await appVerReady;
+  if (appVer && token) headers["X-App-Version"] = appVer;
   let res: Response;
   try {
     res = await fetch(apiUrl() + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });

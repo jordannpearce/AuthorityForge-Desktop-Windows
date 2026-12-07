@@ -21,6 +21,9 @@ export interface User {
   brands?: number;
   checks_today?: number;
   agency_id?: string | null;
+  /** Desktop app version last seen ("" = an older app that doesn't report it). */
+  app_version?: string;
+  app_seen_at?: string | null;
 }
 
 export interface Plan {

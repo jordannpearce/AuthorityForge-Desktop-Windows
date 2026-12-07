@@ -157,6 +157,22 @@ function EditProperty({ p, onClose, onDone }: { p: Property; onClose: () => void
 
 // ---------------- users ----------------
 
+/** Compare dotted versions (1.21.2 < 1.22.0). */
+function cmpVer(a: string, b: string) {
+  const x = a.split(/[.+-]/).map((n) => parseInt(n, 10) || 0), y = b.split(/[.+-]/).map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+  return 0;
+}
+
+/** Users per app version, newest first, and the newest version anyone is on. */
+function versionSummary(users: User[]) {
+  const m = new Map<string, number>();
+  users.forEach((u) => m.set(u.app_version ?? "", (m.get(u.app_version ?? "") ?? 0) + 1));
+  const rows = [...m.entries()].sort((a, b) => (!a[0] ? 1 : !b[0] ? -1 : cmpVer(b[0], a[0])));
+  const latest = rows.find(([v]) => v && v !== "web-dev")?.[0] ?? "";
+  return { rows, latest };
+}
+
 function Users() {
   const { user: me } = useSession();
   const { data, error, loading, reload } = useLoad(() => api.admin.users());
@@ -167,15 +183,21 @@ function Users() {
   if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
   if (!data) return null;
   const list = data.users.filter((u) => !q || `${u.email} ${u.name}`.toLowerCase().includes(q.toLowerCase()));
+  const vers = versionSummary(data.users);
   return (
     <Panel title={`Users (${data.users.length})`} action={<div className="row">
       <input className="input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 200 }} />
       <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" size={14} />Invite user</button>
     </div>}>
       <div className="callout" style={{ marginBottom: 12 }}><Icon name="user" />Accounts are invite-only. Create the user here, then send them their temporary password — they can change it under Settings.</div>
+      <div className="row wrap" style={{ gap: 6, marginBottom: 12, alignItems: "center" }}>
+        <span className="label" style={{ marginRight: 4 }}>App versions</span>
+        {vers.rows.map(([v, n]) => <span key={v} className={`chip${v === vers.latest ? " on" : ""}`} title={v ? undefined : "Installed before the app started reporting its version (v1.22.0), or hasn't opened the app since"}>
+          {v ? `v${v}` : "Older / not reported"} <b>{n}</b>{v === vers.latest && " · latest"}</span>)}
+      </div>
       <div className="table-wrap">
         <table className="table compact">
-          <thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Paid until</th><th className="num">Brands</th><th className="num">Checks today</th><th>Last sign-in</th><th /></tr></thead>
+          <thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Paid until</th><th className="num">Brands</th><th className="num">Checks today</th><th>App version</th><th>Last sign-in</th><th /></tr></thead>
           <tbody>{list.map((u) => (
             <tr key={u.id} className="click" onClick={() => setEditing(u)}>
               <td><b>{u.name || u.email}</b>{u.name && <div className="hint">{u.email}</div>}</td>
@@ -183,6 +205,7 @@ function Users() {
               <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : u.status === "pending" ? <Pill tone="warn" dot>Awaiting approval</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
               <td>{u.paid_until ? fmtDate(u.paid_until) : "—"}</td>
               <td className="num">{u.brands ?? 0}</td><td className="num">{u.checks_today ?? 0}</td>
+              <td>{u.app_version ? <><Pill tone={u.app_version === vers.latest ? "good" : "warn"}>v{u.app_version}</Pill>{u.app_seen_at && <div className="hint">seen {timeAgo(u.app_seen_at)}</div>}</> : <span className="faint" title="Older app, or hasn't opened the app since v1.22.0">—</span>}</td>
               <td className="faint">{u.last_login_at ? timeAgo(u.last_login_at) : "Never"}</td>
               <td>{u.id === me?.id && <span className="chip">You</span>}</td>
             </tr>
