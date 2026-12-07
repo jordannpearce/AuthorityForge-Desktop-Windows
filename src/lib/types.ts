@@ -65,6 +65,8 @@ export interface AppConfig {
   searchConsole: boolean;
   contentEngines: { standard: boolean; claude: boolean; gemini: boolean };
   writers: { claude: boolean; gemini: boolean };
+  /** The writing models the admin lets this user pick (first = default). */
+  writerModels?: PublicModel[];
   authority?: Record<string, boolean>;
   local?: { grid: boolean; search: boolean };
   writeKinds: Record<string, string>;
@@ -84,6 +86,8 @@ export interface AppConfig {
 export interface StudioLimits { clips: number; clipsLimit: number; images: number; imagesLimit: number }
 export interface StudioConfig {
   videoEngines: { omni: boolean; veo: boolean; eden?: boolean; motion?: boolean };
+  videoModels?: PublicModel[];
+  imageModels?: PublicModel[];
   images: boolean;
   /** Reel keyframes set by the admin: a still is made per scene, then animated. */
   keyframes?: "off" | "first" | "every";
@@ -373,6 +377,7 @@ export interface Scene { prompt: string; narration: string; onScreen: string; se
 export interface PostScript { style: string; scenes: Scene[] | null; imagePrompt?: string; motion?: unknown }
 export interface PostSettings {
   engine: string; aspect: string; resolution: string; seconds: number; overlay: boolean; privacy: string; keepDesign?: boolean;
+  videoModel?: string; imageModel?: string;
   topic: string; cta: string; ctaUrl: string; eventTitle: string; eventStart: string; eventEnd: string;
   coupon: string; terms: string; offerLink: string;
 }
@@ -409,6 +414,7 @@ export interface MediaItem { id: number; kind: "image" | "video"; mime: string; 
 export interface PlanRequest {
   kind: "reel" | "gbp"; topic: string; keyword?: string; location?: string; writer?: string; scenes?: number; seconds?: number;
   engine?: string; style?: string; tone?: string; offer?: string; postType?: string; cta?: string; ctaUrl?: string; image?: boolean;
+  videoModel?: string; imageModel?: string;
 }
 
 // ---------- mentions, order center, email sending ----------
@@ -505,8 +511,15 @@ export interface ApiRouting {
   entities: "auto" | "direct" | "eden"; topics: "auto" | "direct" | "eden"; writer: "auto" | "direct" | "eden"; reader: "auto" | "direct" | "eden"; grammar: "auto" | "direct" | "eden";
   imageEngine: "auto" | "gemini" | "eden"; videoEngine: "auto" | "omni" | "veo" | "eden";
   chatModel: string; imageModel: string; videoModel: string; keyframes: "off" | "first" | "every";
+  /** Models users may pick per kind, any engine; first = default. Empty = each engine's default. */
+  models?: Partial<Record<ModelKind, ModelOpt[]>> | null;
 }
-export interface AdminApis { apis: ApiDef[]; defaults: Record<string, boolean>; configured: Record<string, boolean>; routing: ApiRouting; models: Record<"chat" | "image" | "video", string[]> }
+export type ModelKind = "chat" | "image" | "video";
+export interface ModelOpt { id?: string; engine: string; model: string; label: string }
+/** A model as users get it: an id to send back and the admin's label. */
+export interface PublicModel { id: string; engine: string; label: string }
+export interface AdminApis { apis: ApiDef[]; defaults: Record<string, boolean>; configured: Record<string, boolean>; routing: ApiRouting;
+  models: Record<ModelKind, string[]>; direct: Record<string, string[]>; engines: Record<ModelKind, string[]> }
 export interface UserApis { overrides: Record<string, boolean>; effective: Record<string, boolean>; admin: boolean }
 /** A business's details read off its website. */
 export interface SiteDetails {

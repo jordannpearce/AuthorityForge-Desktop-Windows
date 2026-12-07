@@ -5,6 +5,7 @@ import { fmtInt, timeAgo } from "../../lib/format";
 import type { Draft, WriteRequest } from "../../lib/types";
 import { Empty, Panel, Pill, Select, Spinner, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
+import { writerOptions } from "../../lib/models";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { Ext } from "./common";
 import DraftEditor, { ReviewPill } from "./DraftEditor";
@@ -72,7 +73,7 @@ export default function Writer({ brandId, prefill, brandName = "" }: { brandId: 
                 <Select value={f.kind} onChange={(v) => set("kind", v)} options={Object.entries(kinds).map(([k, l]) => ({ value: k, label: l }))} />
               </label>
               <label className="field"><span>Writer</span>
-                <Select value={f.writer ?? ""} onChange={(v) => set("writer", v)} options={[{ value: "", label: writers.length > 1 ? "Auto" : WRITER_LABEL[writers[0]] }, ...writers.map((w) => ({ value: w, label: WRITER_LABEL[w] ?? w }))]} />
+                <Select value={f.writer ?? ""} onChange={(v) => set("writer", v)} options={writerOptions(config)} />
               </label>
               <label className="field"><span>Keyword{needsKw ? "" : " (optional)"}</span>
                 <input className="input" list="writer-kw" value={f.keyword} onChange={(e) => set("keyword", e.target.value)} placeholder="plumber oakland" />

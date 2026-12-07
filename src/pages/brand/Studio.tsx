@@ -7,7 +7,7 @@ import type { TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post,
 import { Empty, Modal, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
-import { WRITER_LABEL } from "./Writer";
+import { modelOptions, modelsFor, writerOptions } from "../../lib/models";
 
 const STATUS: Record<Post["status"], [string, "good" | "warn" | "bad" | undefined]> = {
   draft: ["Draft", undefined], generating: ["Generating", "warn"], ready: ["Ready", "good"], scheduled: ["Scheduled", "warn"],
@@ -63,10 +63,13 @@ function ImageCreator({ brandId, brandName }: { brandId: number; brandName: stri
   const [prompt, setPrompt] = useState("");
   const [aspect, setAspect] = useState("1:1");
   const [count, setCount] = useState(2);
+  const [model, setModel] = useState("");
+  const { config } = useSession();
+  const models = config?.studio?.imageModels ?? [];
   const [open, setOpen] = useState<number | null>(null);
   const mine = (media.data ?? []).filter((m) => m.kind === "image" && m.meta?.creator);
   const create = () => run("img", async () => {
-    await api.createImages(brandId, { prompt, aspect, count });
+    await api.createImages(brandId, { prompt, aspect, count, model });
     await media.reload();
   }, (count > 1 ? `${count} images made` : "Image made"));
   const saveImage = async (id: number, mime: string) => {
@@ -83,6 +86,7 @@ function ImageCreator({ brandId, brandName }: { brandId: number; brandName: stri
         </label>
         <div className="row wrap" style={{ gap: 10, alignItems: "end" }}>
           <label className="field" style={{ width: 180 }}><span>Shape</span><Select value={aspect} onChange={setAspect} options={ASPECTS} /></label>
+          {modelOptions(models).length > 0 && <label className="field" style={{ width: 220 }}><span>Model</span><Select value={model || models[0].id} onChange={setModel} options={modelOptions(models)} /></label>}
           <label className="field" style={{ width: 120 }}><span>How many</span><Select value={String(count)} onChange={(v) => setCount(Number(v))} options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }))} /></label>
           <button className="btn primary" disabled={!prompt.trim() || busy === "img"} onClick={() => void create()}>{busy === "img" ? <><Spinner /> Making…</> : <><Icon name="image" size={14} />Create</>}</button>
           <span className="hint">Images are saved to this brand's media and count toward your monthly images. Avoid real logos and people's faces.</span>
@@ -278,8 +282,13 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
               <Select value={String(f.seconds)} onChange={(v) => set("seconds", Number(v))} options={secondsFor(f.engine).map((n) => ({ value: String(n), label: `${n}s` }))} />
             </label>
             <label className="field"><span>Video engine</span>
-              <Select value={f.engine ?? ""} onChange={(v) => setF((x) => ({ ...x, engine: v, seconds: secondsFor(v).includes(x.seconds ?? 0) ? x.seconds : v === "motion" ? 4 : 8 }))} options={engines.length ? engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e })) : [{ value: "", label: "Not connected" }]} />
+              <Select value={f.engine ?? ""} onChange={(v) => setF((x) => ({ ...x, engine: v, videoModel: "", seconds: secondsFor(v).includes(x.seconds ?? 0) ? x.seconds : v === "motion" ? 4 : 8 }))} options={engines.length ? engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e })) : [{ value: "", label: "Not connected" }]} />
             </label>
+            {modelOptions(modelsFor(st.videoModels, f.engine)).length > 0 && (
+              <label className="field"><span>Video model</span>
+                <Select value={f.videoModel || modelsFor(st.videoModels, f.engine)[0].id} onChange={(v) => set("videoModel", v)} options={modelOptions(modelsFor(st.videoModels, f.engine))} />
+              </label>
+            )}
             <label className="field"><span>Look &amp; feel (optional)</span>
               <input className="input" value={f.style} onChange={(e) => set("style", e.target.value)} placeholder="bright, handheld, real job sites" />
             </label>
@@ -296,6 +305,11 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
               <input className="input" value={f.ctaUrl ?? ""} onChange={(e) => set("ctaUrl", e.target.value)} placeholder="defaults to the website" />
             </label>
             {st.images && <div className="row" style={{ gap: 8, paddingBottom: 10 }}><Switch on={!!f.image} onChange={(v) => set("image", v)} label="Plan a photo" /><span>Plan a photo</span></div>}
+            {st.images && f.image && modelOptions(st.imageModels ?? []).length > 0 && (
+              <label className="field"><span>Photo model</span>
+                <Select value={f.imageModel || st.imageModels![0].id} onChange={(v) => set("imageModel", v)} options={modelOptions(st.imageModels ?? [])} />
+              </label>
+            )}
           </div>
         )}
         <div className="grid" style={{ gridTemplateColumns: "1.6fr 1fr 1fr", gap: 10 }}>
@@ -306,7 +320,7 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
             <input className="input" value={f.tone} onChange={(e) => set("tone", e.target.value)} placeholder="friendly, upbeat" />
           </label>
           <label className="field"><span>Writer</span>
-            <Select value={f.writer ?? ""} onChange={(v) => set("writer", v)} options={[{ value: "", label: writers.length > 1 ? "Auto" : WRITER_LABEL[writers[0]] ?? "—" }, ...writers.map((w) => ({ value: w, label: WRITER_LABEL[w] ?? w }))]} />
+            <Select value={f.writer ?? ""} onChange={(v) => set("writer", v)} options={writerOptions(config)} />
           </label>
         </div>
         <div className="row" style={{ justifyContent: "space-between" }}>
@@ -452,8 +466,18 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
               <button className="btn sm" style={{ alignSelf: "flex-start" }} disabled={!canEdit || scenes.length >= (st.joinScenes ? 8 : 1)} onClick={() => setScenes((xs) => [...xs, { prompt: "", narration: "", onScreen: "", seconds: set.seconds || 8 }])}><Icon name="plus" size={13} />Add scene</button>
               <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <label className="field"><span>Engine</span>
-                  <Select value={set.engine || engines[0] || ""} onChange={(v) => S("engine", v)} options={engines.length ? engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e })) : [{ value: "", label: "Not connected" }]} />
+                  <Select value={set.engine || engines[0] || ""} onChange={(v) => { S("engine", v); S("videoModel", ""); }} options={engines.length ? engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e })) : [{ value: "", label: "Not connected" }]} />
                 </label>
+                {modelOptions(modelsFor(st.videoModels, set.engine || engines[0])).length > 0 && (
+                  <label className="field"><span>Video model</span>
+                    <Select value={set.videoModel || modelsFor(st.videoModels, set.engine || engines[0])[0].id} onChange={(v) => S("videoModel", v)} options={modelOptions(modelsFor(st.videoModels, set.engine || engines[0]))} />
+                  </label>
+                )}
+                {st.keyframes && st.keyframes !== "off" && modelOptions(st.imageModels ?? []).length > 0 && (
+                  <label className="field"><span>Keyframe image model</span>
+                    <Select value={set.imageModel || st.imageModels![0].id} onChange={(v) => S("imageModel", v)} options={modelOptions(st.imageModels ?? [])} />
+                  </label>
+                )}
                 <label className="field"><span>Shape</span>
                   <Select value={set.aspect || "9:16"} onChange={(v) => S("aspect", v)} options={[{ value: "9:16", label: "Vertical 9:16" }, { value: "16:9", label: "Wide 16:9" }]} />
                 </label>
@@ -499,6 +523,11 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
               <label className="field"><span>Photo idea (for a generated photo)</span>
                 <input className="input" value={imgPrompt} disabled={!canEdit} onChange={(e) => setImgPrompt(e.target.value)} placeholder="a technician clearing a kitchen drain, natural light" />
               </label>
+              {modelOptions(st.imageModels ?? []).length > 0 && (
+                <label className="field"><span>Photo model</span>
+                  <Select value={set.imageModel || st.imageModels![0].id} onChange={(v) => S("imageModel", v)} options={modelOptions(st.imageModels ?? [])} />
+                </label>
+              )}
             </>
           )}
         </div>

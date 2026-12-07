@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { api } from "../lib/api";
-import type { AdminApis, ApiRouting, UserApis } from "../lib/types";
+import type { AdminApis, ApiRouting, ModelKind, ModelOpt, UserApis } from "../lib/types";
 import { ErrorNote, PageLoader, Panel, Pill, Select, Spinner, Switch, useAction, useLoad } from "../components/ui";
 import { Icon } from "../components/Icon";
 
@@ -11,14 +11,15 @@ import { Icon } from "../components/Icon";
 
 const ROUTE3 = [{ value: "auto", label: "Auto: direct first, Eden AI as the backup" }, { value: "direct", label: "Direct providers only" }, { value: "eden", label: "Eden AI only" }];
 
-const ROUTES: { key: keyof ApiRouting; label: string; hint: string; options: { value: string; label: string }[] }[] = [
+type RouteKey = "entities" | "topics" | "writer" | "reader" | "grammar" | "imageEngine" | "videoEngine" | "keyframes";
+const ROUTES: { key: RouteKey; label: string; hint: string; options: { value: string; label: string }[] }[] = [
   { key: "entities", label: "Entities (Authority Content)", hint: "Direct: Google Natural Language, then AWS Comprehend. Eden AI: Amazon's entity model.", options: ROUTE3 },
   { key: "topics", label: "Topics / content categories", hint: "Direct: Google Natural Language. Eden AI: Google's topic model.", options: ROUTE3 },
   { key: "writer", label: "Gemini writer", hint: "Direct: your Gemini API key. Eden AI: Gemini through Eden's chat models.", options: ROUTE3 },
   { key: "reader", label: "Page reader (pages that won't load)", hint: "Direct: Parallel. Eden AI: Firecrawl scraping.", options: ROUTE3 },
   { key: "grammar", label: "Spelling & grammar", hint: "Sapling either way. Direct: your Sapling key. Eden AI: Sapling's model through Eden.", options: ROUTE3 },
-  { key: "imageEngine", label: "Studio images", hint: "Post photos, the image creator and reel keyframes.", options: [{ value: "auto", label: "Auto: Gemini, then Eden AI" }, { value: "gemini", label: "Gemini images (direct)" }, { value: "eden", label: "Eden AI (model below)" }] },
-  { key: "videoEngine", label: "Studio video (reels)", hint: "Users get this engine; Claude Motion stays available.", options: [{ value: "auto", label: "Auto: Omni, then Veo, then Eden AI" }, { value: "omni", label: "Gemini Omni Flash" }, { value: "veo", label: "Veo" }, { value: "eden", label: "Eden AI (model below)" }] },
+  { key: "imageEngine", label: "Studio images", hint: "Which engines users get when no image models are listed below.", options: [{ value: "auto", label: "Auto: every connected engine" }, { value: "gemini", label: "Gemini images (direct) only" }, { value: "eden", label: "Eden AI only" }] },
+  { key: "videoEngine", label: "Studio video (reels)", hint: "Which engines users get when no video models are listed below. Claude Motion stays available.", options: [{ value: "auto", label: "Auto: every connected engine" }, { value: "omni", label: "Gemini Omni Flash only" }, { value: "veo", label: "Veo only" }, { value: "eden", label: "Eden AI only" }] },
   { key: "keyframes", label: "Reel keyframes", hint: "Make a still with the image engine, then animate it. Costs one image per keyframe.", options: [{ value: "off", label: "Off: text to video" }, { value: "first", label: "First scene" }, { value: "every", label: "Every scene" }] },
 ];
 
@@ -39,6 +40,43 @@ function ModelPick({ label, value, list, onChange }: { label: string; value: str
           options={[{ value: "", label: "Default" }, ...list.map((m) => ({ value: m, label: short(m) })), { value: "__custom", label: "Other model…" }]} />
       )}
     </label>
+  );
+}
+
+const KIND_LABEL: Record<ModelKind, string> = { chat: "Writing", image: "Images", video: "Video" };
+const ENGINE_LABEL: Record<string, string> = { claude: "Claude (direct)", gemini: "Gemini (direct)", eden: "Eden AI", omni: "Gemini Omni Flash (direct)", veo: "Veo (direct)" };
+const DIRECT_KEY: Record<string, string> = { "chat:claude": "claude", "chat:gemini": "gemini", "image:gemini": "gemini_image", "video:omni": "omni", "video:veo": "veo" };
+
+/** The models users may pick for one kind; the first is the default. */
+function ModelList({ kind, d, value, onChange }: { kind: ModelKind; d: AdminApis; value: ModelOpt[]; onChange: (v: ModelOpt[]) => void }) {
+  const engines = d.engines?.[kind] ?? [];
+  const suggest = (eng: string) => (eng === "eden" ? d.models[kind] ?? [] : d.direct?.[DIRECT_KEY[`${kind}:${eng}`]] ?? []);
+  const upd = (i: number, p: Partial<ModelOpt>) => onChange(value.map((m, j) => (j === i ? { ...m, ...p } : m)));
+  const move = (i: number, by: number) => { const n = [...value]; const [x] = n.splice(i, 1); n.splice(i + by, 0, x); onChange(n); };
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row between"><b>{KIND_LABEL[kind]}</b><span className="hint">{value.length ? "Users pick from these. The first is the default." : "No list: users get each available engine with its default model."}</span></div>
+      {value.map((m, i) => {
+        const sug = suggest(m.engine);
+        const listed = !m.model || sug.includes(m.model);
+        return (
+          <div key={i} className="row wrap" style={{ gap: 6, alignItems: "center" }}>
+            <span className="faint mono" style={{ width: 18 }}>{i + 1}</span>
+            <div style={{ width: 190 }}><Select value={m.engine} onChange={(v) => upd(i, { engine: v, model: "" })} options={engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e }))} /></div>
+            <div style={{ flex: "1 1 260px", minWidth: 220 }}>
+              {listed ? <Select value={m.model} onChange={(v) => upd(i, { model: v === "__other" ? " " : v })}
+                options={[{ value: "", label: "Engine default" }, ...sug.map((x) => ({ value: x, label: short(x) })), { value: "__other", label: "Other model…" }]} />
+                : <input className="input mono" value={m.model.trim()} placeholder="model name exactly as the provider shows it" onChange={(e) => upd(i, { model: e.target.value })} />}
+            </div>
+            <input className="input" style={{ width: 200 }} value={m.label} placeholder="Name users see (optional)" maxLength={60} onChange={(e) => upd(i, { label: e.target.value })} />
+            <button className="btn ghost sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
+            <button className="btn ghost sm" disabled={i === value.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
+            <button className="btn ghost sm" onClick={() => onChange(value.filter((_, j) => j !== i))} aria-label="Remove"><Icon name="trash" size={13} /></button>
+          </div>
+        );
+      })}
+      <div><button className="btn sm" onClick={() => onChange([...value, { engine: engines[engines.length - 1] ?? "eden", model: "", label: "" }])}><Icon name="plus" size={13} />Add a model</button></div>
+    </div>
   );
 }
 
@@ -93,8 +131,15 @@ export function ApisPanel() {
             </label>
           ))}
         </div>
-        <div className="label" style={{ marginTop: 16 }}>Eden AI models</div>
-        <p className="hint" style={{ margin: "4px 0 10px" }}>Users never see model or provider names; they get whatever you pick here.</p>
+        <div className="label" style={{ marginTop: 18 }}>Models users can pick</div>
+        <p className="hint" style={{ margin: "4px 0 10px" }}>Add the models users can choose from for writing, images and video, from any engine. Users see the name you give each one (or a name made from the model), never the model code. Only engines a user has access to are offered to them.</p>
+        <div className="stack-lg">
+          {(["chat", "image", "video"] as ModelKind[]).map((k) => (
+            <ModelList key={k} kind={k} d={d} value={rt.models?.[k] ?? []} onChange={(v) => setRt({ ...rt, models: { ...(rt.models ?? {}), [k]: v } })} />
+          ))}
+        </div>
+        <div className="label" style={{ marginTop: 18 }}>Eden AI defaults</div>
+        <p className="hint" style={{ margin: "4px 0 10px" }}>Used for Eden AI when a list above has no Eden model, or an Eden entry is set to "Engine default".</p>
         <div className="grid cols-3">
           <ModelPick label="Gemini writer" value={rt.chatModel} list={d.models.chat} onChange={(v) => setRt({ ...rt, chatModel: v })} />
           <ModelPick label="Images" value={rt.imageModel} list={d.models.image} onChange={(v) => setRt({ ...rt, imageModel: v })} />
