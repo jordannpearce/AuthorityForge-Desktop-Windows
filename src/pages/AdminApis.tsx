@@ -16,6 +16,7 @@ const ROUTES: { key: keyof ApiRouting; label: string; hint: string; options: { v
   { key: "topics", label: "Topics / content categories", hint: "Direct: Google Natural Language. Eden AI: Google's topic model.", options: ROUTE3 },
   { key: "writer", label: "Gemini writer", hint: "Direct: your Gemini API key. Eden AI: Gemini through Eden's chat models.", options: ROUTE3 },
   { key: "reader", label: "Page reader (pages that won't load)", hint: "Direct: Parallel. Eden AI: Firecrawl scraping.", options: ROUTE3 },
+  { key: "grammar", label: "Spelling & grammar", hint: "Sapling either way. Direct: your Sapling key. Eden AI: Sapling's model through Eden.", options: ROUTE3 },
   { key: "imageEngine", label: "Studio images", hint: "Post photos, the image creator and reel keyframes.", options: [{ value: "auto", label: "Auto: Gemini, then Eden AI" }, { value: "gemini", label: "Gemini images (direct)" }, { value: "eden", label: "Eden AI (model below)" }] },
   { key: "videoEngine", label: "Studio video (reels)", hint: "Users get this engine; Claude Motion stays available.", options: [{ value: "auto", label: "Auto: Omni, then Veo, then Eden AI" }, { value: "omni", label: "Gemini Omni Flash" }, { value: "veo", label: "Veo" }, { value: "eden", label: "Eden AI (model below)" }] },
   { key: "keyframes", label: "Reel keyframes", hint: "Make a still with the image engine, then animate it. Costs one image per keyframe.", options: [{ value: "off", label: "Off: text to video" }, { value: "first", label: "First scene" }, { value: "every", label: "Every scene" }] },
