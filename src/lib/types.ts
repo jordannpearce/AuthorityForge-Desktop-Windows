@@ -519,7 +519,9 @@ export interface ModelOpt { id?: string; engine: string; model: string; label: s
 /** A model as users get it: an id to send back and the admin's label. */
 export interface PublicModel { id: string; engine: string; label: string }
 export interface AdminApis { apis: ApiDef[]; defaults: Record<string, boolean>; configured: Record<string, boolean>; routing: ApiRouting;
-  models: Record<ModelKind, string[]>; direct: Record<string, string[]>; engines: Record<ModelKind, string[]> }
+  models: Record<ModelKind, string[]>; direct: Record<string, string[]>; engines: Record<ModelKind, string[]>;
+  /** Every model each engine offers now, by kind then engine. */
+  catalog?: Record<ModelKind, Record<string, { model: string; label?: string }[] | null>> }
 export interface UserApis { overrides: Record<string, boolean>; effective: Record<string, boolean>; admin: boolean }
 /** A business's details read off its website. */
 export interface SiteDetails {

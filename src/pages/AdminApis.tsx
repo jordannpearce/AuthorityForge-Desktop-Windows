@@ -50,12 +50,21 @@ const DIRECT_KEY: Record<string, string> = { "chat:claude": "claude", "chat:gemi
 /** The models users may pick for one kind; the first is the default. */
 function ModelList({ kind, d, value, onChange }: { kind: ModelKind; d: AdminApis; value: ModelOpt[]; onChange: (v: ModelOpt[]) => void }) {
   const engines = d.engines?.[kind] ?? [];
-  const suggest = (eng: string) => (eng === "eden" ? d.models[kind] ?? [] : d.direct?.[DIRECT_KEY[`${kind}:${eng}`]] ?? []);
+  const cat = (eng: string) => d.catalog?.[kind]?.[eng] ?? [];
+  const suggest = (eng: string) => {
+    const live = cat(eng).map((m) => m.model);
+    return live.length ? live : eng === "eden" ? d.models[kind] ?? [] : d.direct?.[DIRECT_KEY[`${kind}:${eng}`]] ?? [];
+  };
+  const labelOf = (eng: string, m: string) => cat(eng).find((x) => x.model === m)?.label || short(m);
+  const addAll = (eng: string) => {
+    const have = new Set(value.map((v) => `${v.engine}:${v.model}`));
+    onChange([...value, ...suggest(eng).filter((m) => !have.has(`${eng}:${m}`)).map((m) => ({ engine: eng, model: m, label: "" }))]);
+  };
   const upd = (i: number, p: Partial<ModelOpt>) => onChange(value.map((m, j) => (j === i ? { ...m, ...p } : m)));
   const move = (i: number, by: number) => { const n = [...value]; const [x] = n.splice(i, 1); n.splice(i + by, 0, x); onChange(n); };
   return (
     <div className="stack" style={{ gap: 6 }}>
-      <div className="row between"><b>{KIND_LABEL[kind]}</b><span className="hint">{value.length ? "Users pick from these. The first is the default." : "No list: users get each available engine with its default model."}</span></div>
+      <div className="row between"><b>{KIND_LABEL[kind]}</b><span className="hint">{value.length ? `Users pick from these ${value.length}. The first is the default.` : `No list: users get every model (${engines.reduce((n, e) => n + suggest(e).length, 0)}) of every engine they can use.`}</span></div>
       {value.map((m, i) => {
         const sug = suggest(m.engine);
         const listed = !m.model || sug.includes(m.model);
@@ -65,7 +74,7 @@ function ModelList({ kind, d, value, onChange }: { kind: ModelKind; d: AdminApis
             <div style={{ width: 190 }}><Select value={m.engine} onChange={(v) => upd(i, { engine: v, model: "" })} options={engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e }))} /></div>
             <div style={{ flex: "1 1 260px", minWidth: 220 }}>
               {listed ? <Select value={m.model} onChange={(v) => upd(i, { model: v === "__other" ? " " : v })}
-                options={[{ value: "", label: "Engine default" }, ...sug.map((x) => ({ value: x, label: short(x) })), { value: "__other", label: "Other model…" }]} />
+                options={[{ value: "", label: "Engine default" }, ...sug.map((x) => ({ value: x, label: labelOf(m.engine, x) })), { value: "__other", label: "Other model…" }]} />
                 : <input className="input mono" value={m.model.trim()} placeholder="model name exactly as the provider shows it" onChange={(e) => upd(i, { model: e.target.value })} />}
             </div>
             <input className="input" style={{ width: 200 }} value={m.label} placeholder="Name users see (optional)" maxLength={60} onChange={(e) => upd(i, { label: e.target.value })} />
@@ -75,7 +84,11 @@ function ModelList({ kind, d, value, onChange }: { kind: ModelKind; d: AdminApis
           </div>
         );
       })}
-      <div><button className="btn sm" onClick={() => onChange([...value, { engine: engines[engines.length - 1] ?? "eden", model: "", label: "" }])}><Icon name="plus" size={13} />Add a model</button></div>
+      <div className="row wrap" style={{ gap: 6 }}>
+        <button className="btn sm" onClick={() => onChange([...value, { engine: engines[engines.length - 1] ?? "eden", model: "", label: "" }])}><Icon name="plus" size={13} />Add a model</button>
+        {engines.map((e) => suggest(e).length > 0 && <button key={e} className="btn ghost sm" onClick={() => addAll(e)}>Add all {ENGINE_LABEL[e] ?? e} ({suggest(e).length})</button>)}
+        {value.length > 0 && <button className="btn ghost sm" onClick={() => onChange([])}>Clear (every model)</button>}
+      </div>
     </div>
   );
 }
@@ -131,8 +144,9 @@ export function ApisPanel() {
             </label>
           ))}
         </div>
-        <div className="label" style={{ marginTop: 18 }}>Models users can pick</div>
-        <p className="hint" style={{ margin: "4px 0 10px" }}>Add the models users can choose from for writing, images and video, from any engine. Users see the name you give each one (or a name made from the model), never the model code. Only engines a user has access to are offered to them.</p>
+        <div className="row between" style={{ marginTop: 18 }}><div className="label">Models users can pick</div>
+          <button className="btn ghost sm" disabled={busy === "cat"} onClick={() => void run("cat", async () => { setD(await api.admin.saveApis({ refreshCatalog: true })); }, "Model lists refreshed")}><Icon name="refresh" size={13} />Refresh model lists</button></div>
+        <p className="hint" style={{ margin: "4px 0 10px" }}>With no list, users can pick every model each engine offers (read live from the providers, refreshed hourly). Add models to a list to limit users to those. Users see the name you give each one (or the provider's name for it). Only engines a user has access to are offered to them.</p>
         <div className="stack-lg">
           {(["chat", "image", "video"] as ModelKind[]).map((k) => (
             <ModelList key={k} kind={k} d={d} value={rt.models?.[k] ?? []} onChange={(v) => setRt({ ...rt, models: { ...(rt.models ?? {}), [k]: v } })} />
