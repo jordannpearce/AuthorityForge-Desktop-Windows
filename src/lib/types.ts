@@ -76,13 +76,17 @@ export interface AppConfig {
   linkSources: Record<string, string>;
   pageProblems: Record<string, [string, string, string]>;
   ownKeys: Record<string, boolean>;
+  /** Business details can be read off a website (brand form "Fill from website"). */
+  siteDetails?: boolean;
   studio?: StudioConfig;
 }
 
 export interface StudioLimits { clips: number; clipsLimit: number; images: number; imagesLimit: number }
 export interface StudioConfig {
-  videoEngines: { omni: boolean; veo: boolean };
+  videoEngines: { omni: boolean; veo: boolean; eden?: boolean; motion?: boolean };
   images: boolean;
+  /** Reel keyframes set by the admin: a still is made per scene, then animated. */
+  keyframes?: "off" | "first" | "every";
   joinScenes: boolean;
   google: boolean;
   meta: boolean;
@@ -494,3 +498,18 @@ export interface ReportSection { id: string; title: string; about: string; on: b
 export interface DraftShare { id: number; token: string; url: string; expires_at: string | null; revoked_at: string | null; views: number; last_viewed_at: string | null; created_at: string; updated_at: string; sent_to: string; sent_at: string | null;
   decision: { decision: "approved" | "changes"; name: string; email: string; comment: string; created_at: string; outdated: boolean } | null }
 export type ReviewStatus = "draft" | "ready" | "sent" | "approved" | "changes";
+
+/** Admin: which APIs users can use and how features are routed. */
+export interface ApiDef { id: string; label: string; group: string; what: string }
+export interface ApiRouting {
+  entities: "auto" | "direct" | "eden"; topics: "auto" | "direct" | "eden"; writer: "auto" | "direct" | "eden"; reader: "auto" | "direct" | "eden";
+  imageEngine: "auto" | "gemini" | "eden"; videoEngine: "auto" | "omni" | "veo" | "eden";
+  chatModel: string; imageModel: string; videoModel: string; keyframes: "off" | "first" | "every";
+}
+export interface AdminApis { apis: ApiDef[]; defaults: Record<string, boolean>; configured: Record<string, boolean>; routing: ApiRouting; models: Record<"chat" | "image" | "video", string[]> }
+export interface UserApis { overrides: Record<string, boolean>; effective: Record<string, boolean>; admin: boolean }
+/** A business's details read off its website. */
+export interface SiteDetails {
+  name: string; phone: string; email: string; street: string; city: string; state: string; postalCode: string; country: string;
+  category: string; description: string; services: string[] | null; serviceArea: string[] | null; hours: string; socials: string[] | null;
+}

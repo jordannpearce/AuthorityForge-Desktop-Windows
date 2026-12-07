@@ -91,6 +91,7 @@ export function BrandForm({ brand, onClose, onSaved }: { brand?: Brand; onClose:
           </label>
         )}
 
+        {config?.siteDetails && <SiteFill website={d.website ?? ""} onFill={(patch) => setD((x) => ({ ...x, ...patch }))} current={d} />}
         <div className="grid cols-2">
           <Field label="Business name" value={d.name ?? ""} onChange={(e) => set("name", e.target.value)} autoFocus={!!brand} />
           <Field label="Website" value={d.website ?? ""} placeholder="https://" onChange={(e) => set("website", e.target.value)} />
@@ -235,6 +236,37 @@ export function CityPicker({ value, onChange, state }: { value: string[]; onChan
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Reads the business's details off its website and fills the fields that are still empty. */
+function SiteFill({ website, current, onFill }: { website: string; current: BrandDraft; onFill: (patch: Partial<BrandDraft>) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const { details: x } = await api.siteDetails(website);
+      const patch: Partial<BrandDraft> = {};
+      const fill = (k: keyof BrandDraft, v?: string | null) => { if (v && v.trim() && !String(current[k] ?? "").trim()) (patch as Record<string, unknown>)[k] = v.trim(); };
+      fill("name", x.name); fill("phone", x.phone); fill("category", x.category); fill("street", x.street); fill("city", x.city);
+      fill("state_iso", x.state); fill("postal_code", x.postalCode); fill("description", x.description);
+      if (x.country && (!current.country_iso || current.country_iso === "US" && !current.city)) patch.country_iso = x.country;
+      if (x.serviceArea?.length && !(current.service_cities ?? []).length) patch.service_cities = x.serviceArea.slice(0, 20);
+      const n = Object.keys(patch).length;
+      onFill(patch);
+      setMsg(n ? `Filled ${n} empty field${n === 1 ? "" : "s"} from the website. Check them before saving.` : "Nothing new found: the fields that were empty aren't on the website.");
+    } catch (e) {
+      setMsg(errText(e));
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="row wrap" style={{ gap: 8, alignItems: "center" }}>
+      <button type="button" className="btn sm" disabled={busy || !website.trim()} onClick={() => void go()} title={website.trim() ? "" : "Enter the website first"}>
+        {busy ? <Spinner /> : <Icon name="globe" size={13} />}{busy ? "Reading the website…" : "Fill from website"}</button>
+      <span className="hint">{msg ?? "Reads the name, phone, address, category and service area off the website and fills what's empty."}</span>
     </div>
   );
 }

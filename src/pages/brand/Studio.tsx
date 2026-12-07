@@ -4,7 +4,7 @@ import { useSession } from "../../lib/session";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
 import type { TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene } from "../../lib/types";
-import { Empty, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad } from "../../components/ui";
+import { Empty, Modal, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
 import { WRITER_LABEL } from "./Writer";
@@ -15,8 +15,8 @@ const STATUS: Record<Post["status"], [string, "good" | "warn" | "bad" | undefine
 };
 const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", gbp: "Business Profile" };
 const CTA_LABEL: Record<string, string> = { LEARN_MORE: "Learn more", CALL: "Call now", BOOK: "Book", ORDER: "Order online", SHOP: "Shop", SIGN_UP: "Sign up", NONE: "No button" };
-const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo" };
-const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6, 8, 10, 12, 15, 20] : engine === "veo" ? [4, 6, 8] : [4, 6, 8, 10]);
+const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo", eden: "AI video" };
+const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6, 8, 10, 12, 15, 20] : engine === "veo" ? [4, 6, 8] : engine === "eden" ? [5, 6, 8, 10] : [4, 6, 8, 10]);
 
 function StatusPill({ s }: { s: Post["status"] }) {
   const [l, t] = STATUS[s] ?? [s, undefined];
@@ -50,6 +50,61 @@ function UploadButton({ brandId, accept, label, onDone }: { brandId: number; acc
       }} />
       <button className="btn sm" disabled={!!busy} onClick={() => ref.current?.click()}>{busy ? <Spinner /> : <Icon name="upload" size={13} />}{label}</button>
     </>
+  );
+}
+
+// ---------- image creator ----------
+
+const ASPECTS = [{ value: "1:1", label: "Square 1:1" }, { value: "4:5", label: "Portrait 4:5" }, { value: "9:16", label: "Story 9:16" }, { value: "4:3", label: "Landscape 4:3" }, { value: "16:9", label: "Wide 16:9" }];
+
+function ImageCreator({ brandId, brandName }: { brandId: number; brandName: string }) {
+  const media = useLoad(() => api.media(brandId), [brandId]);
+  const { busy, run } = useAction();
+  const [prompt, setPrompt] = useState("");
+  const [aspect, setAspect] = useState("1:1");
+  const [count, setCount] = useState(2);
+  const [open, setOpen] = useState<number | null>(null);
+  const mine = (media.data ?? []).filter((m) => m.kind === "image" && m.meta?.creator);
+  const create = () => run("img", async () => {
+    await api.createImages(brandId, { prompt, aspect, count });
+    await media.reload();
+  }, (count > 1 ? `${count} images made` : "Image made"));
+  const saveImage = async (id: number, mime: string) => {
+    const url = await mediaUrl(id);
+    const a = document.createElement("a");
+    a.href = url; a.download = `${brandName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${id}.${mime.includes("jpeg") ? "jpg" : mime.includes("webp") ? "webp" : "png"}`; a.click();
+  };
+  return (
+    <Panel title="Image creator">
+      <div className="stack">
+        <label className="field"><span>Describe the image</span>
+          <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 80 }} value={prompt} maxLength={3000} onChange={(e) => setPrompt(e.target.value)}
+            placeholder="A friendly plumber in a navy uniform fixing a modern kitchen sink, bright natural light, photorealistic" />
+        </label>
+        <div className="row wrap" style={{ gap: 10, alignItems: "end" }}>
+          <label className="field" style={{ width: 180 }}><span>Shape</span><Select value={aspect} onChange={setAspect} options={ASPECTS} /></label>
+          <label className="field" style={{ width: 120 }}><span>How many</span><Select value={String(count)} onChange={(v) => setCount(Number(v))} options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }))} /></label>
+          <button className="btn primary" disabled={!prompt.trim() || busy === "img"} onClick={() => void create()}>{busy === "img" ? <><Spinner /> Making…</> : <><Icon name="image" size={14} />Create</>}</button>
+          <span className="hint">Images are saved to this brand's media and count toward your monthly images. Avoid real logos and people's faces.</span>
+        </div>
+        {mine.length > 0 && (
+          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 10 }}>
+            {mine.map((m) => (
+              <div key={m.id} className="card" style={{ padding: 6 }}>
+                <div className="click" onClick={() => setOpen(m.id)}><MediaView id={m.id} kind="image" style={{ aspectRatio: String(m.meta?.aspect ?? "1:1").replace(":", "/"), borderRadius: 8 }} /></div>
+                <div className="hint truncate" title={String(m.meta?.prompt ?? "")} style={{ margin: "4px 2px" }}>{String(m.meta?.prompt ?? "")}</div>
+                <div className="row" style={{ gap: 4 }}>
+                  <button className="btn ghost sm" onClick={() => void saveImage(m.id, m.mime)}><Icon name="download" size={13} />Download</button>
+                  <button className="btn ghost sm" style={{ marginLeft: "auto" }} disabled={!!busy} aria-label="Delete image"
+                    onClick={() => { if (window.confirm("Delete this image?")) void run("del", async () => { await api.deleteMedia(brandId, m.id); await media.reload(); }, "Deleted"); }}><Icon name="trash" size={13} /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {open && <Modal wide title="Image" onClose={() => setOpen(null)} footer={<button className="btn" onClick={() => setOpen(null)}>Close</button>}><MediaView id={open} kind="image" style={{ objectFit: "contain", maxHeight: "70vh" }} /></Modal>}
+      </div>
+    </Panel>
   );
 }
 
@@ -475,7 +530,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
               {canEdit && <UploadButton brandId={brandId} accept={reel ? "video/mp4,video/quicktime" : "image/jpeg,image/png,image/webp"} label={reel ? "Upload video" : "Upload photo"}
                 onDone={(m) => void run("att", async () => { setPost(await api.updatePost(brandId, post.id, { mediaId: m.id })); await media.reload(); })} />}
             </div>
-            {reel && engines.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{scenes.length} scene{scenes.length === 1 ? "" : "s"} · about {scenes.reduce((a, s) => a + (s.seconds || set.seconds || (motion ? 4 : 8)), 0)}s · {motion ? "Claude designs the animation and the server renders it — doesn't use your video clips." : `uses ${scenes.length} of your monthly clips.`}</div>}
+            {reel && engines.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{scenes.length} scene{scenes.length === 1 ? "" : "s"} · about {scenes.reduce((a, s) => a + (s.seconds || set.seconds || (motion ? 4 : 8)), 0)}s · {motion ? "Claude designs the animation and the server renders it — doesn't use your video clips." : `uses ${scenes.length} of your monthly clips${st.keyframes === "every" ? ` and ${scenes.length} images (a still is made for each scene, then animated)` : st.keyframes === "first" ? " and 1 image (a still is made for the first scene, then animated)" : ""}.`}</div>}
           </div>
 
           {reel && (
@@ -581,6 +636,7 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
     <div className="stack-lg">
       {can("create_content") ? <CreatePanel brandId={brandId} defaultLocation={loc} onCreated={(p) => { void list.reload(); setSel(p.id); setPost(p); }} />
         : <div className="callout"><Icon name="alert" />Your plan can view posts but not create them.</div>}
+      {can("create_content") && config.studio.images && <ImageCreator brandId={brandId} brandName={b.brand.name} />}
       <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "gbp"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : "Business Profile"}</button>)}</div>}>
         {list.loading && !list.data ? <div className="empty"><Spinner /></div> : posts.length === 0 ? <Empty title="No posts yet">Write a reel script or a Business Profile post above.</Empty> : (
           <div className="grid" style={{ gridTemplateColumns: "minmax(0,0.75fr) minmax(0,2.25fr)", gap: 16, alignItems: "start" }}>

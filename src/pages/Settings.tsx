@@ -166,14 +166,14 @@ function ApiConnections({ onChange }: { onChange: () => void }) {
       <p className="muted" style={{ marginTop: 0 }}>Connect your own provider accounts and AuthorityForge will use them for your checks instead of ours. Keys are encrypted on the server and never shown again.</p>
       <div className="list">
         {(data.providers ?? []).map((p) => (
-          <ProviderRow key={p.id} p={p} k={status.get(p.id)} open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} onChange={async () => { await reload(); onChange(); }} />
+          <ProviderRow key={p.id} p={p} k={status.get(p.id)} blocked={!!data.blocked?.[p.id]} open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} onChange={async () => { await reload(); onChange(); }} />
         ))}
       </div>
     </Panel>
   );
 }
 
-function ProviderRow({ p, k, open, onToggle, onChange }: { p: KeyProvider; k?: KeyStatus; open: boolean; onToggle: () => void; onChange: () => Promise<void> }) {
+function ProviderRow({ p, k, blocked, open, onToggle, onChange }: { p: KeyProvider; k?: KeyStatus; blocked?: boolean; open: boolean; onToggle: () => void; onChange: () => Promise<void> }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const { busy, run } = useAction();
   const fields = [...p.fields, ...p.optional];
@@ -181,7 +181,7 @@ function ProviderRow({ p, k, open, onToggle, onChange }: { p: KeyProvider; k?: K
     <div style={{ padding: "12px 0", borderBottom: "1px solid var(--border)" }}>
       <div className="row between">
         <div style={{ minWidth: 0 }}>
-          <div className="row" style={{ gap: 8 }}><b>{p.name}</b>{k?.connected ? (k.testedOk === false ? <Pill tone="bad">Test failed</Pill> : <Pill tone="good" dot>Connected</Pill>) : <Pill>Not connected</Pill>}</div>
+          <div className="row" style={{ gap: 8 }}><b>{p.name}</b>{k?.connected ? (k.testedOk === false ? <Pill tone="bad">Test failed</Pill> : <Pill tone="good" dot>Connected</Pill>) : <Pill>Not connected</Pill>}{blocked && <Pill tone="warn">Turned off by your administrator</Pill>}</div>
           {p.about && <div className="hint">{p.about}</div>}
           <div className="hint"><b>Used for:</b> {p.use}</div>
           {k?.connected && <div className="hint mono">{k.hint}{k.testedAt ? ` · tested ${timeAgo(k.testedAt)}` : ""}</div>}

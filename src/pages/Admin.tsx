@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CatalogPanel, ServiceOrdersPanel } from "./AdminServices";
+import { ApisPanel, UserApiAccess } from "./AdminApis";
 import { AdminBillingPanel } from "./Billing";
 import { api } from "../lib/api";
 import { useSession } from "../lib/session";
@@ -9,7 +10,7 @@ import { Empty, ErrorNote, Field, Kpi, Modal, PageLoader, Panel, Pill, Select, S
 import { Icon } from "../components/Icon";
 import { Ext } from "./brand/common";
 
-type Tab = "services" | "catalog" | "work" | "users" | "plans" | "billing" | "indexing";
+type Tab = "services" | "catalog" | "work" | "users" | "plans" | "apis" | "billing" | "indexing";
 
 export default function Admin() {
   const [tab, setTab] = useState<Tab>("services");
@@ -21,12 +22,13 @@ export default function Admin() {
           <h1 style={{ marginTop: 6 }}>Run the <span className="serif">forge</span></h1>
         </div>
       </div>
-      <Tabs tabs={[{ id: "services", label: "Service orders" }, { id: "catalog", label: "Catalog" }, { id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: "services", label: "Service orders" }, { id: "catalog", label: "Catalog" }, { id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "apis", label: "APIs" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
       {tab === "services" && <ServiceOrdersPanel />}
       {tab === "catalog" && <CatalogPanel />}
       {tab === "work" && <Work />}
       {tab === "users" && <Users />}
       {tab === "plans" && <Plans />}
+      {tab === "apis" && <ApisPanel />}
       {tab === "billing" && <AdminBillingPanel />}
       {tab === "indexing" && <Indexing />}
     </div>
@@ -265,6 +267,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
           <Field label={u ? "Set a new password (optional)" : "Password (blank = generate one)"} type="password" value={f.password} onChange={(e) => set("password", e.target.value)} />
         </div>
         <label className="field"><span>Notes</span><textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></label>
+        {u && <UserApiAccess uid={u.id} />}
       </div>
     </Modal>
   );
