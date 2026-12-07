@@ -7,6 +7,7 @@ import { cap, fmtInt, timeAgo } from "../../lib/format";
 import type { Activity, Compare, CrawlPage, CrawlRun, PageContent, Semantic } from "../../lib/types";
 import { Bar, Empty, Kpi, Pager, Panel, Pill, Progress, Select, Spinner, Switch, Tri, useAction, useLoad, usePoll } from "../../components/ui";
 import { Icon } from "../../components/Icon";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { Ext, type TabProps } from "./common";
 import Writer, { EngineSelect, type WriterPrefill } from "./Writer";
 
@@ -240,7 +241,7 @@ export default function Content({ b }: TabProps) {
       )}
 
       <ComparePanel brandId={id} canRun={canRun} prefill={prefill} onWrite={(w) => setWriteFor({ ...w, nonce: Date.now() })} />
-      <Writer brandId={id} brandName={b.brand.name} prefill={writeFor} />
+      <ErrorBoundary area="content writer"><Writer brandId={id} brandName={b.brand.name} prefill={writeFor} /></ErrorBoundary>
     </div>
   );
 }
@@ -315,7 +316,7 @@ function ComparePanel({ brandId, canRun, prefill, onWrite }: { brandId: number; 
           ))}</div>
         )}
 
-        {!cur ? (items.length === 0 && <Empty title="No comparisons yet" />) : <CompareView c={cur} brandId={brandId} onWrite={onWrite} />}
+        {!cur ? (items.length === 0 && <Empty title="No comparisons yet" />) : <ErrorBoundary area="comparison"><CompareView c={cur} brandId={brandId} onWrite={onWrite} /></ErrorBoundary>}
       </div>
     </Panel>
   );
