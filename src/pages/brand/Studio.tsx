@@ -53,6 +53,20 @@ function UploadButton({ brandId, accept, label, onDone }: { brandId: number; acc
   );
 }
 
+/** "claude:claude-sonnet-5-5" → "Claude · claude-sonnet-5-5". */
+function writerName(w: string) {
+  const [eng, model] = [w.split(":")[0], w.split(":").slice(1).join(":")];
+  const name = eng === "claude" ? "Claude" : eng === "gemini" ? "Gemini" : eng === "ai" ? "AI" : eng;
+  return model ? `${name} · ${model}` : name;
+}
+
+/** The video model the reel will use: the picked one, or the engine's first (default) one. */
+function videoName(st: { videoModels?: { id: string; engine: string; label: string }[] }, engine: string, picked?: string) {
+  const list = (st.videoModels ?? []).filter((m) => m.engine === engine);
+  const m = list.find((x) => x.id === picked) ?? list[0];
+  return m?.label ?? ENGINE_LABEL[engine] ?? engine;
+}
+
 // ---------- image creator ----------
 
 const ASPECTS = [{ value: "1:1", label: "Square 1:1" }, { value: "4:5", label: "Portrait 4:5" }, { value: "9:16", label: "Story 9:16" }, { value: "4:3", label: "Landscape 4:3" }, { value: "16:9", label: "Wide 16:9" }];
@@ -409,7 +423,9 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
         <div className="row wrap" style={{ gap: 6 }}>
           <StatusPill s={post.status} />
           <span className="chip">{reel ? "Reel / Short" : "Business Profile post"}</span>
-          {post.writer && <span className="chip">{post.writer.split(":")[0] === "claude" ? "Claude" : post.writer.split(":")[0] === "gemini" ? "Gemini" : post.writer}</span>}
+          {post.writer && <span className="chip" title="The AI that wrote the title, caption and scenes">Script: {writerName(post.writer)}</span>}
+          {reel && !motion && engines.length > 0 && <span className="chip" title="The model that will make the video clips">Video: {videoName(st, set.engine || engines[0], set.videoModel)}</span>}
+          {reel && motion && <span className="chip">Video: {ENGINE_LABEL.motion}</span>}
           {post.scheduled_at && post.status === "scheduled" && <span className="chip"><Icon name="calendar" size={12} /> {new Date(post.scheduled_at).toLocaleString()}</span>}
         </div>
         <div className="row">
@@ -559,7 +575,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
               {canEdit && <UploadButton brandId={brandId} accept={reel ? "video/mp4,video/quicktime" : "image/jpeg,image/png,image/webp"} label={reel ? "Upload video" : "Upload photo"}
                 onDone={(m) => void run("att", async () => { setPost(await api.updatePost(brandId, post.id, { mediaId: m.id })); await media.reload(); })} />}
             </div>
-            {reel && engines.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{scenes.length} scene{scenes.length === 1 ? "" : "s"} · about {scenes.reduce((a, s) => a + (s.seconds || set.seconds || (motion ? 4 : 8)), 0)}s · {motion ? "Claude designs the animation and the server renders it — doesn't use your video clips." : `uses ${scenes.length} of your monthly clips${st.keyframes === "every" ? ` and ${scenes.length} images (a still is made for each scene, then animated)` : st.keyframes === "first" ? " and 1 image (a still is made for the first scene, then animated)" : ""}.`}</div>}
+            {reel && engines.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{scenes.length} scene{scenes.length === 1 ? "" : "s"} · about {scenes.reduce((a, s) => a + (s.seconds || set.seconds || (motion ? 4 : 8)), 0)}s · {motion ? "Claude designs the animation and the server renders it — doesn't use your video clips." : (set.engine || engines[0]) === "eden" ? `the whole script goes to the video model as one prompt and comes back as one video — uses 1 of your monthly clips${st.keyframes && st.keyframes !== "off" ? " and 1 image (an opening still)" : ""}.` : `uses ${scenes.length} of your monthly clips${st.keyframes === "every" ? ` and ${scenes.length} images (a still is made for each scene, then animated)` : st.keyframes === "first" ? " and 1 image (a still is made for the first scene, then animated)" : ""}.`}</div>}
           </div>
 
           {reel && (
