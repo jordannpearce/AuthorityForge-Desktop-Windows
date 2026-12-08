@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { CatalogPanel, ServiceOrdersPanel } from "./AdminServices";
 import { ApisPanel, UserApiAccess } from "./AdminApis";
 import { AdminBillingPanel } from "./Billing";
@@ -227,6 +228,31 @@ function Users() {
   );
 }
 
+/** The brands a user owns, each opening the brand. */
+function UserBrands({ email, onOpen }: { email: string; onOpen: () => void }) {
+  const nav = useNavigate();
+  const { data } = useLoad(() => api.admin.brands(), [email]);
+  if (!data) return <div className="hint"><Spinner /> Loading brands…</div>;
+  const mine = data.brands.filter((b) => b.owner_email === email);
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="label">Brands ({mine.length})</div>
+      {mine.length === 0 ? <div className="hint">No brands yet. To give them one, open a brand → Edit → Owner.</div> : (
+        <div className="list" style={{ maxHeight: 220, overflow: "auto" }}>
+          {mine.map((b) => (
+            <div key={b.id} className="list-item click" onClick={() => { onOpen(); nav(`/brands/${b.id}`); }}>
+              <div style={{ flex: 1, minWidth: 0 }}><b className="truncate" style={{ display: "block" }}>{b.name}</b>
+                <div className="hint truncate">{[b.city, b.state_iso].filter(Boolean).join(", ")}{b.website ? ` · ${b.website.replace(/^https?:\/\/(www\.)?/, "")}` : ""}</div></div>
+              {b.last_score != null && <Pill>{Math.round(b.last_score)}</Pill>}
+              <Icon name="external" size={13} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | null; plans: string[]; agencies: { id: string; email: string; name: string }[]; self: boolean; onClose: () => void; onDone: (tempPw: string | undefined, email: string) => void }) {
   const [f, setF] = useState({
     email: u?.email ?? "", name: u?.name ?? "", plan: u?.plan ?? "starter", role: u?.role ?? "user", status: u?.status ?? "active",
@@ -267,6 +293,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
           <Field label={u ? "Set a new password (optional)" : "Password (blank = generate one)"} type="password" value={f.password} onChange={(e) => set("password", e.target.value)} />
         </div>
         <label className="field"><span>Notes</span><textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></label>
+        {u && <UserBrands email={u.email} onOpen={onClose} />}
         {u && <UserApiAccess uid={u.id} />}
       </div>
     </Modal>

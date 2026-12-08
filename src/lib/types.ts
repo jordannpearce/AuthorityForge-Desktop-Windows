@@ -130,6 +130,8 @@ export interface Brand {
   last_score?: number | null;
   last_checked?: string | null;
   owner_email?: string;
+  owner_name?: string;
+  owner_plan?: string;
   mine?: boolean;
 }
 
@@ -356,7 +358,7 @@ export interface Preflight {
   planSites: number; sites: number; existing: boolean;
 }
 export interface AdminBrand {
-  id: number; name: string; website: string; city: string; state_iso: string; owner_email: string;
+  id: number; name: string; website: string; city: string; state_iso: string; owner_email: string; owner_name?: string; user_id?: string;
   links: number; indexed: number; queued: number; last_score: number | null; created_at: string;
 }
 export interface QueueLink { id: number; url: string; source: string; label: string; live: boolean | null; indexed: boolean | null; index_status: string; brand_id: number; brand_name: string; submitted_at: string | null }

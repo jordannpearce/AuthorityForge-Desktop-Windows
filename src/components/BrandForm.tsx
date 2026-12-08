@@ -22,7 +22,7 @@ function fromBrand(b?: Brand): BrandDraft {
 
 /** Create / edit a brand. New brands start with a business lookup that fills the form. */
 export function BrandForm({ brand, onClose, onSaved }: { brand?: Brand; onClose: () => void; onSaved: (b: Brand) => void }) {
-  const { isAdmin, config } = useSession();
+  const { isAdmin, config, user } = useSession();
   const [d, setD] = useState<BrandDraft>(() => fromBrand(brand));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -60,7 +60,9 @@ export function BrandForm({ brand, onClose, onSaved }: { brand?: Brand; onClose:
     if (!d.name?.trim()) return setErr("Brand name is required.");
     setBusy(true);
     setErr(null);
-    const payload: BrandDraft = { ...d, ...(isAdmin && owner ? { owner_email: owner } : {}) };
+    // admins: the chosen owner, or themselves ("Me") — which also takes a brand back from a client
+    const ownerEmail = owner || (brand && brand.owner_email && brand.owner_email !== user?.email ? user?.email : "");
+    const payload: BrandDraft = { ...d, ...(isAdmin && ownerEmail ? { owner_email: ownerEmail } : {}) };
     try {
       const saved = brand ? await api.updateBrand(brand.id, payload) : await api.createBrand(payload);
       onSaved(saved.brand);
