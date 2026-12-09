@@ -4,7 +4,7 @@ import { useSession } from "../../lib/session";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
 import type { TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene } from "../../lib/types";
-import { Empty, Modal, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad } from "../../components/ui";
+import { Empty, Modal, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad, useToast } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
 import { modelOptions, modelsFor, writerOptions } from "../../lib/models";
@@ -71,7 +71,7 @@ function videoName(st: { videoModels?: { id: string; engine: string; label: stri
 
 const ASPECTS = [{ value: "1:1", label: "Square 1:1" }, { value: "4:5", label: "Portrait 4:5" }, { value: "9:16", label: "Story 9:16" }, { value: "4:3", label: "Landscape 4:3" }, { value: "16:9", label: "Wide 16:9" }];
 
-function ImageCreator({ brandId, brandName, onPost }: { brandId: number; brandName: string; onPost?: (p: Post) => void }) {
+function ImageCreator({ brandId, brandName, onPost, onMade, embedded }: { brandId: number; brandName: string; onPost?: (p: Post) => void; onMade?: () => void; embedded?: boolean }) {
   const media = useLoad(() => api.media(brandId), [brandId]);
   const { busy, run } = useAction();
   const [prompt, setPrompt] = useState("");
@@ -102,14 +102,14 @@ function ImageCreator({ brandId, brandName, onPost }: { brandId: number; brandNa
   const create = () => run("img", async () => {
     await api.createImages(brandId, { prompt, aspect, count, model });
     await media.reload();
+    onMade?.();
   }, (count > 1 ? `${count} images made` : "Image made"));
   const saveImage = async (id: number, mime: string) => {
     const url = await mediaUrl(id);
     const a = document.createElement("a");
     a.href = url; a.download = `${brandName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${id}.${mime.includes("jpeg") ? "jpg" : mime.includes("webp") ? "webp" : "png"}`; a.click();
   };
-  return (
-    <Panel title="Image creator">
+  const inner = (
       <div className="stack">
         <label className="field"><span>Describe the image</span>
           <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 80 }} value={prompt} maxLength={3000} onChange={(e) => setPrompt(e.target.value)}
@@ -151,8 +151,8 @@ function ImageCreator({ brandId, brandName, onPost }: { brandId: number; brandNa
         )}
         {open && <Modal wide title="Image" onClose={() => setOpen(null)} footer={<button className="btn" onClick={() => setOpen(null)}>Close</button>}><MediaView id={open} kind="image" style={{ objectFit: "contain", maxHeight: "70vh" }} /></Modal>}
       </div>
-    </Panel>
   );
+  return embedded ? <div className="stack"><b>Image creator</b>{inner}</div> : <Panel title="Image creator">{inner}</Panel>;
 }
 
 // ---------- publishing accounts (also shown in Settings) ----------
@@ -260,17 +260,41 @@ function TopicIdeas({ brandId, defaultLocation, keywords, onPick }: { brandId: n
 
 // ---------- create ----------
 
-function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number; defaultLocation: string; onCreated: (p: Post) => void }) {
+function CreatePanel({ brandId, brandName, defaultLocation, onCreated, onKind }: { brandId: number; brandName: string; defaultLocation: string; onCreated: (p: Post) => void; onKind?: (k: Post["kind"]) => void }) {
   const { config } = useSession();
   const st = config!.studio!;
   const writers = Object.entries(config?.writers ?? {}).filter(([, on]) => on).map(([k]) => k);
   const engines = Object.entries(st.videoEngines).filter(([, on]) => on).map(([k]) => k);
   const kw = useLoad(() => api.visibility(brandId).catch(() => null), [brandId]);
   const { busy, run } = useAction();
+  const toast = useToast();
   const [f, setF] = useState<PlanRequest>({ kind: "reel", topic: "", keyword: "", location: defaultLocation, writer: "", scenes: 3, seconds: 8, engine: engines[0] ?? "", style: "", tone: "", offer: "", postType: "STANDARD", cta: "LEARN_MORE", image: st.images });
   const set = <K extends keyof PlanRequest>(k: K, v: PlanRequest[K]) => setF((x) => ({ ...x, [k]: v }));
   const reel = f.kind === "reel";
   const photo = f.kind === "photo";
+  useEffect(() => { onKind?.(f.kind); }, [f.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  // photo posts: photos to make with the post, and photos picked from the library
+  const [phAspect, setPhAspect] = useState("1:1");
+  const [phCount, setPhCount] = useState(st.images ? 1 : 0);
+  const [picked, setPicked] = useState<number[]>([]);
+  const lib = useLoad(() => (photo ? api.media(brandId) : Promise.resolve([] as MediaItem[])), [brandId, photo]);
+  const libImages = (lib.data ?? []).filter((m) => m.kind === "image");
+  const writePhotoPost = async () => {
+    let p = await api.planPost(brandId, f);
+    let made: number[] = [];
+    if (phCount > 0 && st.images) {
+      const prompt = (p.script?.imagePrompt || f.topic || f.keyword || "").trim();
+      if (prompt) {
+        try { made = (await api.createImages(brandId, { prompt, aspect: phAspect, count: phCount, model: f.imageModel })).images.map((m) => m.id); }
+        catch (e) { toast(`The post was written, but the photos couldn't be made: ${(e as Error).message || "try again"}. Add photos in the post below.`, "bad"); }
+      }
+    }
+    const all = [...made, ...picked.filter((id) => !made.includes(id))].slice(0, 10);
+    if (all.length) p = await api.updatePost(brandId, p.id, { mediaId: all[0], settings: { ...(p.settings ?? ({} as PostSettings)), photos: all.slice(1) } });
+    setPicked([]);
+    void lib.reload();
+    onCreated(p);
+  };
   const [showIdeas, setShowIdeas] = useState(false);
   const trackedKw = (kw.data?.queries ?? []).filter((q) => q.kind === "serp").map((q) => q.text);
   const maxScenes = st.joinScenes ? 6 : 1;
@@ -340,13 +364,17 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
             </label>
           </div>
         ) : photo ? (
-          <div className="grid" style={{ gridTemplateColumns: st.images && modelOptions(st.imageModels ?? []).length > 0 ? "1fr 1.6fr" : "1fr", gap: 10 }}>
+          <div className="grid" style={{ gridTemplateColumns: st.images ? `0.8fr 0.7fr ${modelOptions(st.imageModels ?? []).length > 0 ? "1fr " : ""}1.4fr` : "1fr", gap: 10 }}>
+            {st.images && <label className="field"><span>Photos to make</span>
+              <Select value={String(phCount)} onChange={(v) => setPhCount(Number(v))} options={[0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: n === 0 ? "None (use picked)" : String(n) }))} />
+            </label>}
+            {st.images && <label className="field"><span>Shape</span><Select value={phAspect} onChange={setPhAspect} options={ASPECTS} /></label>}
             {st.images && modelOptions(st.imageModels ?? []).length > 0 && (
               <label className="field"><span>Photo model</span>
                 <Select value={f.imageModel || st.imageModels![0].id} onChange={(v) => set("imageModel", v)} options={modelOptions(st.imageModels ?? [])} />
               </label>
             )}
-            {!st.images && <div className="hint">Photo generation isn't connected — you can upload or pick photos from the library instead.</div>}
+            {!st.images && <div className="hint">Photo generation isn't connected — pick or upload photos below instead.</div>}
             <label className="field"><span>Look &amp; feel (optional)</span>
               <input className="input" value={f.style} onChange={(e) => set("style", e.target.value)} placeholder="bright, natural light, real job sites" />
             </label>
@@ -386,11 +414,38 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
           <div className="row">
             <button className="btn" disabled={!!busy} onClick={() => run("blank", async () => onCreated(await api.createPost(brandId, f.kind)))}>Start blank</button>
             <button className="btn primary" disabled={!!busy || writers.length === 0 || !(f.topic.trim() || f.keyword?.trim())}
-              onClick={() => run("plan", async () => onCreated(await api.planPost(brandId, f)), reel ? "Script ready" : "Post written")}>
-              {busy === "plan" ? <><Spinner /> Writing…</> : <><Icon name="sparkle" size={14} />{reel ? "Write the script" : "Write the post"}</>}
+              onClick={() => run("plan", async () => (photo ? writePhotoPost() : onCreated(await api.planPost(brandId, f))), reel ? "Script ready" : photo ? "Photo post ready — pick where to publish" : "Post written")}>
+              {busy === "plan" ? <><Spinner /> {photo && phCount > 0 ? "Writing & making photos…" : "Writing…"}</> : <><Icon name="sparkle" size={14} />{reel ? "Write the script" : photo ? (phCount > 0 ? `Write the post & make ${phCount === 1 ? "the photo" : `${phCount} photos`}` : "Write the post") : "Write the post"}</>}
             </button>
           </div>
         </div>
+        {photo && (
+          <div className="stack" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+            <div className="row between wrap">
+              <b>Photos for this post {picked.length > 0 && <span className="faint">· {picked.length} picked{phCount > 0 && st.images ? ` + ${phCount} to make` : ""}</span>}</b>
+              <div className="row" style={{ gap: 6 }}>
+                {picked.length > 0 && <button className="btn ghost sm" onClick={() => setPicked([])}>Clear</button>}
+                <UploadButton brandId={brandId} accept="image/jpeg,image/png,image/webp" label="Upload photo" onDone={(m) => { void lib.reload(); setPicked((xs) => (xs.length < 10 ? [...xs, m.id] : xs)); }} />
+              </div>
+            </div>
+            <div className="hint">Tick photos from the library to include (up to 10, in the order you pick). They go in after any photos made with the post. One photo posts as a photo; several post as a carousel on Instagram and a multi-photo post on Facebook.</div>
+            {libImages.length === 0 ? <div className="hint">No photos in the library yet — make some below or upload one.</div> : (
+              <div className="row wrap" style={{ gap: 6 }}>
+                {libImages.slice(0, 40).map((m) => {
+                  const at = picked.indexOf(m.id);
+                  return (
+                    <button key={m.id} className="btn ghost" title={at >= 0 ? `Photo ${at + 1} — click to remove` : "Add to the post"} style={{ padding: 2, width: 68, height: 68, position: "relative", outline: at >= 0 ? "2px solid var(--accent)" : undefined }}
+                      disabled={at < 0 && picked.length >= 10} onClick={() => setPicked((xs) => (at >= 0 ? xs.filter((x) => x !== m.id) : [...xs, m.id]))}>
+                      <MediaView id={m.id} kind="image" style={{ width: 62, height: 62, borderRadius: 8 }} />
+                      {at >= 0 && <span className="chip" style={{ position: "absolute", top: 2, left: 2, padding: "0 5px", fontSize: 11 }}>{at + 1}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {st.images && <ImageCreator embedded brandId={brandId} brandName={brandName} onMade={() => void lib.reload()} />}
+          </div>
+        )}
       </div>
     </Panel>
   );
@@ -750,6 +805,9 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
   const [sel, setSel] = useState<number | null>(null);
   const [post, setPost] = useState<Post | null>(null);
   const [filter, setFilter] = useState<"all" | "reel" | "photo" | "gbp">("all");
+  const [createKind, setCreateKind] = useState<Post["kind"]>("reel");
+  const [top, setTop] = useState(false); // a just-written photo post is edited right under Create
+  const pick = (id: number) => { setTop(false); setSel(id); };
 
   useEffect(() => {
     if (!sel) { setPost(null); return; }
@@ -769,17 +827,25 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
 
   return (
     <div className="stack-lg">
-      {can("create_content") ? <CreatePanel brandId={brandId} defaultLocation={loc} onCreated={(p) => { void list.reload(); setSel(p.id); setPost(p); }} />
+      {can("create_content") ? <CreatePanel brandId={brandId} brandName={b.brand.name} defaultLocation={loc} onKind={setCreateKind}
+        onCreated={(p) => { void list.reload(); setSel(p.id); setPost(p); setTop(p.kind === "photo"); if (p.kind === "photo") setTimeout(() => document.getElementById("studio-new")?.scrollIntoView({ behavior: "smooth" }), 150); }} />
         : <div className="callout"><Icon name="alert" />Your plan can view posts but not create them.</div>}
-      {can("create_content") && config.studio.images && <ImageCreator brandId={brandId} brandName={b.brand.name}
-        onPost={(p) => { void list.reload(); setFilter("all"); setSel(p.id); setPost(p); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />}
+      {top && post && (
+        <div id="studio-new">
+          <Panel title="Your photo post" action={<button className="btn ghost sm" onClick={() => setTop(false)}>Move to posts list</button>}>
+            <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} reloadList={list.reload} reloadConns={() => void conns.reload()} />
+          </Panel>
+        </div>
+      )}
+      {can("create_content") && config.studio.images && createKind !== "photo" && <ImageCreator brandId={brandId} brandName={b.brand.name}
+        onPost={(p) => { void list.reload(); setFilter("all"); setTop(false); setSel(p.id); setPost(p); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />}
       <div id="studio-posts" />
       <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "photo", "gbp"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : k === "photo" ? "Photos" : "Business Profile"}</button>)}</div>}>
         {list.loading && !list.data ? <div className="empty"><Spinner /></div> : posts.length === 0 ? <Empty title="No posts yet">Write a reel script, a photo post or a Business Profile post above.</Empty> : (
           <div className="grid" style={{ gridTemplateColumns: "minmax(0,0.75fr) minmax(0,2.25fr)", gap: 16, alignItems: "start" }}>
             <div className="list" style={{ maxHeight: 900, overflow: "auto" }}>
               {posts.map((p) => (
-                <div key={p.id} className="list-item click" style={{ background: sel === p.id ? "var(--raised)" : undefined, alignItems: "flex-start" }} onClick={() => setSel(p.id)}>
+                <div key={p.id} className="list-item click" style={{ background: sel === p.id ? "var(--raised)" : undefined, alignItems: "flex-start" }} onClick={() => pick(p.id)}>
                   <Icon name={p.kind === "reel" ? "video" : p.kind === "photo" ? "image" : "pin"} size={16} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <b className="truncate" style={{ display: "block" }}>{p.title || "Untitled"}</b>
@@ -791,7 +857,7 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
                 </div>
               ))}
             </div>
-            {post ? <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} reloadList={list.reload} reloadConns={() => void conns.reload()} />
+            {post && top ? <Empty title="Editing above">This photo post is open under Create.</Empty> : post ? <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} reloadList={list.reload} reloadConns={() => void conns.reload()} />
               : <Empty title="Pick a post" />}
           </div>
         )}
