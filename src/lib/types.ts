@@ -10,7 +10,7 @@ export interface User {
   id: string;
   email: string;
   name: string;
-  role: "admin" | "user";
+  role: "admin" | "user" | "staff";
   plan: string;
   status: "active" | "suspended" | "pending";
   paid: boolean;

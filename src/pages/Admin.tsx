@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CatalogPanel, ServiceOrdersPanel } from "./AdminServices";
 import { ApisPanel, UserApiAccess } from "./AdminApis";
@@ -14,7 +14,9 @@ import { Ext } from "./brand/common";
 type Tab = "services" | "catalog" | "work" | "users" | "plans" | "apis" | "billing" | "indexing";
 
 export default function Admin() {
+  const { isStaff } = useSession();
   const [tab, setTab] = useState<Tab>("services");
+  if (isStaff) return <StaffAdmin />;
   return (
     <div className="page">
       <div className="page-head">
@@ -176,7 +178,7 @@ function versionSummary(users: User[]) {
   return { rows, latest };
 }
 
-function Users() {
+function Users({ readOnly }: { readOnly?: boolean } = {}) {
   const { user: me } = useSession();
   const { data, error, loading, reload } = useLoad(() => api.admin.users());
   const [editing, setEditing] = useState<User | "new" | null>(null);
@@ -190,9 +192,9 @@ function Users() {
   return (
     <Panel title={`Users (${data.users.length})`} action={<div className="row">
       <input className="input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 200 }} />
-      <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" size={14} />Invite user</button>
+      {!readOnly && <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" size={14} />Invite user</button>}
     </div>}>
-      <div className="callout" style={{ marginBottom: 12 }}><Icon name="user" />Accounts are invite-only. Create the user here, then send them their temporary password — they can change it under Settings.</div>
+      {!readOnly && <div className="callout" style={{ marginBottom: 12 }}><Icon name="user" />Accounts are invite-only. Create the user here, then send them their temporary password — they can change it under Settings.</div>}
       <div className="row wrap" style={{ gap: 6, marginBottom: 12, alignItems: "center" }}>
         <span className="label" style={{ marginRight: 4 }}>App versions</span>
         {vers.rows.map(([v, n]) => <span key={v} className={`chip${v === vers.latest ? " on" : ""}`} title={v ? undefined : "Installed before the app started reporting its version (v1.22.0), or hasn't opened the app since"}>
@@ -204,7 +206,7 @@ function Users() {
           <tbody>{list.map((u) => (
             <tr key={u.id} className="click" onClick={() => setEditing(u)}>
               <td><b>{u.name || u.email}</b>{u.name && <div className="hint">{u.email}</div>}</td>
-              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : cap(u.plan)}</td>
+              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : cap(u.plan)}</td>
               <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : u.status === "pending" ? <Pill tone="warn" dot>Awaiting approval</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
               <td>{u.paid_until ? fmtDate(u.paid_until) : "—"}</td>
               <td className="num">{u.brands ?? 0}</td><td className="num">{u.checks_today ?? 0}</td>
@@ -215,7 +217,8 @@ function Users() {
           ))}</tbody>
         </table>
       </div>
-      {editing && <UserModal u={editing === "new" ? null : editing} plans={data.plans} agencies={data.agencies ?? []} self={editing !== "new" && editing.id === me?.id}
+      {editing && readOnly && editing !== "new" && <UserView u={editing} onClose={() => setEditing(null)} />}
+      {editing && !readOnly && <UserModal u={editing === "new" ? null : editing} plans={data.plans} agencies={data.agencies ?? []} self={editing !== "new" && editing.id === me?.id}
         onClose={() => setEditing(null)} onDone={(pw, email) => { setEditing(null); if (pw) setTemp({ pw, email }); void reload(); }} />}
       {temp && (
         <Modal title="Temporary password" onClose={() => setTemp(null)} footer={<button className="btn primary" onClick={() => setTemp(null)}>Done</button>}>
@@ -225,6 +228,70 @@ function Users() {
         </Modal>
       )}
     </Panel>
+  );
+}
+
+/** Staff: customers and brands, view only. */
+function StaffAdmin() {
+  const [tab, setTab] = useState<"users" | "brands">("users");
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <div className="label">Staff · view only</div>
+          <h1 style={{ marginTop: 6 }}>Customers &amp; <span className="serif">brands</span></h1>
+          <p>You can look at every customer and brand. Changes are made by an admin.</p>
+        </div>
+      </div>
+      <Tabs tabs={[{ id: "users", label: "Customers" }, { id: "brands", label: "Brands" }]} value={tab} onChange={setTab} />
+      {tab === "users" && <Users readOnly />}
+      {tab === "brands" && <AllBrands />}
+    </div>
+  );
+}
+
+function AllBrands() {
+  const nav = useNavigate();
+  const { data, error, loading, reload } = useLoad(() => api.admin.brands());
+  const [q, setQ] = useState("");
+  if (loading && !data) return <PageLoader />;
+  if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
+  if (!data) return null;
+  const list = data.brands.filter((b) => !q || `${b.name} ${b.city ?? ""} ${b.website ?? ""} ${b.owner_email ?? ""} ${b.owner_name ?? ""}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <Panel title={`Brands (${data.brands.length})`} action={<input className="input" placeholder="Search brand or customer" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 240 }} />}>
+      <div className="table-wrap">
+        <table className="table compact">
+          <thead><tr><th>Brand</th><th>Customer</th><th>Location</th><th className="num">Score</th><th /></tr></thead>
+          <tbody>{list.map((b) => (
+            <tr key={b.id} className="click" onClick={() => nav(`/brands/${b.id}`)}>
+              <td><b>{b.name}</b>{b.website && <div className="hint">{b.website.replace(/^https?:\/\/(www\.)?/, "")}</div>}</td>
+              <td>{b.owner_name || b.owner_email}{b.owner_name && <div className="hint">{b.owner_email}</div>}</td>
+              <td>{[b.city, b.state_iso].filter(Boolean).join(", ") || "—"}</td>
+              <td className="num">{b.last_score != null ? Math.round(b.last_score) : "—"}</td>
+              <td><Icon name="external" size={13} /></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
+function UserView({ u, onClose }: { u: User; onClose: () => void }) {
+  const rows: [string, string][] = [["Email", u.email], ["Name", u.name || "—"], ["Role", u.role === "admin" ? "Admin" : u.role === "staff" ? "Staff" : "Customer"],
+    ["Plan", cap(u.plan)], ["Status", cap(u.status)], ["Paid until", u.paid_until ? fmtDate(u.paid_until) : "—"],
+    ["App version", u.app_version ? `v${u.app_version}` : "—"], ["Last sign-in", u.last_login_at ? timeAgo(u.last_login_at) : "Never"]];
+  return (
+    <Modal title={u.name || u.email} onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+      <div className="stack">
+        <div className="grid" style={{ gridTemplateColumns: "140px 1fr", gap: "6px 12px" }}>
+          {rows.map(([k, v]) => <Fragment key={k}><span className="label">{k}</span><span className="selectable">{v}</span></Fragment>)}
+        </div>
+        {u.notes && <div><div className="label">Notes</div><div className="hint" style={{ whiteSpace: "pre-wrap" }}>{u.notes}</div></div>}
+        <UserBrands email={u.email} onOpen={onClose} />
+      </div>
+    </Modal>
   );
 }
 
@@ -284,7 +351,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
           <Field label="Email" value={f.email} onChange={(e) => set("email", e.target.value)} />
           <Field label="Name" value={f.name} onChange={(e) => set("name", e.target.value)} />
           <label className="field"><span>Plan</span><Select value={f.plan} onChange={(v) => set("plan", v)} options={plans.map((p) => ({ value: p, label: cap(p) }))} /></label>
-          <label className="field"><span>Role</span><Select value={f.role} onChange={(v) => set("role", v)} options={[{ value: "user", label: "Customer" }, { value: "admin", label: "Admin" }]} /></label>
+          <label className="field"><span>Role</span><Select value={f.role} onChange={(v) => set("role", v)} options={[{ value: "user", label: "Customer" }, { value: "staff", label: "Staff (view only)" }, { value: "admin", label: "Admin" }]} /></label>
           {u && <label className="field"><span>Status</span><Select value={f.status} onChange={(v) => set("status", v)} options={[{ value: "active", label: "Active" }, ...(f.status === "pending" ? [{ value: "pending", label: "Awaiting approval (paid, not yet set up)" }] : []), { value: "suspended", label: "Suspended (signs them out)" }]} /></label>}
           <label className="field"><span>Client of agency</span><Select value={f.agency_id} onChange={(v) => set("agency_id", v)}
             options={[{ value: "", label: "None — orders come to you" }, ...agencies.filter((a) => a.id !== u?.id).map((a) => ({ value: a.id, label: a.name ? `${a.name} (${a.email})` : a.email }))]} /></label>

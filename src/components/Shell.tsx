@@ -16,6 +16,7 @@ export function Shell() {
     { to: "/brands", label: "Brands", icon: "brands" },
     ...(can("resell_services") && user.role !== "admin" ? [{ to: "/agency", label: "Agency", icon: "user" as IconName }] : []),
     ...(user.role === "admin" ? [{ to: "/admin", label: "Admin", icon: "admin" as IconName }] : []),
+    ...(user.role === "staff" ? [{ to: "/admin", label: "Customers", icon: "user" as IconName }] : []),
     { to: "/settings", label: "Settings", icon: "settings" },
   ];
 
@@ -42,7 +43,7 @@ export function Shell() {
           <div className="avatar">{initials(user.name, user.email)}</div>
           <div className="hide-narrow" style={{ minWidth: 0, flex: 1 }}>
             <div className="truncate" style={{ fontWeight: 600, fontSize: 13 }}>{user.name || user.email}</div>
-            <div className="label" style={{ fontSize: 10 }}>{user.role === "admin" ? "Admin" : cap(user.plan)}</div>
+            <div className="label" style={{ fontSize: 10 }}>{user.role === "admin" ? "Admin" : user.role === "staff" ? "Staff · view only" : cap(user.plan)}</div>
           </div>
           <button className="btn ghost sm hide-narrow" title="Sign out" onClick={() => void signOut()}><Icon name="logout" size={16} /></button>
         </div>
@@ -50,6 +51,7 @@ export function Shell() {
       <main className="main">
         <UpdateBanner />
         <BillingBanner />
+        {user.role === "staff" && <div className="update-banner"><Icon name="user" size={16} /><div style={{ flex: 1 }}><b>View-only staff account.</b> You can look at every brand and customer; changes are made by an admin.</div></div>}
         <Outlet />
       </main>
     </div>

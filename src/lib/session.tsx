@@ -10,6 +10,10 @@ interface Session {
   ready: boolean;
   can: (c: Cap) => boolean;
   isAdmin: boolean;
+  /** View-only staff account: sees every brand and the customer list, changes nothing. */
+  isStaff: boolean;
+  /** Admins and staff can open every brand. */
+  seesAll: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -63,10 +67,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const replaceToken = useCallback(async (t: string) => { await setToken(t); }, []);
 
   const isAdmin = user?.role === "admin";
+  const isStaff = user?.role === "staff";
+  const seesAll = isAdmin || isStaff;
   const can = useCallback((c: Cap) => isAdmin || !!caps[c], [caps, isAdmin]);
 
   return (
-    <Ctx.Provider value={{ user, plan, caps, config, ready, can, isAdmin, signIn, signOut, refresh, replaceToken }}>
+    <Ctx.Provider value={{ user, plan, caps, config, ready, can, isAdmin, isStaff, seesAll, signIn, signOut, refresh, replaceToken }}>
       {children}
     </Ctx.Provider>
   );

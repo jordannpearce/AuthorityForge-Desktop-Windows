@@ -65,7 +65,7 @@ export default function Settings() {
         <Panel title="Account">
           <div className="grid cols-2" style={{ marginBottom: 16 }}>
             <div><div className="label">Email</div><div style={{ marginTop: 4 }}>{user?.email}</div></div>
-            <div><div className="label">Plan</div><div style={{ marginTop: 4 }}>{user?.role === "admin" ? "Admin" : plan?.name ?? cap(user?.plan ?? "")}</div></div>
+            <div><div className="label">Plan</div><div style={{ marginTop: 4 }}>{user?.role === "admin" ? "Admin" : user?.role === "staff" ? "Staff (view only)" : plan?.name ?? cap(user?.plan ?? "")}</div></div>
           </div>
           <hr className="divider" />
           <div className="grid cols-2">

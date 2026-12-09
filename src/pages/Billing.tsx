@@ -24,7 +24,7 @@ export function BillingPanel() {
   const { data, error, loading, reload } = useLoad(() => api.billing());
   const { busy, run } = useAction();
   useRefocus(() => { void reload(); void refresh(); });
-  if (user?.role === "admin") return null;
+  if (user?.role !== "user") return null;
   if (loading && !data) return <Panel title="Billing"><Spinner /></Panel>;
   if (error && !data) return <Panel title="Billing"><ErrorNote text={error} onRetry={reload} /></Panel>;
   if (!data || (!data.enabled && data.status === "none")) return null;
@@ -69,7 +69,7 @@ export function BillingPanel() {
 /** A banner across the app when a payment failed or the subscription ended. */
 export function BillingBanner() {
   const { user } = useSession();
-  const { data } = useLoad(() => (user && user.role !== "admin" ? api.billing() : Promise.resolve(null)), [user?.id]);
+  const { data } = useLoad(() => (user && user.role === "user" ? api.billing() : Promise.resolve(null)), [user?.id]);
   const { busy, run } = useAction();
   const [hidden, setHidden] = useState(false);
   if (!data || hidden) return null;

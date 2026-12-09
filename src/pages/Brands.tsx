@@ -9,9 +9,9 @@ import { Icon } from "../components/Icon";
 
 export default function Brands() {
   const nav = useNavigate();
-  const { isAdmin, can } = useSession();
+  const { isAdmin, isStaff, seesAll, can } = useSession();
   const [params, setParams] = useSearchParams();
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(isStaff);
   const [q, setQ] = useState("");
   const [ownerF, setOwnerF] = useState("");
   const { data, error, loading, reload } = useLoad(() => api.brands(all), [all]);
@@ -86,7 +86,7 @@ export default function Brands() {
                   <div className="faint truncate" style={{ fontSize: 12 }}>{b.website.replace(/^https?:\/\/(www\.)?/, "") || "No website"}</div>
                 </div>
               </div>
-              {isAdmin && all && b.owner_email && (
+              {seesAll && all && b.owner_email && (
                 <div className="row" style={{ gap: 6, marginTop: 12, fontSize: 12, minWidth: 0 }} title={b.owner_email}>
                   <Icon name="user" size={13} />
                   {b.mine ? <span className="pill good">Managed by you</span> : (

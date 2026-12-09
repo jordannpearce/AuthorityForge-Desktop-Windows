@@ -22,7 +22,7 @@ function Routed() {
         <Route index element={<Dashboard />} />
         <Route path="brands" element={<Brands />} />
         <Route path="brands/:id" element={<BrandDetail />} />
-        {user.role === "admin" && <Route path="admin" element={<Admin />} />}
+        {(user.role === "admin" || user.role === "staff") && <Route path="admin" element={<Admin />} />}
         <Route path="agency" element={<Agency />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
