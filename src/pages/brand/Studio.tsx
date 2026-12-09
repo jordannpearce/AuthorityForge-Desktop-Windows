@@ -13,7 +13,7 @@ const STATUS: Record<Post["status"], [string, "good" | "warn" | "bad" | undefine
   draft: ["Draft", undefined], generating: ["Generating", "warn"], ready: ["Ready", "good"], scheduled: ["Scheduled", "warn"],
   publishing: ["Publishing", "warn"], published: ["Published", "good"], partial: ["Partly published", "warn"], failed: ["Failed", "bad"],
 };
-const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", gbp: "Business Profile" };
+const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", gbp: "Business Profile", tiktok: "TikTok" };
 const CTA_LABEL: Record<string, string> = { LEARN_MORE: "Learn more", CALL: "Call now", BOOK: "Book", ORDER: "Order online", SHOP: "Shop", SIGN_UP: "Sign up", NONE: "No button" };
 const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo", eden: "AI video" };
 const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6, 8, 10, 12, 15, 20] : engine === "veo" ? [4, 6, 8] : engine === "eden" ? [5, 6, 8, 10] : [4, 6, 8, 10]);
@@ -137,16 +137,16 @@ export function PublishingAccounts({ compact, onChange }: { compact?: boolean; o
   usePoll(waiting, async () => { await reload(); onChange?.(); }, 4000);
   useEffect(() => { if (!waiting) return; const t = setTimeout(() => setWaiting(false), 180_000); return () => clearTimeout(t); }, [waiting]);
   if (!st || !data) return null;
-  const connect = (p: "google" | "meta") => run("c" + p, async () => { const r = await api.publishConnect(p); await openExternal(r.url); setWaiting(true); });
+  const connect = (p: "google" | "meta" | "tiktok") => run("c" + p, async () => { const r = await api.publishConnect(p); await openExternal(r.url); setWaiting(true); });
   const body = (
     <div className="stack">
-      {!compact && <p className="muted" style={{ margin: 0 }}>Accounts AuthorityForge can publish to. One Google sign-in covers YouTube channels and Business Profile locations; Facebook sign-in covers your Pages and the Instagram professional accounts linked to them.</p>}
+      {!compact && <p className="muted" style={{ margin: 0 }}>Accounts AuthorityForge can publish to. One Google sign-in covers YouTube channels and Business Profile locations; Facebook sign-in covers your Pages and the Instagram professional accounts linked to them; TikTok sign-in covers one TikTok account.</p>}
       {data.connections.length > 0 && (
         <div className="list">
           {data.connections.map((c) => (
             <div key={c.id} className="list-item" style={{ alignItems: "flex-start" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <b>{c.platform === "google" ? "Google" : "Facebook"} · {c.name}</b>
+                <b>{c.platform === "google" ? "Google" : c.platform === "tiktok" ? "TikTok" : "Facebook"} · {c.name}</b>
                 <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
                   {(c.targets ?? []).map((t) => <span key={t.type + t.id} className="chip">{DEST[t.type]}: {t.name}{t.detail ? ` · ${t.detail}` : ""}</span>)}
                   {(c.targets ?? []).length === 0 && <span className="hint">Nothing to post to yet.</span>}
@@ -167,6 +167,7 @@ export function PublishingAccounts({ compact, onChange }: { compact?: boolean; o
         <div className="row wrap">
           <button className="btn" disabled={!data.google || !!busy} title={data.google ? "" : "Google sign-in isn't set up on the server yet"} onClick={() => connect("google")}><Icon name="video" size={14} />Connect YouTube &amp; Business Profile</button>
           <button className="btn" disabled={!data.meta || !!busy} title={data.meta ? "" : "Facebook sign-in isn't set up on the server yet"} onClick={() => connect("meta")}><Icon name="share" size={14} />Connect Facebook &amp; Instagram</button>
+          <button className="btn" disabled={!data.tiktok || !!busy} title={data.tiktok ? "" : "TikTok sign-in isn't set up on the server yet"} onClick={() => connect("tiktok")}><Icon name="video" size={14} />Connect TikTok</button>
           {waiting && <span className="hint"><Spinner /> Finish signing in in your browser…</span>}
         </div>
       )}
@@ -240,6 +241,7 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
   const [f, setF] = useState<PlanRequest>({ kind: "reel", topic: "", keyword: "", location: defaultLocation, writer: "", scenes: 3, seconds: 8, engine: engines[0] ?? "", style: "", tone: "", offer: "", postType: "STANDARD", cta: "LEARN_MORE", image: st.images });
   const set = <K extends keyof PlanRequest>(k: K, v: PlanRequest[K]) => setF((x) => ({ ...x, [k]: v }));
   const reel = f.kind === "reel";
+  const photo = f.kind === "photo";
   const [showIdeas, setShowIdeas] = useState(false);
   const trackedKw = (kw.data?.queries ?? []).filter((q) => q.kind === "serp").map((q) => q.text);
   const maxScenes = st.joinScenes ? 6 : 1;
@@ -249,7 +251,8 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
         <div className="row between wrap">
           <div className="segmented">
             <button className={reel ? "on" : ""} onClick={() => set("kind", "reel")}><Icon name="video" size={13} /> Reel / Short</button>
-            <button className={!reel ? "on" : ""} onClick={() => set("kind", "gbp")}><Icon name="pin" size={13} /> Business Profile post</button>
+            <button className={photo ? "on" : ""} onClick={() => set("kind", "photo")}><Icon name="image" size={13} /> Photo post</button>
+            <button className={f.kind === "gbp" ? "on" : ""} onClick={() => set("kind", "gbp")}><Icon name="pin" size={13} /> Business Profile post</button>
           </div>
           <span className="hint">
             {st.limits.clipsLimit > 0 && `Video clips this month: ${st.limits.clips} / ${st.limits.clipsLimit}`}
@@ -277,7 +280,7 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
         {reel && engines.length === 0 && <div className="callout warn"><Icon name="alert" />Video generation isn't connected yet. You can still write the script and upload your own video.</div>}
         <div className="grid" style={{ gridTemplateColumns: "1.6fr 1fr 1fr", gap: 10 }}>
           <label className="field"><span>What's it about?</span>
-            <input className="input" value={f.topic} onChange={(e) => set("topic", e.target.value)} placeholder={reel ? (f.engine === "motion" ? "Coming soon — we're launching in Oakland" : "3 signs your water heater is failing") : "Same-day drain cleaning this week"} />
+            <input className="input" value={f.topic} onChange={(e) => set("topic", e.target.value)} placeholder={reel ? (f.engine === "motion" ? "Coming soon — we're launching in Oakland" : "3 signs your water heater is failing") : photo ? "Before & after: a new water heater install" : "Same-day drain cleaning this week"} />
           </label>
           <label className="field"><span>Keyword (optional)</span>
             <input className="input" list="studio-kw" value={f.keyword} onChange={(e) => set("keyword", e.target.value)} placeholder="water heater repair" />
@@ -307,6 +310,18 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
               <input className="input" value={f.style} onChange={(e) => set("style", e.target.value)} placeholder="bright, handheld, real job sites" />
             </label>
           </div>
+        ) : photo ? (
+          <div className="grid" style={{ gridTemplateColumns: st.images && modelOptions(st.imageModels ?? []).length > 0 ? "1fr 1.6fr" : "1fr", gap: 10 }}>
+            {st.images && modelOptions(st.imageModels ?? []).length > 0 && (
+              <label className="field"><span>Photo model</span>
+                <Select value={f.imageModel || st.imageModels![0].id} onChange={(v) => set("imageModel", v)} options={modelOptions(st.imageModels ?? [])} />
+              </label>
+            )}
+            {!st.images && <div className="hint">Photo generation isn't connected — you can upload or pick photos from the library instead.</div>}
+            <label className="field"><span>Look &amp; feel (optional)</span>
+              <input className="input" value={f.style} onChange={(e) => set("style", e.target.value)} placeholder="bright, natural light, real job sites" />
+            </label>
+          </div>
         ) : (
           <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 1.4fr auto", gap: 10, alignItems: "end" }}>
             <label className="field"><span>Post type</span>
@@ -327,7 +342,7 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
           </div>
         )}
         <div className="grid" style={{ gridTemplateColumns: "1.6fr 1fr 1fr", gap: 10 }}>
-          <label className="field"><span>{reel ? "Offer or details to mention (optional)" : f.postType === "STANDARD" ? "Details to include (optional)" : f.postType === "OFFER" ? "Offer details" : "Event details"}</span>
+          <label className="field"><span>{reel || photo ? "Offer or details to mention (optional)" : f.postType === "STANDARD" ? "Details to include (optional)" : f.postType === "OFFER" ? "Offer details" : "Event details"}</span>
             <input className="input" value={f.offer} onChange={(e) => set("offer", e.target.value)} placeholder={f.postType === "OFFER" ? "$50 off drain cleaning through Dec 31" : "e.g. we now serve Alameda"} />
           </label>
           <label className="field"><span>Tone (optional)</span>
@@ -338,7 +353,7 @@ function CreatePanel({ brandId, defaultLocation, onCreated }: { brandId: number;
           </label>
         </div>
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <span className="hint">{reel && f.engine === "motion" ? "The writer plans each scene's headline and motion; then Claude designs the animation (kinetic text, shapes, your logo) and it's rendered to a phone-size MP4 — usually under a minute." : reel ? "The writer scripts each scene (what the camera sees, the voiceover and on-screen text) from the brand's real details. You can edit everything before making the video." : "Written from the brand's real details. Anything the writer can't know is left as [ADD: …]."}</span>
+          <span className="hint">{reel && f.engine === "motion" ? "The writer plans each scene's headline and motion; then Claude designs the animation (kinetic text, shapes, your logo) and it's rendered to a phone-size MP4 — usually under a minute." : reel ? "The writer scripts each scene (what the camera sees, the voiceover and on-screen text) from the brand's real details. You can edit everything before making the video." : photo ? "The writer drafts the caption, hashtags and a photo idea. Make the photo, or pick up to 10 from the library, then post to Facebook, Instagram, TikTok and Business Profile." : "Written from the brand's real details. Anything the writer can't know is left as [ADD: …]."}</span>
           <div className="row">
             <button className="btn" disabled={!!busy} onClick={() => run("blank", async () => onCreated(await api.createPost(brandId, f.kind)))}>Start blank</button>
             <button className="btn primary" disabled={!!busy || writers.length === 0 || !(f.topic.trim() || f.keyword?.trim())}
@@ -367,6 +382,8 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
   const { busy, run } = useAction();
   const engines = Object.entries(st.videoEngines).filter(([, on]) => on).map(([k]) => k);
   const reel = post.kind === "reel";
+  const photo = post.kind === "photo";
+  const gbp = post.kind === "gbp";
   const [title, setTitle] = useState(post.title);
   const [caption, setCaption] = useState(post.caption);
   const [tags, setTags] = useState(post.hashtags);
@@ -411,10 +428,19 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
   const scene = (i: number, k: keyof Scene, v: string | number) => setScenes((xs) => xs.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
 
   const allTargets: (PublishTarget & { conn: number })[] = conns.flatMap((c) => (c.targets ?? []).map((t) => ({ ...t, conn: c.id })));
-  const usable = allTargets.filter((t) => (reel ? t.type !== "gbp" : t.type === "gbp"));
+  const usable = allTargets.filter((t) => (reel ? t.type !== "gbp" : photo ? t.type !== "youtube" : t.type === "gbp"));
   const chosen = Object.values(sel).filter((t) => usable.some((u) => u.type === t.type && u.id === t.id));
-  const needsPublicLink = chosen.some((t) => t.type === "instagram") || (!reel && post.media_id);
+  const needsPublicLink = chosen.some((t) => t.type === "instagram" || (photo && t.type === "tiktok")) || (!reel && post.media_id);
   const images = (media.data ?? []).filter((m) => m.kind === "image");
+  const photoIds = post.media_id ? [post.media_id, ...(post.settings?.photos ?? []).filter((x) => x !== post.media_id)] : [];
+  const setPhotos = (ids: number[]) => run("ph", async () => {
+    if (dirtyRef.current) await save();
+    setPost(await api.updatePost(brandId, post.id, { mediaId: ids[0] ?? null, settings: { ...set, photos: ids.slice(1) } }));
+  });
+  const togglePhoto = (id: number) => {
+    if (photoIds.includes(id)) void setPhotos(photoIds.filter((x) => x !== id));
+    else if (photoIds.length < 10) void setPhotos([...photoIds, id]);
+  };
   const capLen = [...caption].length;
 
   return (
@@ -422,7 +448,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
       <div className="row between wrap">
         <div className="row wrap" style={{ gap: 6 }}>
           <StatusPill s={post.status} />
-          <span className="chip">{reel ? "Reel / Short" : "Business Profile post"}</span>
+          <span className="chip">{reel ? "Reel / Short" : photo ? "Photo post" : "Business Profile post"}</span>
           {post.writer && <span className="chip" title="The AI that wrote the title, caption and scenes">Script: {writerName(post.writer)}</span>}
           {reel && !motion && engines.length > 0 && <span className="chip" title="The model that will make the video clips">Video: {videoName(st, set.engine || engines[0], set.videoModel)}</span>}
           {reel && motion && <span className="chip">Video: {ENGINE_LABEL.motion}</span>}
@@ -438,13 +464,13 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
 
       <div className="grid" style={{ gridTemplateColumns: reel ? "minmax(0,1.5fr) minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)", gap: 16, alignItems: "start" }}>
         <div className="stack">
-          <label className="field"><span>{reel ? "Title (YouTube)" : "Title (internal; event / offer title)"}</span>
-            <input className="input" value={title} disabled={!canEdit} maxLength={reel ? 100 : 200} onChange={(e) => setTitle(e.target.value)} />
+          <label className="field"><span>{reel ? "Title (YouTube)" : photo ? "Title (TikTok photo title, max 90)" : "Title (internal; event / offer title)"}</span>
+            <input className="input" value={title} disabled={!canEdit} maxLength={reel ? 100 : photo ? 90 : 200} onChange={(e) => setTitle(e.target.value)} />
           </label>
-          <label className="field"><span>{reel ? "Caption (Facebook, Instagram, YouTube description)" : `Post text · ${capLen} / 1,500`}</span>
-            <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: reel ? 110 : 200, borderColor: !reel && capLen > 1500 ? "var(--bad)" : undefined }} value={caption} disabled={!canEdit} onChange={(e) => setCaption(e.target.value)} />
+          <label className="field"><span>{reel ? "Caption (Facebook, Instagram, TikTok, YouTube description)" : photo ? "Caption (Facebook, Instagram, TikTok, Business Profile)" : `Post text · ${capLen} / 1,500`}</span>
+            <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: reel ? 110 : photo ? 150 : 200, borderColor: gbp && capLen > 1500 ? "var(--bad)" : undefined }} value={caption} disabled={!canEdit} onChange={(e) => setCaption(e.target.value)} />
           </label>
-          {reel && (
+          {(reel || photo) && (
             <label className="field"><span>Hashtags</span>
               <input className="input" value={tags} disabled={!canEdit} onChange={(e) => setTags(e.target.value)} placeholder="#plumber #oakland" />
             </label>
@@ -507,6 +533,17 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
               {motion ? (post.script?.motion ? <div className="row" style={{ gap: 8 }}><Switch on={!!set.keepDesign} onChange={(v) => S("keepDesign", v)} label="Keep design" /><span>Keep Claude's current design when re-rendering (off = a fresh design from your scenes)</span></div> : null)
                 : <div className="row" style={{ gap: 8 }}><Switch on={!!set.overlay} onChange={(v) => S("overlay", v)} label="On-screen text" /><span>Burn the on-screen text into the video</span></div>}
             </>
+          ) : photo ? (
+            <>
+              <label className="field"><span>Photo idea (for a generated photo)</span>
+                <input className="input" value={imgPrompt} disabled={!canEdit} onChange={(e) => setImgPrompt(e.target.value)} placeholder="a finished water heater install in a clean garage, natural light" />
+              </label>
+              {modelOptions(st.imageModels ?? []).length > 0 && (
+                <label className="field"><span>Photo model</span>
+                  <Select value={set.imageModel || st.imageModels![0].id} onChange={(v) => S("imageModel", v)} options={modelOptions(st.imageModels ?? [])} />
+                </label>
+              )}
+            </>
           ) : (
             <>
               <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 1.4fr", gap: 10 }}>
@@ -552,14 +589,31 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
         <div className="stack">
           <div className="card" style={{ padding: 12 }}>
             <div className="row between" style={{ marginBottom: 8 }}>
-              <b>{reel ? "Video" : "Photo"}</b>
+              <b>{reel ? "Video" : photo ? `Photos${photoIds.length ? ` · ${photoIds.length} / 10` : ""}` : "Photo"}</b>
               {post.media_id && <div className="row" style={{ gap: 4 }}>
                 <button className="btn ghost sm" disabled={!!busy} onClick={() => run("dl", () => download(`/v1/media/${post.media_id}`, `${(title || (reel ? "reel" : "photo")).replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "media"}.${reel ? "mp4" : "jpg"}`), "Downloading")}><Icon name="download" size={13} />Download</button>
-                <button className="btn ghost sm" disabled={!canEdit} onClick={() => run("rm", async () => setPost(await api.updatePost(brandId, post.id, { mediaId: null })))}>Remove</button>
+                <button className="btn ghost sm" disabled={!canEdit} onClick={() => photo ? void setPhotos(photoIds.slice(1)) : run("rm", async () => setPost(await api.updatePost(brandId, post.id, { mediaId: null })))}>{photo && photoIds.length > 1 ? "Remove first" : "Remove"}</button>
               </div>}
             </div>
             {post.media_id ? <MediaView id={post.media_id} kind={reel ? "video" : "image"} style={reel && set.aspect !== "16:9" ? { aspectRatio: "9 / 16", objectFit: "contain" } : undefined} />
-              : <div className="empty" style={{ minHeight: 140 }}><Icon name={reel ? "video" : "image"} size={28} /><div className="hint">{reel ? "No video yet" : "No photo (optional)"}</div></div>}
+              : <div className="empty" style={{ minHeight: 140 }}><Icon name={reel ? "video" : "image"} size={28} /><div className="hint">{reel ? "No video yet" : photo ? "No photo yet" : "No photo (optional)"}</div></div>}
+            {photo && images.length > 0 && (
+              <div style={{ marginTop: 10 }}>
+                <div className="hint" style={{ marginBottom: 6 }}>Pick up to 10 from the library — they post in this order (Facebook and Instagram show them as a carousel).</div>
+                <div className="row wrap" style={{ gap: 6 }}>
+                  {images.slice(0, 30).map((m) => {
+                    const at = photoIds.indexOf(m.id);
+                    return (
+                      <button key={m.id} className="btn ghost" title={at >= 0 ? `Photo ${at + 1} — click to remove` : "Add to the post"} style={{ padding: 2, width: 60, height: 60, position: "relative", outline: at >= 0 ? "2px solid var(--accent)" : undefined }}
+                        disabled={!canEdit || !!busy || (at < 0 && photoIds.length >= 10)} onClick={() => togglePhoto(m.id)}>
+                        <MediaView id={m.id} kind="image" style={{ width: 54, height: 54, borderRadius: 8 }} />
+                        {at >= 0 && <span className="chip" style={{ position: "absolute", top: 2, left: 2, padding: "0 5px", fontSize: 11 }}>{at + 1}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="row wrap" style={{ marginTop: 10 }}>
               {reel ? (
                 <button className="btn primary sm" disabled={!canEdit || !!busy || engines.length === 0 || scenes.length === 0 || scenes.some((s) => !s.prompt.trim())}
@@ -573,7 +627,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
                 </button>
               )}
               {canEdit && <UploadButton brandId={brandId} accept={reel ? "video/mp4,video/quicktime" : "image/jpeg,image/png,image/webp"} label={reel ? "Upload video" : "Upload photo"}
-                onDone={(m) => void run("att", async () => { setPost(await api.updatePost(brandId, post.id, { mediaId: m.id })); await media.reload(); })} />}
+                onDone={(m) => void run("att", async () => { if (photo && photoIds.length > 0) { await media.reload(); togglePhoto(m.id); return; } setPost(await api.updatePost(brandId, post.id, { mediaId: m.id })); await media.reload(); })} />}
             </div>
             {reel && engines.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{scenes.length} scene{scenes.length === 1 ? "" : "s"} · about {scenes.reduce((a, s) => a + (s.seconds || set.seconds || (motion ? 4 : 8)), 0)}s · {motion ? "Claude designs the animation and the server renders it — doesn't use your video clips." : (set.engine || engines[0]) === "eden" ? `the whole script goes to the video model as one prompt and comes back as one video — uses 1 of your monthly clips${st.keyframes && st.keyframes !== "off" ? " and 1 image (an opening still)" : ""}.` : `uses ${scenes.length} of your monthly clips${st.keyframes === "every" ? ` and ${scenes.length} images (a still is made for each scene, then animated)` : st.keyframes === "first" ? " and 1 image (a still is made for the first scene, then animated)" : ""}.`}</div>}
           </div>
@@ -598,7 +652,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
             <b>Publish</b>
             {usable.length === 0 ? (
               <div className="stack" style={{ marginTop: 8 }}>
-                <div className="hint">{reel ? "Connect YouTube, Facebook or Instagram to publish." : "Connect a Google account that manages this Business Profile."}</div>
+                <div className="hint">{reel ? "Connect YouTube, TikTok, Facebook or Instagram to publish." : photo ? "Connect Facebook, Instagram, TikTok or a Business Profile to publish." : "Connect a Google account that manages this Business Profile."}</div>
                 <PublishingAccounts compact onChange={reloadConns} />
               </div>
             ) : (
@@ -612,22 +666,28 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div>{DEST[t.type]} · {t.name}{t.detail ? <span className="faint"> · {t.detail}</span> : null}</div>
                         {r && (r.status === "published"
-                          ? <div className="hint" style={{ color: "var(--good)" }}><Icon name="check" size={12} /> Published {timeAgo(r.at)}{r.url ? <> · <Ext url={r.url} max={40} /></> : null}</div>
+                          ? <div className="hint" style={{ color: "var(--good)" }}><Icon name="check" size={12} /> Published {timeAgo(r.at)}{r.url ? <> · <Ext url={r.url} max={40} /></> : null}{r.note ? <div style={{ color: "var(--warn)" }}>{r.note}</div> : null}</div>
                           : <div className="hint" style={{ color: "var(--bad)" }}>{r.error}</div>)}
                       </div>
                     </label>
                   );
                 })}
                 {needsPublicLink && !st.publicMedia && <div className="callout warn"><Icon name="alert" />The server's public address isn't set, so Instagram and Business Profile can't fetch the file.</div>}
+                {chosen.some((t) => t.type === "tiktok") && (
+                  <label className="field"><span>TikTok visibility</span>
+                    <Select value={set.tiktokPrivacy || "PUBLIC_TO_EVERYONE"} onChange={(v) => S("tiktokPrivacy", v)} options={[{ value: "PUBLIC_TO_EVERYONE", label: "Everyone" }, { value: "MUTUAL_FOLLOW_FRIENDS", label: "Friends" }, { value: "FOLLOWER_OF_CREATOR", label: "Followers" }, { value: "SELF_ONLY", label: "Only me" }]} />
+                  </label>
+                )}
                 {reel && !post.media_id && <div className="hint">Make or upload the video first.</div>}
-                {!reel && capLen > 1500 && <div className="hint" style={{ color: "var(--bad)" }}>Business Profile posts are limited to 1,500 characters.</div>}
+                {photo && !post.media_id && <div className="hint">Make, upload or pick a photo first.</div>}
+                {gbp && capLen > 1500 && <div className="hint" style={{ color: "var(--bad)" }}>Business Profile posts are limited to 1,500 characters.</div>}
                 {can("publish_content") && (
                   <div className="row wrap" style={{ gap: 8 }}>
                     <input className="input" type="datetime-local" style={{ width: 210 }} value={when} min={toLocalInput(new Date())} onChange={(e) => setWhen(e.target.value)} disabled={busyPost} />
                     {post.status === "scheduled" ? (
                       <button className="btn sm" disabled={!!busy} onClick={() => run("uns", async () => setPost(await api.unschedulePost(brandId, post.id)), "Unscheduled")}>Cancel schedule</button>
                     ) : null}
-                    <button className="btn primary sm" disabled={busyPost || !!busy || chosen.length === 0 || (reel && !post.media_id) || (!reel && (capLen === 0 || capLen > 1500))}
+                    <button className="btn primary sm" disabled={busyPost || !!busy || chosen.length === 0 || ((reel || photo) && !post.media_id) || (gbp && (capLen === 0 || capLen > 1500))}
                       onClick={() => run("pub", async () => {
                         if (dirtyRef.current) await save();
                         const at = when ? new Date(when).toISOString() : undefined;
@@ -640,6 +700,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
                   </div>
                 )}
                 {reel && <div className="hint">Marked as AI-generated on YouTube. Instagram reels need an Instagram professional account linked to a Facebook Page.</div>}
+                {photo && <div className="hint">Instagram needs a professional account linked to a Facebook Page. Business Profile shows the first photo and the caption (no hashtags needed there).</div>}
               </div>
             )}
           </div>
@@ -659,7 +720,7 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
   const conns = useLoad(() => api.publishConnections().then((r) => r.connections).catch(() => [] as PublishConnection[]), []);
   const [sel, setSel] = useState<number | null>(null);
   const [post, setPost] = useState<Post | null>(null);
-  const [filter, setFilter] = useState<"all" | "reel" | "gbp">("all");
+  const [filter, setFilter] = useState<"all" | "reel" | "photo" | "gbp">("all");
 
   useEffect(() => {
     if (!sel) { setPost(null); return; }
@@ -682,13 +743,13 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
       {can("create_content") ? <CreatePanel brandId={brandId} defaultLocation={loc} onCreated={(p) => { void list.reload(); setSel(p.id); setPost(p); }} />
         : <div className="callout"><Icon name="alert" />Your plan can view posts but not create them.</div>}
       {can("create_content") && config.studio.images && <ImageCreator brandId={brandId} brandName={b.brand.name} />}
-      <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "gbp"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : "Business Profile"}</button>)}</div>}>
-        {list.loading && !list.data ? <div className="empty"><Spinner /></div> : posts.length === 0 ? <Empty title="No posts yet">Write a reel script or a Business Profile post above.</Empty> : (
+      <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "photo", "gbp"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : k === "photo" ? "Photos" : "Business Profile"}</button>)}</div>}>
+        {list.loading && !list.data ? <div className="empty"><Spinner /></div> : posts.length === 0 ? <Empty title="No posts yet">Write a reel script, a photo post or a Business Profile post above.</Empty> : (
           <div className="grid" style={{ gridTemplateColumns: "minmax(0,0.75fr) minmax(0,2.25fr)", gap: 16, alignItems: "start" }}>
             <div className="list" style={{ maxHeight: 900, overflow: "auto" }}>
               {posts.map((p) => (
                 <div key={p.id} className="list-item click" style={{ background: sel === p.id ? "var(--raised)" : undefined, alignItems: "flex-start" }} onClick={() => setSel(p.id)}>
-                  <Icon name={p.kind === "reel" ? "video" : "pin"} size={16} />
+                  <Icon name={p.kind === "reel" ? "video" : p.kind === "photo" ? "image" : "pin"} size={16} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <b className="truncate" style={{ display: "block" }}>{p.title || "Untitled"}</b>
                     <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>

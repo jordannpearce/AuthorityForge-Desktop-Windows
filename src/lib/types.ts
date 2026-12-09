@@ -94,6 +94,7 @@ export interface StudioConfig {
   joinScenes: boolean;
   google: boolean;
   meta: boolean;
+  tiktok?: boolean;
   publicMedia: boolean;
   kinds: Record<string, string>;
   ctas: string[];
@@ -379,16 +380,16 @@ export interface Scene { prompt: string; narration: string; onScreen: string; se
 export interface PostScript { style: string; scenes: Scene[] | null; imagePrompt?: string; motion?: unknown }
 export interface PostSettings {
   engine: string; aspect: string; resolution: string; seconds: number; overlay: boolean; privacy: string; keepDesign?: boolean;
-  videoModel?: string; imageModel?: string;
+  videoModel?: string; imageModel?: string; tiktokPrivacy?: string; photos?: number[] | null;
   topic: string; cta: string; ctaUrl: string; eventTitle: string; eventStart: string; eventEnd: string;
   coupon: string; terms: string; offerLink: string;
 }
 export interface PostTarget { conn: number; type: string; id: string; name: string; page?: string }
-export interface TargetResult { status: "published" | "failed"; url?: string; remoteId?: string; error?: string; at: string }
+export interface TargetResult { status: "published" | "failed"; url?: string; remoteId?: string; error?: string; note?: string; at: string }
 export interface Post {
   id: number;
   brand_id: number;
-  kind: "reel" | "gbp";
+  kind: "reel" | "gbp" | "photo";
   title: string;
   caption: string;
   hashtags: string;
@@ -407,14 +408,14 @@ export interface Post {
   created_at: string;
   updated_at: string;
 }
-export interface PublishTarget { type: "youtube" | "gbp" | "facebook" | "instagram"; id: string; name: string; detail?: string; page?: string }
+export interface PublishTarget { type: "youtube" | "gbp" | "facebook" | "instagram" | "tiktok"; id: string; name: string; detail?: string; page?: string }
 export interface PublishConnection {
-  id: number; platform: "google" | "meta"; name: string; targets: PublishTarget[] | null; last_error: string;
+  id: number; platform: "google" | "meta" | "tiktok"; name: string; targets: PublishTarget[] | null; last_error: string;
   created_at: string; refreshed_at: string; owner: string;
 }
 export interface MediaItem { id: number; kind: "image" | "video"; mime: string; size: number; meta: Record<string, unknown> | null; created_at: string }
 export interface PlanRequest {
-  kind: "reel" | "gbp"; topic: string; keyword?: string; location?: string; writer?: string; scenes?: number; seconds?: number;
+  kind: "reel" | "gbp" | "photo"; topic: string; keyword?: string; location?: string; writer?: string; scenes?: number; seconds?: number;
   engine?: string; style?: string; tone?: string; offer?: string; postType?: string; cta?: string; ctaUrl?: string; image?: boolean;
   videoModel?: string; imageModel?: string;
 }

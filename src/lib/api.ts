@@ -204,7 +204,7 @@ export const api = {
   post: (id: number, pid: number) => request<Post>("GET", `${B(id)}/posts/${pid}`),
   postIdeas: (id: number, keywords: string[], location: string) => request<IdeasResult>("POST", `${B(id)}/posts/ideas`, { keywords, location }),
   planPost: (id: number, body: PlanRequest) => request<Post>("POST", `${B(id)}/posts/plan`, body),
-  createPost: (id: number, kind: "reel" | "gbp") => request<Post>("POST", `${B(id)}/posts`, { kind }),
+  createPost: (id: number, kind: "reel" | "gbp" | "photo") => request<Post>("POST", `${B(id)}/posts`, { kind }),
   updatePost: (id: number, pid: number, body: Partial<Pick<Post, "title" | "caption" | "hashtags" | "script" | "settings">> & { mediaId?: number | null; imageId?: number | null }) =>
     request<Post>("PATCH", `${B(id)}/posts/${pid}`, body),
   deletePost: (id: number, pid: number) => request<unknown>("DELETE", `${B(id)}/posts/${pid}`),
@@ -213,8 +213,8 @@ export const api = {
   unschedulePost: (id: number, pid: number) => request<Post>("POST", `${B(id)}/posts/${pid}/unschedule`),
   media: (id: number) => request<MediaItem[]>("GET", `${B(id)}/media`),
   deleteMedia: (id: number, mid: number) => request<unknown>("DELETE", `${B(id)}/media/${mid}`),
-  publishConnections: () => request<{ connections: PublishConnection[]; google: boolean; meta: boolean }>("GET", "/v1/publish/connections"),
-  publishConnect: (platform: "google" | "meta") => request<{ url: string }>("GET", `/v1/publish/connect/${platform}`),
+  publishConnections: () => request<{ connections: PublishConnection[]; google: boolean; meta: boolean; tiktok?: boolean }>("GET", "/v1/publish/connections"),
+  publishConnect: (platform: "google" | "meta" | "tiktok") => request<{ url: string }>("GET", `/v1/publish/connect/${platform}`),
   refreshConnection: (cid: number) => request<PublishConnection>("POST", `/v1/publish/connections/${cid}/refresh`),
   deleteConnection: (cid: number) => request<unknown>("DELETE", `/v1/publish/connections/${cid}`),
 
