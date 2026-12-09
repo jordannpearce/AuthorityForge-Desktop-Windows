@@ -71,7 +71,7 @@ function videoName(st: { videoModels?: { id: string; engine: string; label: stri
 
 const ASPECTS = [{ value: "1:1", label: "Square 1:1" }, { value: "4:5", label: "Portrait 4:5" }, { value: "9:16", label: "Story 9:16" }, { value: "4:3", label: "Landscape 4:3" }, { value: "16:9", label: "Wide 16:9" }];
 
-function ImageCreator({ brandId, brandName }: { brandId: number; brandName: string }) {
+function ImageCreator({ brandId, brandName, onPost }: { brandId: number; brandName: string; onPost?: (p: Post) => void }) {
   const media = useLoad(() => api.media(brandId), [brandId]);
   const { busy, run } = useAction();
   const [prompt, setPrompt] = useState("");
@@ -82,6 +82,23 @@ function ImageCreator({ brandId, brandName }: { brandId: number; brandName: stri
   const models = config?.studio?.imageModels ?? [];
   const [open, setOpen] = useState<number | null>(null);
   const mine = (media.data ?? []).filter((m) => m.kind === "image" && m.meta?.creator);
+  const [picked, setPicked] = useState<number[]>([]);
+  const writers = Object.entries(config?.writers ?? {}).filter(([, on]) => on).map(([k]) => k);
+  // Turn images into a photo post: the writer drafts the caption and hashtags from the image description.
+  const post = (ids: number[]) => run("post", async () => {
+    const first = mine.find((m) => m.id === ids[0]);
+    const about = String(first?.meta?.prompt ?? "").trim();
+    let p: Post;
+    try {
+      if (!about || writers.length === 0) throw new Error("no writer");
+      p = await api.planPost(brandId, { kind: "photo", topic: about.slice(0, 400), writer: "" });
+    } catch {
+      p = await api.createPost(brandId, "photo");
+    }
+    p = await api.updatePost(brandId, p.id, { mediaId: ids[0], settings: { ...(p.settings ?? ({} as PostSettings)), photos: ids.slice(1) } });
+    setPicked([]);
+    onPost?.(p);
+  }, "Photo post ready — pick where to publish");
   const create = () => run("img", async () => {
     await api.createImages(brandId, { prompt, aspect, count, model });
     await media.reload();
@@ -105,14 +122,26 @@ function ImageCreator({ brandId, brandName }: { brandId: number; brandName: stri
           <button className="btn primary" disabled={!prompt.trim() || busy === "img"} onClick={() => void create()}>{busy === "img" ? <><Spinner /> Making…</> : <><Icon name="image" size={14} />Create</>}</button>
           <span className="hint">Images are saved to this brand's media and count toward your monthly images. Avoid real logos and people's faces.</span>
         </div>
+        {onPost && picked.length > 0 && (
+          <div className="row wrap" style={{ gap: 8 }}>
+            <button className="btn primary sm" disabled={!!busy} onClick={() => void post(picked)}>{busy === "post" ? <Spinner /> : <Icon name="send" size={13} />}Post {picked.length} photo{picked.length === 1 ? "" : "s"} together</button>
+            <button className="btn ghost sm" onClick={() => setPicked([])}>Clear</button>
+            <span className="hint">In the order you ticked them · up to 10 · a carousel on Instagram, a multi-photo post on Facebook</span>
+          </div>
+        )}
         {mine.length > 0 && (
           <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 10 }}>
             {mine.map((m) => (
               <div key={m.id} className="card" style={{ padding: 6 }}>
-                <div className="click" onClick={() => setOpen(m.id)}><MediaView id={m.id} kind="image" style={{ aspectRatio: String(m.meta?.aspect ?? "1:1").replace(":", "/"), borderRadius: 8 }} /></div>
+                <div className="click" style={{ position: "relative" }} onClick={() => setOpen(m.id)}>
+                  <MediaView id={m.id} kind="image" style={{ aspectRatio: String(m.meta?.aspect ?? "1:1").replace(":", "/"), borderRadius: 8 }} />
+                  {onPost && <input type="checkbox" title="Select for a multi-photo post" aria-label="Select image" checked={picked.includes(m.id)} style={{ position: "absolute", top: 8, left: 8, width: 18, height: 18 }}
+                    onClick={(e) => e.stopPropagation()} onChange={(e) => setPicked((xs) => e.target.checked ? (xs.length < 10 ? [...xs, m.id] : xs) : xs.filter((x) => x !== m.id))} />}
+                </div>
                 <div className="hint truncate" title={String(m.meta?.prompt ?? "")} style={{ margin: "4px 2px" }}>{String(m.meta?.prompt ?? "")}</div>
                 <div className="row" style={{ gap: 4 }}>
-                  <button className="btn ghost sm" onClick={() => void saveImage(m.id, m.mime)}><Icon name="download" size={13} />Download</button>
+                  {onPost && <button className="btn ghost sm" disabled={!!busy} title="Make a photo post for Facebook, Instagram, TikTok or Business Profile" onClick={() => void post([m.id])}>{busy === "post" ? <Spinner /> : <Icon name="send" size={13} />}Post this</button>}
+                  <button className="btn ghost sm" title="Download" aria-label="Download image" onClick={() => void saveImage(m.id, m.mime)}><Icon name="download" size={13} />{onPost ? "" : "Download"}</button>
                   <button className="btn ghost sm" style={{ marginLeft: "auto" }} disabled={!!busy} aria-label="Delete image"
                     onClick={() => { if (window.confirm("Delete this image?")) void run("del", async () => { await api.deleteMedia(brandId, m.id); await media.reload(); }, "Deleted"); }}><Icon name="trash" size={13} /></button>
                 </div>
@@ -742,7 +771,9 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
     <div className="stack-lg">
       {can("create_content") ? <CreatePanel brandId={brandId} defaultLocation={loc} onCreated={(p) => { void list.reload(); setSel(p.id); setPost(p); }} />
         : <div className="callout"><Icon name="alert" />Your plan can view posts but not create them.</div>}
-      {can("create_content") && config.studio.images && <ImageCreator brandId={brandId} brandName={b.brand.name} />}
+      {can("create_content") && config.studio.images && <ImageCreator brandId={brandId} brandName={b.brand.name}
+        onPost={(p) => { void list.reload(); setFilter("all"); setSel(p.id); setPost(p); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />}
+      <div id="studio-posts" />
       <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "photo", "gbp"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : k === "photo" ? "Photos" : "Business Profile"}</button>)}</div>}>
         {list.loading && !list.data ? <div className="empty"><Spinner /></div> : posts.length === 0 ? <Empty title="No posts yet">Write a reel script, a photo post or a Business Profile post above.</Empty> : (
           <div className="grid" style={{ gridTemplateColumns: "minmax(0,0.75fr) minmax(0,2.25fr)", gap: 16, alignItems: "start" }}>
