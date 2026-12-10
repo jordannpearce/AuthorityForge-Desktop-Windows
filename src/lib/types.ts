@@ -23,6 +23,8 @@ export interface User {
   agency_id?: string | null;
   /** Call tracking & SMS add-on switched on by an admin. */
   calltracking?: boolean;
+  /** Admin-set number of brands this customer may have (null = their plan's brands included). */
+  brand_limit?: number | null;
   /** Desktop app version last seen ("" = an older app that doesn't report it). */
   app_version?: string;
   app_seen_at?: string | null;

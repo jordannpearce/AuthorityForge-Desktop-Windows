@@ -208,7 +208,7 @@ function Users({ readOnly }: { readOnly?: boolean } = {}) {
           <tbody>{list.map((u) => (
             <tr key={u.id} className="click" onClick={() => setEditing(u)}>
               <td><b>{u.name || u.email}</b>{u.name && <div className="hint">{u.email}</div>}</td>
-              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : cap(u.plan)}{u.calltracking && <div className="hint">+ Calls &amp; SMS</div>}</td>
+              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : cap(u.plan)}{u.calltracking && <div className="hint">+ Calls &amp; SMS</div>}{u.role === "user" && u.brand_limit != null && <div className="hint">{u.brand_limit} brand{u.brand_limit === 1 ? "" : "s"} allowed</div>}</td>
               <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : u.status === "pending" ? <Pill tone="warn" dot>Awaiting approval</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
               <td>{u.paid_until ? fmtDate(u.paid_until) : "—"}</td>
               <td className="num">{u.brands ?? 0}</td><td className="num">{u.checks_today ?? 0}</td>
@@ -326,6 +326,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
   const [f, setF] = useState({
     email: u?.email ?? "", name: u?.name ?? "", plan: u?.plan ?? "starter", role: u?.role ?? "user", status: u?.status ?? "active",
     paid: u?.paid ?? false, paid_until: u?.paid_until?.slice(0, 10) ?? "", notes: u?.notes ?? "", password: "", agency_id: u?.agency_id ?? "",
+    brand_limit: u?.brand_limit == null ? "" : String(u.brand_limit),
   });
   const { busy, run } = useAction();
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -335,7 +336,8 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
       onDone(r.tempPassword, f.email);
       return;
     }
-    const body: Record<string, unknown> = { name: f.name, email: f.email, plan: f.plan, role: f.role, status: f.status, paid: f.paid, paid_until: f.paid_until, notes: f.notes, agency_id: f.agency_id };
+    const body: Record<string, unknown> = { name: f.name, email: f.email, plan: f.plan, role: f.role, status: f.status, paid: f.paid, paid_until: f.paid_until, notes: f.notes, agency_id: f.agency_id,
+      brand_limit: f.brand_limit.trim() === "" ? null : Number(f.brand_limit) };
     if (f.password) body.password = f.password;
     if (reset) body.resetPassword = true;
     const r = await api.admin.updateUser(u.id, body);
@@ -359,6 +361,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
             options={[{ value: "", label: "None — orders come to you" }, ...agencies.filter((a) => a.id !== u?.id).map((a) => ({ value: a.id, label: a.name ? `${a.name} (${a.email})` : a.email }))]} /></label>
           <Field label="Paid until" type="date" value={f.paid_until} onChange={(e) => set("paid_until", e.target.value)} />
           <label className="row" style={{ gap: 8, alignSelf: "end", paddingBottom: 10 }}><Switch on={f.paid} onChange={(v) => set("paid", v)} label="Paid" />Paid / billing current</label>
+          {u && f.role === "user" && <Field label="Brands allowed (blank = what their plan includes; no per-brand charge when set)" type="number" min={0} placeholder="Follow their plan" value={f.brand_limit} onChange={(e) => set("brand_limit", e.target.value)} />}
           <Field label={u ? "Set a new password (optional)" : "Password (blank = generate one)"} type="password" value={f.password} onChange={(e) => set("password", e.target.value)} />
         </div>
         <label className="field"><span>Notes</span><textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></label>

@@ -149,7 +149,7 @@ export function AdminBillingPanel() {
             <Field label="Price per extra brand / location ($ / month, 0 = no extras)" type="number" min={0} step="0.01" value={f.extraBrandPrice} onChange={(e) => set("extraBrandPrice", e.target.value)} />
             <Field label="Dodo add-on ID for an extra brand" placeholder="adn_…" value={f.extraBrandAddonId} onChange={(e) => set("extraBrandAddonId", e.target.value)} />
           </div>
-          <div className="hint">How many brands each plan includes is set per plan under <b>Admin → Plans → Brands included</b>. In Dodo, create an <b>add-on</b> priced at the extra-brand price per month and attach it to your subscription product. When a customer adds a brand past what's included, they confirm the price and the add-on quantity on their subscription goes up (prorated); deleting a brand lowers it. Customers you set up without a subscription are only counted — you'll see their extra brands under Subscriptions/Users.</div>
+          <div className="hint">How many brands each plan includes is set per plan under <b>Admin → Plans → Brands included</b>. In Dodo, create an <b>add-on</b> priced at the extra-brand price per month and attach it to your subscription product. When a customer adds a brand past what's included, they confirm the price and the add-on quantity on their subscription goes up (prorated); deleting a brand lowers it. Customers you set up by hand (no Dodo subscription) can't go past their plan's brands — to give one more, open the user in Admin → Users and set <b>Brands allowed</b> (no charge through the app).</div>
           <hr className="divider" />
           <div className="row between wrap" style={{ gap: 8 }}>
             <b>Learning Center member price</b>
