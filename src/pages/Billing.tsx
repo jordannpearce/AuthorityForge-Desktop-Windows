@@ -101,10 +101,10 @@ export function AdminBillingPanel() {
   const { data, error, loading, reload } = useLoad(() => api.admin.billing());
   const plans = useLoad(() => api.admin.plans());
   const { busy, run } = useAction();
-  const [f, setF] = useState<null | { productId: string; plan: string; lapsedPlan: string; trialDays: string; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: string; price: string;
+  const [f, setF] = useState<null | { productId: string; plan: string; lapsedPlan: string; trialDays: string; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: string; price: string; signupText: string; memberText: string;
     extraBrandAddonId: string; extraBrandPrice: string }>(null);
   useEffect(() => {
-    if (data) setF({ ...data.settings, memberProductId: data.settings.memberProductId ?? "", trialDays: String(data.settings.trialDays || 0), memberPrice: String(data.settings.memberPrice || 59), price: String(data.settings.price || ""),
+    if (data) setF({ ...data.settings, memberProductId: data.settings.memberProductId ?? "", trialDays: String(data.settings.trialDays || 0), memberPrice: String(data.settings.memberPrice || 59), price: String(data.settings.price || ""), signupText: data.settings.signupText ?? "", memberText: data.settings.memberText ?? "",
       extraBrandAddonId: data.settings.extraBrandAddonId ?? "", extraBrandPrice: String(data.settings.extraBrandPrice || 30) });
   }, [data]);
   if (loading && !data) return <PageLoader />;
@@ -144,6 +144,12 @@ export function AdminBillingPanel() {
             <label className="field"><span>Plan when a subscription ends (view-only)</span><Select value={f.lapsedPlan} onChange={(v) => set("lapsedPlan", v)} options={planOpts.length ? planOpts : [{ value: f.lapsedPlan, label: f.lapsedPlan }]} /></label>
             <Field label="Download link in the welcome email" value={f.downloadUrl} onChange={(e) => set("downloadUrl", e.target.value)} />
           </div>
+          <hr className="divider" />
+          <b>Sign-in screen</b>
+          <label className="field"><span>Text under "New to AuthorityForge?" (blank = default; {"{price}"} and {"{memberPrice}"} are filled in)</span>
+            <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} maxLength={600} placeholder="Subscribe in your browser — {price} / month, every feature. Right after you pay we email you a link to set your password, then sign in here."
+              value={f.signupText} onChange={(e) => set("signupText", e.target.value)} /></label>
+          <Field label="Learning Center link text (blank = default)" maxLength={300} placeholder="Get the {memberPrice} / month member price" value={f.memberText} onChange={(e) => set("memberText", e.target.value)} />
           <hr className="divider" />
           <b>Extra brands</b>
           <div className="grid cols-2">

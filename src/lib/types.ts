@@ -472,7 +472,7 @@ export interface BillingInfo {
   /** Brands against what the subscription includes; extras are billed per brand per month. */
   brands?: { brands: number; included: number; extra: number; price: number; subscribed: boolean };
 }
-export interface BillingSettings { productId: string; plan: string; lapsedPlan: string; trialDays: number; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: number; price?: number;
+export interface BillingSettings { productId: string; plan: string; lapsedPlan: string; trialDays: number; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: number; price?: number; signupText?: string; memberText?: string;
   extraBrandAddonId?: string; extraBrandPrice?: number }
 export interface AdminSubscription {
   id: string; status: string; product_id: string; email: string; next_billing_date: string | null; cancel_at_period_end: boolean; last_event: string;
@@ -591,4 +591,4 @@ export interface GaReport { dimensions: string[] | null; metrics: string[] | nul
 export interface SiteAnalytics { days: number; property: string; total?: GaReport; previous?: GaReport; trend?: GaReport; pages?: GaReport; sources?: GaReport; realtime?: number }
 
 /** What the sign-in screen shows (no sign-in needed). */
-export interface Pricing { price: number; period: string; memberPrice: number; member: boolean; includedBrands: number; extraBrandPrice: number }
+export interface Pricing { price: number; period: string; memberPrice: number; member: boolean; includedBrands: number; extraBrandPrice: number; signupText?: string; memberText?: string }

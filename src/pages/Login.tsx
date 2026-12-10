@@ -16,9 +16,6 @@ export default function Login() {
   useEffect(() => { api.pricing().then(setPricing).catch(() => {}); }, []);
   const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
   const per = pricing?.period === "yr" ? "year" : "month";
-  const brandsLine = pricing && pricing.extraBrandPrice > 0
-    ? `${pricing.includedBrands} brand${pricing.includedBrands === 1 ? "" : "s"} included, ${money(pricing.extraBrandPrice)} / month for each extra brand or location`
-    : "unlimited brands and locations";
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -80,11 +77,12 @@ export default function Login() {
           <div className="stack" style={{ gap: 10 }}>
             <div>
               <b>New to AuthorityForge?</b>
-              <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>Subscribe in your browser{pricing && pricing.price > 0 ? <> — {money(pricing.price)} / {per}</> : ""}, every feature, {brandsLine}. Right after you pay we email you a link to set your password, then sign in here.</p>
+              <p className="muted" style={{ margin: "4px 0 0", fontSize: 13, whiteSpace: "pre-line" }}>{pricing?.signupText ||
+                <>Subscribe in your browser{pricing && pricing.price > 0 ? <> — {money(pricing.price)} / {per}</> : ""}, every feature. Right after you pay we email you a link to set your password, then sign in here.</>}</p>
             </div>
             <button type="button" className="btn block" style={{ height: 42 }} onClick={() => void openExternal(apiUrl() + "/v1/billing/checkout")}>Subscribe</button>
             {(!pricing || pricing.member) && <p className="faint" style={{ fontSize: 12, margin: 0 }}>
-              Learning Center member? <a href="#" style={{ color: "var(--accent)" }} onClick={(e) => { e.preventDefault(); void openExternal("https://learn.jordanpearce.com/member/authorityforge"); }}>Get the {money(pricing?.memberPrice || 59)} / month member price</a> (sign in to the Learning Center first).
+              Learning Center member? <a href="#" style={{ color: "var(--accent)" }} onClick={(e) => { e.preventDefault(); void openExternal("https://learn.jordanpearce.com/member/authorityforge"); }}>{pricing?.memberText || <>Get the {money(pricing?.memberPrice || 59)} / month member price</>}</a>{pricing?.memberText ? "" : " (sign in to the Learning Center first)."}
             </p>}
           </div>
         </form>
