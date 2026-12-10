@@ -48,10 +48,10 @@ export default function BrandDetail() {
   const nav = useNavigate();
   const { can, config, isAdmin } = useSession();
   const [params, setParams] = useSearchParams();
+  const { data, error, loading, reload } = useLoad(() => api.brand(brandId), [brandId]);
   const tabs = TABS.filter((t) => (t.id !== "calls" || !!(data?.addons ? data.addons.calltracking : config?.addons?.calltracking)) && (t.id !== "google" || !!config?.studio?.zernio));
   const tab = (tabs.find((t) => t.id === params.get("tab"))?.id ?? "overview") as TabId;
   const [editing, setEditing] = useState(false);
-  const { data, error, loading, reload } = useLoad(() => api.brand(brandId), [brandId]);
   const { busy, run } = useAction();
 
   if (loading && !data) return <PageLoader />;
