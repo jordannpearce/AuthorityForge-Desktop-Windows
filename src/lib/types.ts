@@ -530,6 +530,7 @@ export type ReviewStatus = "draft" | "ready" | "sent" | "approved" | "changes";
 export interface ApiDef { id: string; label: string; group: string; what: string }
 export interface ApiRouting {
   entities: "auto" | "direct" | "eden"; topics: "auto" | "direct" | "eden"; writer: "auto" | "direct" | "eden"; reader: "auto" | "direct" | "eden"; grammar: "auto" | "direct" | "eden";
+  claude?: "auto" | "direct" | "eden"; embeddings?: "auto" | "direct" | "eden"; phrases?: "auto" | "direct" | "eden"; claudeModel?: string; embedModel?: string;
   imageEngine: "auto" | "gemini" | "eden"; videoEngine: "auto" | "omni" | "veo" | "eden";
   chatModel: string; imageModel: string; videoModel: string; keyframes: "off" | "first" | "every";
   /** Models users may pick per kind, any engine; first = default. Empty = each engine's default. */
@@ -542,7 +543,7 @@ export interface ModelOpt { id?: string; engine: string; model: string; label: s
 /** A model as users get it: an id to send back and the admin's label. */
 export interface PublicModel { id: string; engine: string; label: string }
 export interface AdminApis { apis: ApiDef[]; defaults: Record<string, boolean>; configured: Record<string, boolean>; routing: ApiRouting;
-  models: Record<ModelKind, string[]>; direct: Record<string, string[]>; engines: Record<ModelKind, string[]>;
+  models: Record<ModelKind, string[]> & { claude?: string[]; embed?: string[] }; direct: Record<string, string[]>; engines: Record<ModelKind, string[]>;
   /** Every model each engine offers now, by kind then engine. */
   catalog?: Record<ModelKind, Record<string, { model: string; label?: string }[] | null>> }
 export interface UserApis { overrides: Record<string, boolean>; effective: Record<string, boolean>; admin: boolean }

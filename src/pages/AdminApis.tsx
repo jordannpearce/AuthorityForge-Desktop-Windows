@@ -11,10 +11,13 @@ import { Icon } from "../components/Icon";
 
 const ROUTE3 = [{ value: "auto", label: "Auto: direct first, Eden AI as the backup" }, { value: "direct", label: "Direct providers only" }, { value: "eden", label: "Eden AI only" }];
 
-type RouteKey = "entities" | "topics" | "writer" | "reader" | "grammar" | "imageEngine" | "videoEngine" | "keyframes";
+type RouteKey = "entities" | "topics" | "phrases" | "embeddings" | "writer" | "claude" | "reader" | "grammar" | "imageEngine" | "videoEngine" | "keyframes";
 const ROUTES: { key: RouteKey; label: string; hint: string; options: { value: string; label: string }[] }[] = [
   { key: "entities", label: "Entities (Authority Content)", hint: "Direct: Google Natural Language, then AWS Comprehend. Eden AI: Amazon's entity model.", options: ROUTE3 },
   { key: "topics", label: "Topics / content categories", hint: "Direct: Google Natural Language. Eden AI: Google's topic model.", options: ROUTE3 },
+  { key: "phrases", label: "Key phrases & how things are described", hint: "Direct: AWS Comprehend. Eden AI: the chat model reads the page (also gives page sentiment when entities come from Eden).", options: ROUTE3 },
+  { key: "embeddings", label: "BERT / MUVERA scoring (embeddings)", hint: "Direct: Gemini embeddings. Eden AI: OpenAI's embedding model (pick it below).", options: ROUTE3 },
+  { key: "claude", label: "Claude (analysis & writing)", hint: "Direct: your Anthropic key. Eden AI: Claude through Eden's chat models. Auto uses Eden when a user has no direct Claude.", options: ROUTE3 },
   { key: "writer", label: "Gemini writer", hint: "Direct: your Gemini API key. Eden AI: Gemini through Eden's chat models.", options: ROUTE3 },
   { key: "reader", label: "Page reader (pages that won't load)", hint: "Direct: Parallel. Eden AI: Firecrawl scraping.", options: ROUTE3 },
   { key: "grammar", label: "Spelling & grammar", hint: "Sapling either way. Direct: your Sapling key. Eden AI: Sapling's model through Eden.", options: ROUTE3 },
@@ -139,7 +142,7 @@ export function ApisPanel() {
         <div className="grid cols-2">
           {ROUTES.map((r) => (
             <label key={r.key} className="field"><span>{r.label}</span>
-              <Select value={rt[r.key]} onChange={(v) => setRt({ ...rt, [r.key]: v } as ApiRouting)} options={r.options} />
+              <Select value={rt[r.key] ?? "auto"} onChange={(v) => setRt({ ...rt, [r.key]: v } as ApiRouting)} options={r.options} />
               <span className="hint">{r.hint}</span>
             </label>
           ))}
@@ -155,6 +158,8 @@ export function ApisPanel() {
         <div className="label" style={{ marginTop: 18 }}>Eden AI defaults</div>
         <p className="hint" style={{ margin: "4px 0 10px" }}>Used for Eden AI when a list above has no Eden model, or an Eden entry is set to "Engine default".</p>
         <div className="grid cols-3">
+          <ModelPick label="Claude" value={rt.claudeModel ?? ""} list={d.models.claude ?? []} onChange={(v) => setRt({ ...rt, claudeModel: v })} />
+          <ModelPick label="Embeddings (BERT / MUVERA)" value={rt.embedModel ?? ""} list={d.models.embed ?? []} onChange={(v) => setRt({ ...rt, embedModel: v })} />
           <ModelPick label="Gemini writer" value={rt.chatModel} list={d.models.chat} onChange={(v) => setRt({ ...rt, chatModel: v })} />
           <ModelPick label="Images" value={rt.imageModel} list={d.models.image} onChange={(v) => setRt({ ...rt, imageModel: v })} />
           <ModelPick label="Video" value={rt.videoModel} list={d.models.video} onChange={(v) => setRt({ ...rt, videoModel: v })} />
