@@ -20,6 +20,7 @@ import Links from "./Links";
 import Report from "./Report";
 import Studio from "./Studio";
 import Orders from "./Orders";
+import Calls from "./Calls";
 
 const TABS = [
   { id: "overview", label: "Authority" },
@@ -29,6 +30,7 @@ const TABS = [
   { id: "crawl", label: "Site crawl" },
   { id: "content", label: "Content" },
   { id: "studio", label: "Studio" },
+  { id: "calls", label: "Calls & SMS" },
   { id: "search", label: "Search crawl" },
   { id: "footprint", label: "Footprint" },
   { id: "backlinks", label: "Backlinks" },
@@ -42,9 +44,10 @@ export default function BrandDetail() {
   const { id } = useParams();
   const brandId = Number(id);
   const nav = useNavigate();
-  const { can } = useSession();
+  const { can, config } = useSession();
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.find((t) => t.id === params.get("tab"))?.id ?? "overview") as TabId;
+  const tabs = TABS.filter((t) => t.id !== "calls" || !!config?.addons?.calltracking);
+  const tab = (tabs.find((t) => t.id === params.get("tab"))?.id ?? "overview") as TabId;
   const [editing, setEditing] = useState(false);
   const { data, error, loading, reload } = useLoad(() => api.brand(brandId), [brandId]);
   const { busy, run } = useAction();
@@ -84,7 +87,7 @@ export default function BrandDetail() {
         )}
       </div>
 
-      <Tabs tabs={TABS.map((t) => ({ id: t.id, label: t.label }))} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
+      <Tabs tabs={tabs.map((t) => ({ id: t.id, label: t.label }))} value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} />
 
       {tab === "overview" && <Overview {...props} />}
       {tab === "citations" && <Citations {...props} />}
@@ -93,6 +96,7 @@ export default function BrandDetail() {
       {tab === "crawl" && <Crawl {...props} />}
       {tab === "content" && <Content {...props} />}
       {tab === "studio" && <Studio {...props} />}
+      {tab === "calls" && <Calls {...props} />}
       {tab === "search" && <SearchCrawl {...props} />}
       {tab === "footprint" && <FootprintTab {...props} />}
       {tab === "backlinks" && <Backlinks {...props} />}

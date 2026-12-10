@@ -3,7 +3,7 @@ import { api, download, mediaUrl, uploadMedia } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
-import type { TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene } from "../../lib/types";
+import type { TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene, BrandSocial } from "../../lib/types";
 import { Empty, Modal, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad, useToast } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
@@ -13,7 +13,11 @@ const STATUS: Record<Post["status"], [string, "good" | "warn" | "bad" | undefine
   draft: ["Draft", undefined], generating: ["Generating", "warn"], ready: ["Ready", "good"], scheduled: ["Scheduled", "warn"],
   publishing: ["Publishing", "warn"], published: ["Published", "good"], partial: ["Partly published", "warn"], failed: ["Failed", "bad"],
 };
-const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", gbp: "Business Profile", tiktok: "TikTok" };
+const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", gbp: "Business Profile", tiktok: "TikTok", x: "X" };
+const NETWORKS = ["youtube", "facebook", "instagram", "tiktok", "gbp", "x"] as const;
+/** Which destinations a post kind can go to. */
+const kindAllows = (kind: Post["kind"], t: string) => (kind === "reel" ? t !== "gbp" : kind === "photo" ? t !== "youtube" : t === "gbp");
+const routeOf = (routes: Record<string, string> | undefined, t: string) => (t === "x" ? "zernio" : routes?.[t] ?? "direct");
 const CTA_LABEL: Record<string, string> = { LEARN_MORE: "Learn more", CALL: "Call now", BOOK: "Book", ORDER: "Order online", SHOP: "Shop", SIGN_UP: "Sign up", NONE: "No button" };
 const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo", eden: "AI video" };
 const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6, 8, 10, 12, 15, 20] : engine === "veo" ? [4, 6, 8] : engine === "eden" ? [5, 6, 8, 10] : [4, 6, 8, 10]);
@@ -166,6 +170,9 @@ export function PublishingAccounts({ compact, onChange }: { compact?: boolean; o
   usePoll(waiting, async () => { await reload(); onChange?.(); }, 4000);
   useEffect(() => { if (!waiting) return; const t = setTimeout(() => setWaiting(false), 180_000); return () => clearTimeout(t); }, [waiting]);
   if (!st || !data) return null;
+  const direct = (t: string) => routeOf(st.socialRoutes, t) === "direct";
+  const showGoogle = direct("youtube") || direct("gbp"), showMeta = direct("facebook") || direct("instagram"), showTikTok = direct("tiktok");
+  if (!showGoogle && !showMeta && !showTikTok && data.connections.length === 0) return null;
   const connect = (p: "google" | "meta" | "tiktok") => run("c" + p, async () => { const r = await api.publishConnect(p); await openExternal(r.url); setWaiting(true); });
   const body = (
     <div className="stack">
@@ -194,15 +201,55 @@ export function PublishingAccounts({ compact, onChange }: { compact?: boolean; o
       )}
       {can("publish_content") && (
         <div className="row wrap">
-          <button className="btn" disabled={!data.google || !!busy} title={data.google ? "" : "Google sign-in isn't set up on the server yet"} onClick={() => connect("google")}><Icon name="video" size={14} />Connect YouTube &amp; Business Profile</button>
-          <button className="btn" disabled={!data.meta || !!busy} title={data.meta ? "" : "Facebook sign-in isn't set up on the server yet"} onClick={() => connect("meta")}><Icon name="share" size={14} />Connect Facebook &amp; Instagram</button>
-          <button className="btn" disabled={!data.tiktok || !!busy} title={data.tiktok ? "" : "TikTok sign-in isn't set up on the server yet"} onClick={() => connect("tiktok")}><Icon name="video" size={14} />Connect TikTok</button>
+          {showGoogle && <button className="btn" disabled={!data.google || !!busy} title={data.google ? "" : "Google sign-in isn't set up on the server yet"} onClick={() => connect("google")}><Icon name="video" size={14} />Connect YouTube &amp; Business Profile</button>}
+          {showMeta && <button className="btn" disabled={!data.meta || !!busy} title={data.meta ? "" : "Facebook sign-in isn't set up on the server yet"} onClick={() => connect("meta")}><Icon name="share" size={14} />Connect Facebook &amp; Instagram</button>}
+          {showTikTok && <button className="btn" disabled={!data.tiktok || !!busy} title={data.tiktok ? "" : "TikTok sign-in isn't set up on the server yet"} onClick={() => connect("tiktok")}><Icon name="video" size={14} />Connect TikTok</button>}
           {waiting && <span className="hint"><Spinner /> Finish signing in in your browser…</span>}
         </div>
       )}
     </div>
   );
   return compact ? body : <Panel title="Publishing accounts">{body}</Panel>;
+}
+
+// ---------- this brand's own social accounts ----------
+
+export function BrandAccounts({ brandId, data, reload, compact }: { brandId: number; data: BrandSocial | null; reload: (fresh?: boolean) => Promise<void>; compact?: boolean }) {
+  const { can } = useSession();
+  const { busy, run } = useAction();
+  const [waiting, setWaiting] = useState(false);
+  usePoll(waiting, async () => { await reload(true); }, 5000);
+  useEffect(() => { if (!waiting) return; const t = setTimeout(() => setWaiting(false), 180_000); return () => clearTimeout(t); }, [waiting]);
+  if (!data?.enabled) return null;
+  const nets = NETWORKS.filter((n) => routeOf(data.routes, n) === "zernio");
+  if (nets.length === 0) return null;
+  const connect = (n: string) => run("c" + n, async () => { const r = await api.socialConnect(brandId, n); await openExternal(r.url); setWaiting(true); });
+  const body = (
+    <div className="stack">
+      {!compact && <p className="muted" style={{ margin: 0 }}>The accounts this brand posts to. Each brand connects its own — sign in with the business's account, and pick the page or location when asked.</p>}
+      {data.error && <div className="callout warn"><Icon name="alert" />{data.error}</div>}
+      {data.accounts.length > 0 && (
+        <div className="row wrap" style={{ gap: 6 }}>
+          {data.accounts.map((a) => (
+            <span key={a.type + a.id} className="chip" style={{ gap: 6 }}>{DEST[a.type]}: {a.name}
+              {can("publish_content") && <button className="btn ghost sm" style={{ padding: "0 4px", height: 20 }} title="Disconnect" disabled={!!busy}
+                onClick={() => { if (window.confirm(`Disconnect ${DEST[a.type]} (${a.name}) from this brand? Scheduled posts to it will fail.`)) void run("d" + a.id, async () => { await api.socialDisconnect(brandId, a.id); await reload(true); }, "Disconnected"); }}><Icon name="x" size={11} /></button>}
+            </span>
+          ))}
+        </div>
+      )}
+      {can("publish_content") && (
+        <div className="row wrap" style={{ gap: 6 }}>
+          {nets.map((n) => (
+            <button key={n} className="btn sm" disabled={!!busy} onClick={() => connect(n)}>{busy === "c" + n ? <Spinner /> : <Icon name="plus" size={13} />}{DEST[n]}</button>
+          ))}
+          <button className="btn ghost sm" title="Refresh" disabled={!!busy} onClick={() => run("rf", () => reload(true))}><Icon name="refresh" size={13} /></button>
+          {waiting && <span className="hint"><Spinner /> Finish signing in in your browser — it shows up here when done.</span>}
+        </div>
+      )}
+    </div>
+  );
+  return compact ? body : <Panel title="This brand's accounts">{body}</Panel>;
 }
 
 // ---------- topic ideas (People also ask) ----------
@@ -458,8 +505,9 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
-  brandId: number; post: Post; setPost: (p: Post) => void; conns: PublishConnection[]; reloadList: () => Promise<void>; reloadConns: () => void;
+function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadList, reloadConns }: {
+  brandId: number; post: Post; setPost: (p: Post) => void; conns: PublishConnection[]; social: BrandSocial | null; reloadSocial: (fresh?: boolean) => Promise<void>;
+  reloadList: () => Promise<void>; reloadConns: () => void;
 }) {
   const { can, config } = useSession();
   const st = config!.studio!;
@@ -511,8 +559,12 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
   const S = <K extends keyof PostSettings>(k: K, v: PostSettings[K]) => setSet((x) => ({ ...x, [k]: v }));
   const scene = (i: number, k: keyof Scene, v: string | number) => setScenes((xs) => xs.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
 
-  const allTargets: (PublishTarget & { conn: number })[] = conns.flatMap((c) => (c.targets ?? []).map((t) => ({ ...t, conn: c.id })));
-  const usable = allTargets.filter((t) => (reel ? t.type !== "gbp" : photo ? t.type !== "youtube" : t.type === "gbp"));
+  const routes = social?.routes ?? st.socialRoutes;
+  const allTargets: (PublishTarget & { conn: number; via?: "zernio" })[] = [
+    ...conns.flatMap((c) => (c.targets ?? []).filter((t) => routeOf(routes, t.type) === "direct").map((t) => ({ ...t, conn: c.id }))),
+    ...(social?.enabled ? social.accounts.filter((t) => routeOf(routes, t.type) === "zernio").map((t) => ({ ...t, conn: 0, via: "zernio" as const })) : []),
+  ];
+  const usable = allTargets.filter((t) => kindAllows(post.kind, t.type));
   const chosen = Object.values(sel).filter((t) => usable.some((u) => u.type === t.type && u.id === t.id));
   const needsPublicLink = chosen.some((t) => t.type === "instagram" || (photo && t.type === "tiktok")) || (!reel && post.media_id);
   const images = (media.data ?? []).filter((m) => m.kind === "image");
@@ -736,7 +788,8 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
             <b>Publish</b>
             {usable.length === 0 ? (
               <div className="stack" style={{ marginTop: 8 }}>
-                <div className="hint">{reel ? "Connect YouTube, TikTok, Facebook or Instagram to publish." : photo ? "Connect Facebook, Instagram, TikTok or a Business Profile to publish." : "Connect a Google account that manages this Business Profile."}</div>
+                <div className="hint">{reel ? "Connect YouTube, TikTok, Facebook, Instagram or X to publish." : photo ? "Connect Facebook, Instagram, TikTok, X or a Business Profile to publish." : "Connect the Business Profile location to publish."}</div>
+                <BrandAccounts compact brandId={brandId} data={social} reload={reloadSocial} />
                 <PublishingAccounts compact onChange={reloadConns} />
               </div>
             ) : (
@@ -746,7 +799,7 @@ function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
                   const r = post.results?.[k];
                   return (
                     <label key={k} className="row" style={{ gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
-                      <input type="checkbox" checked={!!sel[k]} disabled={busyPost || !can("publish_content")} onChange={(e) => setSel((x) => { const c = { ...x }; if (e.target.checked) c[k] = { conn: t.conn, type: t.type, id: t.id, name: t.name, page: t.page }; else delete c[k]; return c; })} />
+                      <input type="checkbox" checked={!!sel[k]} disabled={busyPost || !can("publish_content")} onChange={(e) => setSel((x) => { const c = { ...x }; if (e.target.checked) c[k] = { conn: t.conn, type: t.type, id: t.id, name: t.name, page: t.page, ...(t.via ? { via: t.via } : {}) }; else delete c[k]; return c; })} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div>{DEST[t.type]} · {t.name}{t.detail ? <span className="faint"> · {t.detail}</span> : null}</div>
                         {r && (r.status === "published"
@@ -802,6 +855,9 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
   const { config, can } = useSession();
   const list = useLoad(() => api.posts(brandId), [brandId]);
   const conns = useLoad(() => api.publishConnections().then((r) => r.connections).catch(() => [] as PublishConnection[]), []);
+  const [social, setSocial] = useState<BrandSocial | null>(null);
+  const reloadSocial = async (fresh = false) => { try { setSocial(await api.brandSocial(brandId, fresh)); } catch { setSocial(null); } };
+  useEffect(() => { if (config?.studio?.zernio) void reloadSocial(); }, [brandId, config?.studio?.zernio]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState<number | null>(null);
   const [post, setPost] = useState<Post | null>(null);
   const [filter, setFilter] = useState<"all" | "reel" | "photo" | "gbp">("all");
@@ -833,12 +889,13 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
       {top && post && (
         <div id="studio-new">
           <Panel title="Your photo post" action={<button className="btn ghost sm" onClick={() => setTop(false)}>Move to posts list</button>}>
-            <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} reloadList={list.reload} reloadConns={() => void conns.reload()} />
+            <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} social={social} reloadSocial={reloadSocial} reloadList={list.reload} reloadConns={() => void conns.reload()} />
           </Panel>
         </div>
       )}
       {can("create_content") && config.studio.images && createKind !== "photo" && <ImageCreator brandId={brandId} brandName={b.brand.name}
         onPost={(p) => { void list.reload(); setFilter("all"); setTop(false); setSel(p.id); setPost(p); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />}
+      {config.studio.zernio && <BrandAccounts brandId={brandId} data={social} reload={reloadSocial} />}
       <div id="studio-posts" />
       <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "photo", "gbp"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : k === "photo" ? "Photos" : "Business Profile"}</button>)}</div>}>
         {list.loading && !list.data ? <div className="empty"><Spinner /></div> : posts.length === 0 ? <Empty title="No posts yet">Write a reel script, a photo post or a Business Profile post above.</Empty> : (
@@ -857,7 +914,7 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
                 </div>
               ))}
             </div>
-            {post && top ? <Empty title="Editing above">This photo post is open under Create.</Empty> : post ? <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} reloadList={list.reload} reloadConns={() => void conns.reload()} />
+            {post && top ? <Empty title="Editing above">This photo post is open under Create.</Empty> : post ? <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} social={social} reloadSocial={reloadSocial} reloadList={list.reload} reloadConns={() => void conns.reload()} />
               : <Empty title="Pick a post" />}
           </div>
         )}

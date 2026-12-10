@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CatalogPanel, ServiceOrdersPanel } from "./AdminServices";
 import { ApisPanel, UserApiAccess } from "./AdminApis";
+import { AdminPhonePanel, UserAddons } from "./AdminPhone";
 import { AdminBillingPanel } from "./Billing";
 import { api } from "../lib/api";
 import { useSession } from "../lib/session";
@@ -11,7 +12,7 @@ import { Empty, ErrorNote, Field, Kpi, Modal, PageLoader, Panel, Pill, Select, S
 import { Icon } from "../components/Icon";
 import { Ext } from "./brand/common";
 
-type Tab = "services" | "catalog" | "work" | "users" | "plans" | "apis" | "billing" | "indexing";
+type Tab = "services" | "catalog" | "work" | "users" | "plans" | "apis" | "phone" | "billing" | "indexing";
 
 export default function Admin() {
   const { isStaff } = useSession();
@@ -25,13 +26,14 @@ export default function Admin() {
           <h1 style={{ marginTop: 6 }}>Run the <span className="serif">forge</span></h1>
         </div>
       </div>
-      <Tabs tabs={[{ id: "services", label: "Service orders" }, { id: "catalog", label: "Catalog" }, { id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "apis", label: "APIs" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: "services", label: "Service orders" }, { id: "catalog", label: "Catalog" }, { id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "apis", label: "APIs" }, { id: "phone", label: "Zernio · Calls & SMS" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
       {tab === "services" && <ServiceOrdersPanel />}
       {tab === "catalog" && <CatalogPanel />}
       {tab === "work" && <Work />}
       {tab === "users" && <Users />}
       {tab === "plans" && <Plans />}
       {tab === "apis" && <ApisPanel />}
+      {tab === "phone" && <AdminPhonePanel />}
       {tab === "billing" && <AdminBillingPanel />}
       {tab === "indexing" && <Indexing />}
     </div>
@@ -206,7 +208,7 @@ function Users({ readOnly }: { readOnly?: boolean } = {}) {
           <tbody>{list.map((u) => (
             <tr key={u.id} className="click" onClick={() => setEditing(u)}>
               <td><b>{u.name || u.email}</b>{u.name && <div className="hint">{u.email}</div>}</td>
-              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : cap(u.plan)}</td>
+              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : cap(u.plan)}{u.calltracking && <div className="hint">+ Calls &amp; SMS</div>}</td>
               <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : u.status === "pending" ? <Pill tone="warn" dot>Awaiting approval</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
               <td>{u.paid_until ? fmtDate(u.paid_until) : "—"}</td>
               <td className="num">{u.brands ?? 0}</td><td className="num">{u.checks_today ?? 0}</td>
@@ -361,6 +363,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
         </div>
         <label className="field"><span>Notes</span><textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></label>
         {u && <UserBrands email={u.email} onOpen={onClose} />}
+        {u && <UserAddons u={u} />}
         {u && <UserApiAccess uid={u.id} />}
       </div>
     </Modal>

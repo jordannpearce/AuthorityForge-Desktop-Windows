@@ -21,6 +21,8 @@ export interface User {
   brands?: number;
   checks_today?: number;
   agency_id?: string | null;
+  /** Call tracking & SMS add-on switched on by an admin. */
+  calltracking?: boolean;
   /** Desktop app version last seen ("" = an older app that doesn't report it). */
   app_version?: string;
   app_seen_at?: string | null;
@@ -81,6 +83,8 @@ export interface AppConfig {
   /** Business details can be read off a website (brand form "Fill from website"). */
   siteDetails?: boolean;
   studio?: StudioConfig;
+  /** Add-ons an admin switches on per customer. */
+  addons?: { calltracking?: boolean };
 }
 
 export interface StudioLimits { clips: number; clipsLimit: number; images: number; imagesLimit: number }
@@ -95,6 +99,9 @@ export interface StudioConfig {
   google: boolean;
   meta: boolean;
   tiktok?: boolean;
+  /** The brand-account posting service is set up, and which networks go through it ("zernio") or the direct sign-ins. */
+  zernio?: boolean;
+  socialRoutes?: Record<string, "zernio" | "direct">;
   publicMedia: boolean;
   kinds: Record<string, string>;
   ctas: string[];
@@ -384,7 +391,7 @@ export interface PostSettings {
   topic: string; cta: string; ctaUrl: string; eventTitle: string; eventStart: string; eventEnd: string;
   coupon: string; terms: string; offerLink: string;
 }
-export interface PostTarget { conn: number; type: string; id: string; name: string; page?: string }
+export interface PostTarget { conn: number; type: string; id: string; name: string; page?: string; via?: "zernio" }
 export interface TargetResult { status: "published" | "failed"; url?: string; remoteId?: string; error?: string; note?: string; at: string }
 export interface Post {
   id: number;
@@ -516,6 +523,8 @@ export interface ApiRouting {
   chatModel: string; imageModel: string; videoModel: string; keyframes: "off" | "first" | "every";
   /** Models users may pick per kind, any engine; first = default. Empty = each engine's default. */
   models?: Partial<Record<ModelKind, ModelOpt[]>> | null;
+  /** Social posting per network: through brand accounts ("zernio") or the direct sign-ins. */
+  social?: Record<string, "zernio" | "direct">;
 }
 export type ModelKind = "chat" | "image" | "video";
 export interface ModelOpt { id?: string; engine: string; model: string; label: string }
@@ -530,4 +539,31 @@ export interface UserApis { overrides: Record<string, boolean>; effective: Recor
 export interface SiteDetails {
   name: string; phone: string; email: string; street: string; city: string; state: string; postalCode: string; country: string;
   category: string; description: string; services: string[] | null; serviceArea: string[] | null; hours: string; socials: string[] | null;
+}
+
+// ---------- brand social accounts ----------
+export interface BrandSocial { enabled: boolean; routes: Record<string, "zernio" | "direct">; accounts: PublishTarget[]; error?: string }
+
+// ---------- call tracking & SMS ----------
+export interface PhoneRatesPublic { numberMonthly: number; minute: number; recordingMinute: number; transcriptMinute: number; smsOut: number; smsIn: number;
+  topupAmounts: number[]; minTopup: number; lowBalance: number; topups: boolean }
+export interface PhoneRates extends Omit<PhoneRatesPublic, "topups"> { topupProductId: string; forwardCallerId: "caller" | "business"; defaultTranscribe: boolean }
+export interface TrackingNumber {
+  id: number; brand_id: number; phone: string; label: string; forward_to: string; recording: boolean; transcription: boolean;
+  sms_enabled: boolean; sms_status: string; paused: boolean; paid_until: string | null; created_at: string; calls_30d?: number; texts_30d?: number;
+}
+export interface BrandPhone { configured: boolean; numbers: TrackingNumber[]; balance: number; rates: PhoneRatesPublic; unread: number; ownerIsYou: boolean; brandPhone: string }
+export interface PhoneCall {
+  id: number; number_id: number | null; direction: "inbound" | "outbound"; from_number: string; to_number: string; started_at: string; duration_s: number;
+  end_reason: string; voicemail: boolean; recording: boolean; transcription: boolean; snippet: string; has_transcript: boolean; charged_cents: number;
+  label: string | null; tracking_phone: string | null;
+}
+export interface TextThread { number_id: number; peer: string; body: string; direction: string; created_at: string; tracking_phone: string; label: string; unread: number }
+export interface TextMessage { id: number; direction: "inbound" | "outbound"; body: string; media: string[]; status: string; created_at: string }
+export interface LedgerEntry { id: number; cents: number; kind: string; note: string; created_at: string; brand: string | null }
+export interface AdminPhone {
+  configured: boolean; webhook: boolean; rates: PhoneRates; routes: Record<string, string>;
+  users: { id: string; email: string; name: string; calltracking: boolean; balance: number; numbers: number; paused: number }[];
+  numbers: { id: number; phone: string; label: string; forward_to: string; paused: boolean; sms_status: string; paid_until: string; brand_id: number; brand: string; email: string }[];
+  month: { numbers: number; calls: number; sms: number; topups: number };
 }

@@ -1,0 +1,369 @@
+import { useEffect, useRef, useState } from "react";
+import { api } from "../../lib/api";
+import { openExternal } from "../../lib/secure";
+import { timeAgo } from "../../lib/format";
+import type { BrandBundle, BrandPhone, PhoneCall, TextMessage, TextThread, TrackingNumber } from "../../lib/types";
+import { Empty, ErrorNote, Modal, PageLoader, Panel, Pill, Select, Spinner, Switch, Tabs, useAction, useLoad, usePoll } from "../../components/ui";
+import { Icon } from "../../components/Icon";
+
+/** "+15105550100" → "(510) 555-0100" */
+export const fmtPhone = (p?: string | null) => {
+  if (!p) return "—";
+  return /^\+1\d{10}$/.test(p) ? `(${p.slice(2, 5)}) ${p.slice(5, 8)}-${p.slice(8)}` : p;
+};
+const usd = (cents: number) => (cents < 0 ? "−" : "") + "$" + (Math.abs(cents) / 100).toFixed(2);
+const rate = (d: number) => (d >= 1 ? `$${d.toFixed(2)}` : d === 0 ? "free" : `${+(d * 100).toFixed(2)}¢`);
+const dur = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`);
+
+export default function Calls({ b }: { b: BrandBundle; reload: () => void }) {
+  const brandId = b.brand.id;
+  const { data, error, loading, reload } = useLoad(() => api.phone(brandId), [brandId]);
+  const [tab, setTab] = useState<"calls" | "texts" | "numbers">("calls");
+  if (loading && !data) return <PageLoader />;
+  if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
+  if (!data) return null;
+  if (!data.configured) return <Empty title="Call tracking isn't set up on the server yet" />;
+  const low = data.balance <= data.rates.lowBalance * 100;
+  return (
+    <div className="stack-lg">
+      <Credit data={data} low={low} />
+      <Tabs tabs={[{ id: "calls", label: "Calls" }, { id: "texts", label: <>Texts{data.unread > 0 && <span className="chip on" style={{ marginLeft: 6, padding: "0 6px" }}>{data.unread}</span>}</> },
+        { id: "numbers", label: `Numbers (${data.numbers.length})` }]} value={tab} onChange={setTab} />
+      {tab === "calls" && <CallLog brandId={brandId} numbers={data.numbers} onEmpty={() => setTab("numbers")} />}
+      {tab === "texts" && <Texts brandId={brandId} numbers={data.numbers} onRead={reload} />}
+      {tab === "numbers" && <Numbers brandId={brandId} data={data} reload={reload} />}
+    </div>
+  );
+}
+
+// ---------- credit ----------
+
+function Credit({ data, low }: { data: BrandPhone; low: boolean }) {
+  const { busy, run } = useAction();
+  const [custom, setCustom] = useState("");
+  const [history, setHistory] = useState(false);
+  const r = data.rates;
+  const topup = (d: number) => run("t" + d, async () => { const x = await api.topup(d); await openExternal(x.url); }, "Finish paying in your browser — the credit shows up here when it's done.");
+  return (
+    <Panel title="Calls & texts credit" action={data.ownerIsYou && <button className="btn ghost sm" onClick={() => setHistory(true)}><Icon name="list" size={13} />History</button>}>
+      <div className="row wrap" style={{ gap: 24, alignItems: "center" }}>
+        <div>
+          <div className="label">Balance</div>
+          <div style={{ fontSize: 28, fontWeight: 700, color: data.balance <= 0 ? "var(--bad)" : low ? "var(--warn)" : undefined }}>{usd(data.balance)}</div>
+        </div>
+        {data.ownerIsYou && r.topups && (
+          <div className="row wrap" style={{ gap: 6 }}>
+            {r.topupAmounts.map((d) => <button key={d} className="btn sm" disabled={!!busy} onClick={() => void topup(d)}>{busy === "t" + d ? <Spinner /> : <Icon name="plus" size={13} />}${d}</button>)}
+            <input className="input" style={{ width: 90, height: 32 }} placeholder={`$${r.minTopup}+`} inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/\D/g, ""))} />
+            <button className="btn sm" disabled={!!busy || Number(custom) < r.minTopup} onClick={() => void topup(Number(custom))}>Top up</button>
+          </div>
+        )}
+        <div className="hint" style={{ flex: "1 1 260px" }}>
+          Numbers {rate(r.numberMonthly)}/month · calls {rate(r.minute)}/min{r.recordingMinute > 0 ? ` (+${rate(r.recordingMinute)} recorded` : ""}{r.recordingMinute > 0 && r.transcriptMinute > 0 ? `, +${rate(r.transcriptMinute)} transcribed)` : r.recordingMinute > 0 ? ")" : r.transcriptMinute > 0 ? ` (+${rate(r.transcriptMinute)} transcribed)` : ""}
+          {" "}· texts {rate(r.smsOut)} sent{r.smsIn > 0 ? `, ${rate(r.smsIn)} received` : ", received free"}.
+        </div>
+      </div>
+      {data.balance <= 0 ? <div className="callout bad" style={{ marginTop: 12 }}><Icon name="alert" />Out of credit: calls go to voicemail and texts can't be sent until you top up.</div>
+        : low && <div className="callout warn" style={{ marginTop: 12 }}><Icon name="alert" />Credit is running low. When it hits $0, calls go to voicemail until you top up.</div>}
+      {data.ownerIsYou && !r.topups && <div className="hint" style={{ marginTop: 8 }}>To add credit, contact us.</div>}
+      {history && <CreditHistory onClose={() => setHistory(false)} />}
+    </Panel>
+  );
+}
+
+function CreditHistory({ onClose }: { onClose: () => void }) {
+  const { data } = useLoad(() => api.credit());
+  return (
+    <Modal wide title="Credit history" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+      {!data ? <Spinner /> : data.ledger.length === 0 ? <Empty title="Nothing yet" /> : (
+        <div className="table-wrap" style={{ maxHeight: "60vh" }}>
+          <table className="table compact">
+            <thead><tr><th>When</th><th>What</th><th>Brand</th><th className="num">Amount</th></tr></thead>
+            <tbody>{data.ledger.map((l) => (
+              <tr key={l.id}><td className="faint">{timeAgo(l.created_at)}</td><td>{l.note}</td><td className="faint">{l.brand ?? ""}</td>
+                <td className="num" style={{ color: l.cents > 0 ? "var(--good)" : undefined }}>{l.cents > 0 ? "+" : ""}{usd(l.cents)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ---------- calls ----------
+
+function CallLog({ brandId, numbers, onEmpty }: { brandId: number; numbers: TrackingNumber[]; onEmpty: () => void }) {
+  const [num, setNum] = useState(0);
+  const { data, loading, reload } = useLoad(() => api.calls(brandId, num || undefined), [brandId, num]);
+  usePoll(true, () => reload(), 30000);
+  const { busy, run } = useAction();
+  const [playing, setPlaying] = useState<{ id: number; url: string } | null>(null);
+  const [transcript, setTranscript] = useState<{ call: PhoneCall; text: string } | null>(null);
+  if (numbers.length === 0) return <Empty title="No tracking numbers yet" action={<button className="btn primary" onClick={onEmpty}><Icon name="plus" size={14} />Get a number</button>}>Get a number for this brand, use it on your listing, website or ads, and every call shows up here.</Empty>;
+  const calls = data?.calls ?? [];
+  const answered = calls.filter((c) => c.duration_s > 0 && !c.voicemail).length;
+  return (
+    <Panel title={`Calls${calls.length ? ` · ${calls.length}` : ""}`} action={<div className="row">
+      {numbers.length > 1 && <Select value={String(num)} style={{ width: 240 }} onChange={(v) => setNum(Number(v))} options={[{ value: "0", label: "All numbers" }, ...numbers.map((n) => ({ value: String(n.id), label: `${n.label || "Number"} · ${fmtPhone(n.phone)}` }))]} />}
+      <button className="btn ghost sm" title="Refresh" onClick={() => void reload()}><Icon name="refresh" size={13} /></button>
+    </div>}>
+      {loading && !data ? <Spinner /> : calls.length === 0 ? <Empty title="No calls yet">Calls to your tracking numbers show up here within a minute.</Empty> : (
+        <>
+          <div className="hint" style={{ marginBottom: 8 }}>{answered} of {calls.length} answered</div>
+          <div className="table-wrap">
+            <table className="table compact">
+              <thead><tr><th>When</th><th>Caller</th><th>Number · source</th><th>Result</th><th className="num">Length</th><th /></tr></thead>
+              <tbody>{calls.map((c) => {
+                const caller = c.direction === "outbound" ? c.to_number : c.from_number;
+                return (
+                  <tr key={c.id}>
+                    <td className="faint" title={new Date(c.started_at).toLocaleString()}>{timeAgo(c.started_at)}</td>
+                    <td><b className="selectable">{fmtPhone(caller)}</b>{c.direction === "outbound" && <div className="hint">outgoing</div>}</td>
+                    <td>{c.label || "—"}<div className="hint">{fmtPhone(c.tracking_phone)}</div></td>
+                    <td>{c.voicemail ? <Pill tone="warn">Voicemail</Pill> : c.duration_s > 0 ? <Pill tone="good">Answered</Pill> : <Pill tone="bad">Missed</Pill>}
+                      {c.snippet && <div className="hint truncate" style={{ maxWidth: 260 }} title={c.snippet}>“{c.snippet}”</div>}</td>
+                    <td className="num">{c.duration_s > 0 ? dur(c.duration_s) : "—"}</td>
+                    <td><div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>
+                      {c.recording && c.duration_s > 0 && <button className="btn ghost sm" disabled={!!busy} title="Play recording"
+                        onClick={() => void run("p" + c.id, async () => setPlaying({ id: c.id, url: (await api.callRecording(brandId, c.id)).url }))}>{busy === "p" + c.id ? <Spinner /> : <Icon name="play" size={13} />}</button>}
+                      {(c.has_transcript || c.transcription) && c.duration_s > 0 && <button className="btn ghost sm" disabled={!!busy} title="Transcript"
+                        onClick={() => void run("t" + c.id, async () => setTranscript({ call: c, text: (await api.callTranscript(brandId, c.id)).text }))}>{busy === "t" + c.id ? <Spinner /> : <Icon name="file" size={13} />}</button>}
+                    </div></td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {playing && (
+        <Modal title="Call recording" onClose={() => setPlaying(null)} footer={<button className="btn" onClick={() => setPlaying(null)}>Close</button>}>
+          <audio controls autoPlay src={playing.url} style={{ width: "100%" }} />
+          <div className="hint" style={{ marginTop: 8 }}>The link works for about 10 minutes. Open the call again to play it later.</div>
+        </Modal>
+      )}
+      {transcript && (
+        <Modal wide title={`Call from ${fmtPhone(transcript.call.direction === "outbound" ? transcript.call.to_number : transcript.call.from_number)}`} onClose={() => setTranscript(null)}
+          footer={<><button className="btn ghost" onClick={() => void navigator.clipboard?.writeText(transcript.text)}><Icon name="copy" size={13} />Copy</button><button className="btn" onClick={() => setTranscript(null)}>Close</button></>}>
+          <div className="selectable" style={{ whiteSpace: "pre-wrap", lineHeight: 1.6, maxHeight: "60vh", overflow: "auto" }}>{transcript.text}</div>
+        </Modal>
+      )}
+    </Panel>
+  );
+}
+
+// ---------- texts ----------
+
+function Texts({ brandId, numbers, onRead }: { brandId: number; numbers: TrackingNumber[]; onRead: () => void }) {
+  const threads = useLoad(() => api.textThreads(brandId), [brandId]);
+  usePoll(true, () => threads.reload(), 20000);
+  const [open, setOpen] = useState<{ number: number; peer: string } | null>(null);
+  const [compose, setCompose] = useState(false);
+  const texting = numbers.filter((n) => n.sms_enabled);
+  if (numbers.length === 0) return <Empty title="No tracking numbers yet">Get a number with texting on to send and receive texts here.</Empty>;
+  const list = threads.data?.threads ?? [];
+  list.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const pending = numbers.filter((n) => n.sms_status === "needs_registration" || n.sms_status === "pending");
+  return (
+    <Panel title="Texts" action={texting.length > 0 && <button className="btn primary sm" onClick={() => { setOpen(null); setCompose(true); }}><Icon name="plus" size={13} />New text</button>}>
+      {pending.length > 0 && <div className="callout warn" style={{ marginBottom: 12 }}><Icon name="alert" />Texting on {pending.map((n) => fmtPhone(n.phone)).join(", ")} is waiting on carrier registration (required for US business texting). We'll set it up; incoming texts still arrive.</div>}
+      <div className="grid" style={{ gridTemplateColumns: "300px 1fr", gap: 16, minHeight: 360 }}>
+        <div className="list" style={{ maxHeight: 520, overflow: "auto" }}>
+          {list.length === 0 && <div className="hint" style={{ padding: 12 }}>No texts yet.</div>}
+          {list.map((t: TextThread) => {
+            const on = open && open.number === t.number_id && open.peer === t.peer;
+            return (
+              <div key={t.number_id + t.peer} className={`list-item click${on ? " active" : ""}`} style={on ? { background: "var(--raised)" } : undefined}
+                onClick={() => { setCompose(false); setOpen({ number: t.number_id, peer: t.peer }); }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="row between"><b>{fmtPhone(t.peer)}</b><span className="hint">{timeAgo(t.created_at)}</span></div>
+                  <div className="hint truncate">{t.direction === "outbound" ? "You: " : ""}{t.body}</div>
+                  <div className="hint truncate faint">to {t.label || fmtPhone(t.tracking_phone)}</div>
+                </div>
+                {t.unread > 0 && <span className="chip on" style={{ padding: "0 6px" }}>{t.unread}</span>}
+              </div>
+            );
+          })}
+        </div>
+        <div>
+          {compose ? <Conversation brandId={brandId} numbers={texting} onSent={(n, p) => { setCompose(false); setOpen({ number: n, peer: p }); void threads.reload(); }} />
+            : open ? <Conversation key={open.number + open.peer} brandId={brandId} numbers={texting} number={open.number} peer={open.peer} onSent={() => void threads.reload()} onRead={() => { void threads.reload(); onRead(); }} />
+              : <Empty title="Pick a conversation">{texting.length ? "Or start a new text." : "Turn texting on for a number under Numbers."}</Empty>}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function Conversation({ brandId, numbers, number, peer, onSent, onRead }: {
+  brandId: number; numbers: TrackingNumber[]; number?: number; peer?: string; onSent: (number: number, peer: string) => void; onRead?: () => void;
+}) {
+  const [msgs, setMsgs] = useState<TextMessage[] | null>(null);
+  const [from, setFrom] = useState(number ?? numbers[0]?.id ?? 0);
+  const [to, setTo] = useState(peer ?? "");
+  const [text, setText] = useState("");
+  const { busy, run } = useAction();
+  const end = useRef<HTMLDivElement | null>(null);
+  const load = async () => {
+    if (!number || !peer) return;
+    const r = await api.textThread(brandId, number, peer);
+    setMsgs(r.messages.slice().reverse());
+    onRead?.();
+  };
+  useEffect(() => { void load(); }, [number, peer]); // eslint-disable-line react-hooks/exhaustive-deps
+  usePoll(!!peer, load, 10000);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
+  const seg = [...text].some((c) => c.charCodeAt(0) > 127) ? 70 : 160;
+  const send = () => run("send", async () => {
+    await api.sendText(brandId, { numberId: from, to, text });
+    setText("");
+    if (peer) await load();
+    onSent(from, to.startsWith("+") ? to : "+1" + to.replace(/\D/g, "").slice(-10));
+  });
+  const fromNum = numbers.find((n) => n.id === from);
+  return (
+    <div className="stack" style={{ height: "100%" }}>
+      {peer ? <div className="row between"><b>{fmtPhone(peer)}</b><span className="hint">from {fromNum ? `${fromNum.label || "Number"} · ${fmtPhone(fromNum.phone)}` : "a released number"}</span></div> : (
+        <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <label className="field"><span>To</span><input className="input" value={to} onChange={(e) => setTo(e.target.value)} placeholder="(510) 555-0100" /></label>
+          <label className="field"><span>From</span><Select value={String(from)} onChange={(v) => setFrom(Number(v))} options={numbers.map((n) => ({ value: String(n.id), label: `${n.label || "Number"} · ${fmtPhone(n.phone)}` }))} /></label>
+        </div>
+      )}
+      {peer && (
+        <div className="card" style={{ padding: 12, flex: 1, minHeight: 240, maxHeight: 420, overflow: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+          {!msgs ? <Spinner /> : msgs.map((m) => (
+            <div key={m.id} style={{ alignSelf: m.direction === "outbound" ? "flex-end" : "flex-start", maxWidth: "75%" }}>
+              <div className="selectable" style={{ padding: "8px 12px", borderRadius: 14, whiteSpace: "pre-wrap",
+                background: m.direction === "outbound" ? "var(--accent)" : "var(--raised)", color: m.direction === "outbound" ? "var(--on-accent)" : undefined }}>{m.body || (m.media?.length ? "[picture]" : "")}</div>
+              <div className="hint" style={{ textAlign: m.direction === "outbound" ? "right" : "left" }}>{timeAgo(m.created_at)}{m.status === "failed" ? " · not delivered" : ""}</div>
+            </div>
+          ))}
+          <div ref={end} />
+        </div>
+      )}
+      {(peer ? numbers.some((n) => n.id === number) : true) ? (
+        <div className="stack" style={{ gap: 6 }}>
+          <textarea className="input" style={{ minHeight: 80, fontFamily: "var(--font-sans)" }} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a text…" maxLength={1530}
+            onKeyDown={(e) => { const k = e as unknown as { key: string; ctrlKey?: boolean; metaKey?: boolean }; if (k.key === "Enter" && (k.ctrlKey || k.metaKey) && text.trim() && to) void send(); }} />
+          <div className="row between">
+            <span className="hint">{[...text].length} characters · {Math.max(1, Math.ceil([...text].length / seg))} segment{Math.ceil([...text].length / seg) > 1 ? "s" : ""} · Ctrl+Enter to send</span>
+            <button className="btn primary sm" disabled={!!busy || !text.trim() || !to || !from} onClick={() => void send()}>{busy === "send" ? <Spinner /> : <Icon name="send" size={13} />}Send</button>
+          </div>
+        </div>
+      ) : <div className="hint">This number no longer has texting on.</div>}
+    </div>
+  );
+}
+
+// ---------- numbers ----------
+
+function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone; reload: () => Promise<void> }) {
+  const { busy, run } = useAction();
+  const [buying, setBuying] = useState(false);
+  const [editing, setEditing] = useState<TrackingNumber | null>(null);
+  return (
+    <Panel title="Tracking numbers" action={<button className="btn primary sm" onClick={() => setBuying(true)}><Icon name="plus" size={13} />Get a number</button>}>
+      <p className="muted" style={{ marginTop: 0 }}>Use a different number on each place you advertise — your Business Profile, website, ads, mailers — and see which one makes the phone ring. Calls forward to the business phone.</p>
+      {data.numbers.length === 0 ? <Empty title="No numbers yet" /> : (
+        <div className="list">
+          {data.numbers.map((n) => (
+            <div key={n.id} className="list-item" style={{ alignItems: "flex-start" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="row wrap" style={{ gap: 8 }}><b className="selectable" style={{ fontSize: 16 }}>{fmtPhone(n.phone)}</b><span>{n.label || <span className="faint">No source label</span>}</span>
+                  {n.paused && <Pill tone="bad">Paused · out of credit</Pill>}</div>
+                <div className="hint">Forwards to {fmtPhone(n.forward_to)} · {n.recording ? "recorded" : "not recorded"}{n.transcription ? " · transcribed" : ""} · texting {smsLabel(n.sms_status)}</div>
+                <div className="hint">{n.calls_30d ?? 0} calls and {n.texts_30d ?? 0} texts in 30 days · renews {n.paid_until ? new Date(n.paid_until).toLocaleDateString() : "—"}</div>
+              </div>
+              <div className="row">
+                <button className="btn ghost sm" onClick={() => setEditing(n)}><Icon name="edit" size={13} />Edit</button>
+                <button className="btn ghost sm" title="Release number" disabled={!!busy}
+                  onClick={() => { if (window.confirm(`Release ${fmtPhone(n.phone)}? Calls to it stop working right away and the number can't be recovered. The current month isn't refunded.`)) void run("r" + n.id, async () => { await api.releaseNumber(brandId, n.id); await reload(); }, "Number released"); }}>
+                  <Icon name="trash" size={13} /></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {buying && <BuyNumber brandId={brandId} data={data} onClose={() => setBuying(false)} onDone={async () => { setBuying(false); await reload(); }} />}
+      {editing && <EditNumber brandId={brandId} n={editing} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await reload(); }} />}
+    </Panel>
+  );
+}
+
+const smsLabel = (s: string) => ({ on: "on", pending: "pending carrier approval", needs_registration: "waiting on carrier registration", unavailable: "not available on this number", error: "couldn't be turned on", "": "off" } as Record<string, string>)[s] ?? s;
+
+const SOURCES = ["Google Business Profile", "Website", "Google Ads", "Facebook / Instagram", "Yelp", "Mailers / postcards", "Truck / signs", "Other"];
+
+function BuyNumber({ brandId, data, onClose, onDone }: { brandId: number; data: BrandPhone; onClose: () => void; onDone: () => Promise<void> }) {
+  const { busy, run } = useAction();
+  const brandPhone = data.brandPhone;
+  const [area, setArea] = useState((brandPhone.replace(/\D/g, "").replace(/^1/, "").slice(0, 3)) || "");
+  const [found, setFound] = useState<{ phoneNumber: string; locality?: string }[] | null>(null);
+  const [pick, setPick] = useState("");
+  const [label, setLabel] = useState(SOURCES[0]);
+  const [fwd, setFwd] = useState(brandPhone);
+  const [rec, setRec] = useState(true);
+  const [tr, setTr] = useState(true);
+  const [sms, setSms] = useState(true);
+  const search = () => run("s", async () => { const r = await api.phoneAvailable(brandId, area); setFound(r.numbers); setPick(r.numbers[0]?.phoneNumber ?? ""); });
+  const r = data.rates;
+  const enough = data.balance >= r.numberMonthly * 100;
+  return (
+    <Modal wide title="Get a tracking number" onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!busy || !pick || !fwd || !enough} onClick={() => void run("buy", async () => {
+        const x = await api.buyNumber(brandId, { phone: pick, label, forwardTo: fwd, recording: rec, transcription: tr, sms });
+        if (x.kycUrl) { await openExternal(x.kycUrl); onClose(); return; }
+        await onDone();
+      }, "Number ready — calls to it forward now")}>{busy === "buy" ? <Spinner /> : null}Get number · {rate(r.numberMonthly)}/month</button>
+    </>}>
+      <div className="stack">
+        {!enough && <div className="callout warn"><Icon name="alert" />A number costs {rate(r.numberMonthly)} a month, paid from credit up front. Top up first.</div>}
+        <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
+          <label className="field" style={{ width: 140 }}><span>Area code</span><input className="input" value={area} inputMode="numeric" maxLength={3} onChange={(e) => setArea(e.target.value.replace(/\D/g, ""))} placeholder="510" /></label>
+          <button className="btn" disabled={!!busy || area.length !== 3} onClick={() => void search()}>{busy === "s" ? <Spinner /> : <Icon name="search" size={14} />}Find numbers</button>
+        </div>
+        {found && (found.length === 0 ? <div className="hint">No numbers in {area} right now. Try a nearby area code.</div> : (
+          <div className="row wrap" style={{ gap: 6 }}>
+            {found.map((n) => <button key={n.phoneNumber} className={`chip${pick === n.phoneNumber ? " on" : ""}`} onClick={() => setPick(n.phoneNumber)}>{fmtPhone(n.phoneNumber)}{n.locality ? ` · ${n.locality}` : ""}</button>)}
+          </div>
+        ))}
+        <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <label className="field"><span>Where you'll use it</span><Select value={SOURCES.includes(label) ? label : "Other"} onChange={setLabel} options={SOURCES.map((x) => ({ value: x, label: x }))} /></label>
+          <label className="field"><span>Forward calls to</span><input className="input" value={fwd} onChange={(e) => setFwd(e.target.value)} placeholder="(510) 555-0100" /></label>
+        </div>
+        <div className="row wrap" style={{ gap: 18 }}>
+          <label className="row" style={{ gap: 8 }}><Switch on={rec} onChange={setRec} label="Record calls" />Record calls {r.recordingMinute > 0 && <span className="hint">+{rate(r.recordingMinute)}/min</span>}</label>
+          <label className="row" style={{ gap: 8 }}><Switch on={tr} onChange={setTr} label="Transcribe calls" />Transcripts {r.transcriptMinute > 0 && <span className="hint">+{rate(r.transcriptMinute)}/min</span>}</label>
+          <label className="row" style={{ gap: 8 }}><Switch on={sms} onChange={setSms} label="Texting" />Texting</label>
+        </div>
+        <div className="hint">Recorded calls: tell callers the call may be recorded where the law requires it. US business texting needs a one-time carrier registration, which we handle.</div>
+      </div>
+    </Modal>
+  );
+}
+
+function EditNumber({ brandId, n, onClose, onDone }: { brandId: number; n: TrackingNumber; onClose: () => void; onDone: () => Promise<void> }) {
+  const { busy, run } = useAction();
+  const [label, setLabel] = useState(n.label);
+  const [fwd, setFwd] = useState(n.forward_to);
+  const [rec, setRec] = useState(n.recording);
+  const [tr, setTr] = useState(n.transcription);
+  const [smsOn, setSmsOn] = useState(false);
+  return (
+    <Modal title={`Edit ${fmtPhone(n.phone)}`} onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!busy || !fwd} onClick={() => void run("save", async () => { await api.updateNumber(brandId, n.id, { label, forwardTo: fwd, recording: rec, transcription: tr, ...(smsOn ? { sms: true } : {}) }); await onDone(); }, "Saved")}>
+        {busy === "save" ? <Spinner /> : null}Save</button>
+    </>}>
+      <div className="stack">
+        <label className="field"><span>Where it's used</span><input className="input" value={label} onChange={(e) => setLabel(e.target.value)} list="af-sources" /></label>
+        <datalist id="af-sources">{SOURCES.map((x) => <option key={x} value={x} />)}</datalist>
+        <label className="field"><span>Forward calls to</span><input className="input" value={fwd} onChange={(e) => setFwd(e.target.value)} /></label>
+        <label className="row" style={{ gap: 8 }}><Switch on={rec} onChange={setRec} label="Record calls" />Record calls</label>
+        <label className="row" style={{ gap: 8 }}><Switch on={tr} onChange={setTr} label="Transcribe calls" />Transcripts</label>
+        {!n.sms_enabled && <label className="row" style={{ gap: 8 }}><Switch on={smsOn} onChange={setSmsOn} label="Turn texting on" />Turn texting on</label>}
+      </div>
+    </Modal>
+  );
+}

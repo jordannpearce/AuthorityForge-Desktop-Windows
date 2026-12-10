@@ -1,6 +1,7 @@
 import type { AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
+  BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
@@ -322,11 +323,35 @@ export const api = {
   emailReport: (id: number, body: { to: string[]; message: string; link: boolean; days: number }) =>
     request<{ sent: number; link: string }>("POST", `${B(id)}/report/email`, body),
 
+  // brand social accounts
+  brandSocial: (id: number, fresh = false) => request<BrandSocial>("GET", `${B(id)}/social${fresh ? "?fresh=1" : ""}`),
+  socialConnect: (id: number, network: string) => request<{ url: string }>("GET", `${B(id)}/social/connect/${network}`),
+  socialDisconnect: (id: number, accountId: string) => request<{ ok: boolean }>("DELETE", `${B(id)}/social/accounts/${encodeURIComponent(accountId)}`),
+  // call tracking & SMS
+  phone: (id: number) => request<BrandPhone>("GET", `${B(id)}/phone`),
+  phoneAvailable: (id: number, areaCode: string, contains = "") => request<{ numbers: { phoneNumber: string; locality?: string }[] }>("GET", `${B(id)}/phone/available?areaCode=${encodeURIComponent(areaCode)}&contains=${encodeURIComponent(contains)}`),
+  buyNumber: (id: number, body: { phone?: string; areaCode?: string; label: string; forwardTo: string; recording: boolean; transcription: boolean; sms: boolean }) =>
+    request<TrackingNumber & { kycUrl?: string }>("POST", `${B(id)}/phone/numbers`, body),
+  updateNumber: (id: number, nid: number, body: { label?: string; forwardTo?: string; recording?: boolean; transcription?: boolean; sms?: boolean }) =>
+    request<TrackingNumber>("PATCH", `${B(id)}/phone/numbers/${nid}`, body),
+  releaseNumber: (id: number, nid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/phone/numbers/${nid}`),
+  calls: (id: number, number?: number) => request<{ calls: PhoneCall[] }>("GET", `${B(id)}/phone/calls${number ? `?number=${number}` : ""}`),
+  callRecording: (id: number, cid: number) => request<{ url: string }>("GET", `${B(id)}/phone/calls/${cid}/recording`),
+  callTranscript: (id: number, cid: number) => request<{ text: string }>("GET", `${B(id)}/phone/calls/${cid}/transcript`),
+  textThreads: (id: number) => request<{ threads: TextThread[] }>("GET", `${B(id)}/phone/texts`),
+  textThread: (id: number, number: number, peer: string) => request<{ messages: TextMessage[] }>("GET", `${B(id)}/phone/texts?number=${number}&peer=${encodeURIComponent(peer)}`),
+  sendText: (id: number, body: { numberId: number; to: string; text: string }) => request<TextMessage>("POST", `${B(id)}/phone/texts`, body),
+  credit: () => request<{ balance: number; ledger: LedgerEntry[]; rates: PhoneRatesPublic; on: boolean }>("GET", "/v1/me/credit"),
+  topup: (dollars: number) => request<{ url: string }>("POST", "/v1/me/credit/topup", { dollars }),
   // admin
   billing: () => request<BillingInfo>("GET", "/v1/me/billing"),
   billingCheckout: () => request<{ url: string }>("POST", "/v1/me/billing/checkout"),
   billingPortal: () => request<{ url: string }>("POST", "/v1/me/billing/portal"),
   admin: {
+    phone: () => request<AdminPhone>("GET", "/v1/admin/phone"),
+    savePhone: (r: Partial<PhoneRates>) => request<PhoneRates>("PUT", "/v1/admin/phone", r),
+    userCredit: (uid: string) => request<{ balance: number; ledger: LedgerEntry[] }>("GET", `/v1/admin/users/${uid}/credit`),
+    adjustCredit: (uid: string, cents: number, note: string) => request<{ balance: number }>("POST", `/v1/admin/users/${uid}/credit`, { cents, note }),
     billing: () => request<AdminBilling>("GET", "/v1/admin/billing"),
     saveBilling: (b: Partial<BillingSettings>) => request<AdminBilling>("PUT", "/v1/admin/billing", b),
     syncSubscription: (id: string) => request<AdminBilling>("POST", `/v1/admin/billing/sync/${encodeURIComponent(id)}`),
