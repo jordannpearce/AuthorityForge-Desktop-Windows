@@ -101,10 +101,10 @@ export function AdminBillingPanel() {
   const { data, error, loading, reload } = useLoad(() => api.admin.billing());
   const plans = useLoad(() => api.admin.plans());
   const { busy, run } = useAction();
-  const [f, setF] = useState<null | { productId: string; plan: string; lapsedPlan: string; trialDays: string; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: string;
+  const [f, setF] = useState<null | { productId: string; plan: string; lapsedPlan: string; trialDays: string; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: string; price: string;
     extraBrandAddonId: string; extraBrandPrice: string }>(null);
   useEffect(() => {
-    if (data) setF({ ...data.settings, memberProductId: data.settings.memberProductId ?? "", trialDays: String(data.settings.trialDays || 0), memberPrice: String(data.settings.memberPrice || 59),
+    if (data) setF({ ...data.settings, memberProductId: data.settings.memberProductId ?? "", trialDays: String(data.settings.trialDays || 0), memberPrice: String(data.settings.memberPrice || 59), price: String(data.settings.price || ""),
       extraBrandAddonId: data.settings.extraBrandAddonId ?? "", extraBrandPrice: String(data.settings.extraBrandPrice || 30) });
   }, [data]);
   if (loading && !data) return <PageLoader />;
@@ -137,7 +137,8 @@ export function AdminBillingPanel() {
       <Panel title="Subscription settings">
         <div className="stack">
           <div className="grid cols-2">
-            <Field label="Dodo product ID ($150 / month subscription)" placeholder="pdt_…" value={f.productId} onChange={(e) => set("productId", e.target.value)} />
+            <Field label="Dodo product ID (the monthly subscription)" placeholder="pdt_…" value={f.productId} onChange={(e) => set("productId", e.target.value)} />
+            <Field label="Subscription price shown in the app ($ / month — match the Dodo product)" type="number" min={0} step="0.01" value={f.price} onChange={(e) => set("price", e.target.value)} />
             <Field label="Free trial (days, 0 = none)" type="number" min={0} max={90} value={f.trialDays} onChange={(e) => set("trialDays", e.target.value)} />
             <label className="field"><span>Plan subscribers get</span><Select value={f.plan} onChange={(v) => set("plan", v)} options={planOpts.length ? planOpts : [{ value: f.plan, label: f.plan }]} /></label>
             <label className="field"><span>Plan when a subscription ends (view-only)</span><Select value={f.lapsedPlan} onChange={(v) => set("lapsedPlan", v)} options={planOpts.length ? planOpts : [{ value: f.lapsedPlan, label: f.lapsedPlan }]} /></label>
@@ -156,14 +157,14 @@ export function AdminBillingPanel() {
             <Pill tone={data.learningCenterConnected ? "good" : "warn"} dot>{data.learningCenterConnected ? "Learning Center linked" : "LEARNING_CENTER_SECRET not set"}</Pill>
           </div>
           <div className="grid cols-2">
-            <Field label="Dodo product ID for the member price" placeholder="pdt_… (a separate $59 / month product)" value={f.memberProductId} onChange={(e) => set("memberProductId", e.target.value)} />
-            <Field label="Member price shown in the app ($ / month)" type="number" min={0} value={f.memberPrice} onChange={(e) => set("memberPrice", e.target.value)} />
+            <Field label="Dodo product ID for the member price" placeholder="pdt_… (a separate, lower-priced product)" value={f.memberProductId} onChange={(e) => set("memberProductId", e.target.value)} />
+            <Field label="Member price shown in the app ($ / month — match the Dodo product)" type="number" min={0} value={f.memberPrice} onChange={(e) => set("memberPrice", e.target.value)} />
           </div>
           <div className="hint">Only approved Learning Center members can reach this price: the button in the Learning Center sends them here with a signed, 30-minute link locked to their email. They get the same full plan.</div>
           <div className="row" style={{ gap: 8 }}><Switch on={f.holdNew} onChange={(v) => set("holdNew", v)} label="Hold new accounts" />
             <span>Hold new subscribers for my approval <span className="hint">(off = their account is created and the welcome email goes out as soon as they pay)</span></span></div>
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button className="btn primary" disabled={!!busy} onClick={() => run("save", async () => { await api.admin.saveBilling({ ...f, trialDays: Number(f.trialDays) || 0, memberPrice: Number(f.memberPrice) || 0,
+            <button className="btn primary" disabled={!!busy} onClick={() => run("save", async () => { await api.admin.saveBilling({ ...f, trialDays: Number(f.trialDays) || 0, memberPrice: Number(f.memberPrice) || 0, price: Number(f.price) || 0,
               extraBrandPrice: Number(f.extraBrandPrice) || 0 }); await reload(); }, "Billing settings saved")}>{busy === "save" ? <Spinner /> : "Save"}</button>
           </div>
         </div>

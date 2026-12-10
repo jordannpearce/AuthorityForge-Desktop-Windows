@@ -1,4 +1,4 @@
-import type { AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   BrandGoogle, SearchPerf, SiteAnalytics, BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates,
@@ -156,6 +156,7 @@ const B = (id: number) => `/v1/brands/${id}`;
 
 export const api = {
   // account
+  pricing: () => request<Pricing>("GET", "/v1/pricing"),
   login: (email: string, password: string) => request<Me & { token: string }>("POST", "/v1/auth/login", { email, password }),
   me: () => request<Me>("GET", "/v1/me"),
   changePassword: (current: string, next: string) => request<{ ok: boolean; token: string }>("POST", "/v1/me/password", { current, next }),
