@@ -47,7 +47,7 @@ export default function Dashboard() {
       )}
 
       <div className="grid cols-4" style={{ marginBottom: 16 }}>
-        <Stat label="Brands" value={fmtInt(data.brands.length)} sub={plan && !isAdmin ? `of ${plan.max_brands} on ${plan.name}` : undefined} />
+        <Stat label="Brands" value={fmtInt(data.brands.length)} sub={plan && !isAdmin ? `${plan.max_brands} included on ${plan.name}` : undefined} />
         <Stat label="Avg authority" value={data.averageScore || "—"} sub="across checked brands" />
         <Stat label="Checks today" value={fmtInt(data.checksToday)} sub={isAdmin ? "unlimited (admin)" : data.dailyCap ? `of ${fmtInt(data.dailyCap)} per day` : undefined} />
         <Stat label="Plan" value={<span style={{ fontFamily: "var(--font-sans)" }}>{isAdmin ? "Admin" : plan?.name ?? "—"}</span>} sub={user?.paid ? "Active" : "Billing pending"} />

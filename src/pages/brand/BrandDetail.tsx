@@ -21,6 +21,7 @@ import Report from "./Report";
 import Studio from "./Studio";
 import Orders from "./Orders";
 import Calls from "./Calls";
+import Google from "./Google";
 
 const TABS = [
   { id: "overview", label: "Authority" },
@@ -28,6 +29,7 @@ const TABS = [
   { id: "visibility", label: "Rankings & AI" },
   { id: "local", label: "Local" },
   { id: "crawl", label: "Site crawl" },
+  { id: "google", label: "Search & traffic" },
   { id: "content", label: "Content" },
   { id: "studio", label: "Studio" },
   { id: "calls", label: "Calls & SMS" },
@@ -46,7 +48,7 @@ export default function BrandDetail() {
   const nav = useNavigate();
   const { can, config, isAdmin } = useSession();
   const [params, setParams] = useSearchParams();
-  const tabs = TABS.filter((t) => t.id !== "calls" || !!(data?.addons ? data.addons.calltracking : config?.addons?.calltracking));
+  const tabs = TABS.filter((t) => (t.id !== "calls" || !!(data?.addons ? data.addons.calltracking : config?.addons?.calltracking)) && (t.id !== "google" || !!config?.studio?.zernio));
   const tab = (tabs.find((t) => t.id === params.get("tab"))?.id ?? "overview") as TabId;
   const [editing, setEditing] = useState(false);
   const { data, error, loading, reload } = useLoad(() => api.brand(brandId), [brandId]);
@@ -102,6 +104,7 @@ export default function BrandDetail() {
       {tab === "content" && <Content {...props} />}
       {tab === "studio" && <Studio {...props} />}
       {tab === "calls" && <Calls {...props} />}
+      {tab === "google" && <Google {...props} />}
       {tab === "search" && <SearchCrawl {...props} />}
       {tab === "footprint" && <FootprintTab {...props} />}
       {tab === "backlinks" && <Backlinks {...props} />}

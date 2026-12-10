@@ -383,7 +383,7 @@ function Plans() {
       {data.plans.map((p) => (
         <Panel key={p.key} title={<div className="row"><h3>{p.name}</h3>{p.featured && <Pill tone="good">Featured</Pill>}{!p.public && <Pill>Hidden</Pill>}</div>} action={<button className="btn sm" onClick={() => setEdit(p)}><Icon name="edit" size={13} />Edit</button>}>
           <div className="mono" style={{ fontSize: 22 }}>{fmtPrice(p.price, p.period)}</div>
-          <p className="muted" style={{ margin: "4px 0 10px" }}>{p.tagline} · up to {p.max_brands} brand{p.max_brands === 1 ? "" : "s"}</p>
+          <p className="muted" style={{ margin: "4px 0 10px" }}>{p.tagline} · {p.max_brands} brand{p.max_brands === 1 ? "" : "s"} included</p>
           <div className="row wrap" style={{ gap: 6 }}>{data.caps.map((c) => <span key={c.Key} className={`chip ${p.caps[c.Key as keyof Plan["caps"]] ? "on" : ""}`}>{c.Label}</span>)}</div>
         </Panel>
       ))}
@@ -410,7 +410,7 @@ function PlanModal({ p, caps, onClose, onDone }: { p: Plan; caps: { Key: string;
           <Field label="Name" value={f.name} onChange={(e) => set("name", e.target.value)} />
           <Field label="Price (blank = custom)" type="number" value={f.price} onChange={(e) => set("price", e.target.value)} />
           <Field label="Period" value={f.period} onChange={(e) => set("period", e.target.value)} />
-          <Field label="Max brands" type="number" value={f.max_brands} onChange={(e) => set("max_brands", e.target.value)} />
+          <Field label="Brands included (extras billed per brand if a price is set in Billing)" type="number" value={f.max_brands} onChange={(e) => set("max_brands", e.target.value)} />
         </div>
         <div className="grid cols-2">
           <Field label="Tagline" value={f.tagline} onChange={(e) => set("tagline", e.target.value)} />

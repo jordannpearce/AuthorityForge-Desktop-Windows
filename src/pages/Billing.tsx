@@ -53,6 +53,11 @@ export function BillingPanel() {
           <div>{active ? <Pill tone={isTrouble(st) ? "bad" : data.cancelAtEnd ? "warn" : "good"} dot>{isTrouble(st) ? "Payment failed" : data.cancelAtEnd ? "Cancelling" : "Active"}</Pill>
             : st !== "none" && <Pill>{cap(st)}</Pill>}</div>
         </div>
+        {data.brands && (data.brands.price > 0 || data.brands.extra > 0) && (
+          <div className="hint">{data.brands.brands} brand{data.brands.brands === 1 ? "" : "s"} · {data.brands.included} included
+            {data.brands.extra > 0 && <> · {data.brands.extra} extra × ${data.brands.price.toFixed(2)}/month = <b>${(data.brands.extra * data.brands.price).toFixed(2)}/month</b>{data.brands.subscribed ? " on your subscription" : ""}</>}
+            {data.brands.extra === 0 && data.brands.price > 0 && <> · each brand after that is ${data.brands.price.toFixed(2)}/month</>}</div>
+        )}
         <div className="row wrap" style={{ gap: 8 }}>
           {data.canManage && <button className={`btn ${isTrouble(st) ? "primary" : ""}`} disabled={!!busy} onClick={() => go("portal")}>
             {busy === "portal" ? <Spinner /> : <Icon name="external" size={14} />}{isTrouble(st) ? "Update card" : "Manage billing"}</button>}
@@ -96,9 +101,11 @@ export function AdminBillingPanel() {
   const { data, error, loading, reload } = useLoad(() => api.admin.billing());
   const plans = useLoad(() => api.admin.plans());
   const { busy, run } = useAction();
-  const [f, setF] = useState<null | { productId: string; plan: string; lapsedPlan: string; trialDays: string; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: string }>(null);
+  const [f, setF] = useState<null | { productId: string; plan: string; lapsedPlan: string; trialDays: string; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: string;
+    extraBrandAddonId: string; extraBrandPrice: string }>(null);
   useEffect(() => {
-    if (data) setF({ ...data.settings, memberProductId: data.settings.memberProductId ?? "", trialDays: String(data.settings.trialDays || 0), memberPrice: String(data.settings.memberPrice || 59) });
+    if (data) setF({ ...data.settings, memberProductId: data.settings.memberProductId ?? "", trialDays: String(data.settings.trialDays || 0), memberPrice: String(data.settings.memberPrice || 59),
+      extraBrandAddonId: data.settings.extraBrandAddonId ?? "", extraBrandPrice: String(data.settings.extraBrandPrice || 30) });
   }, [data]);
   if (loading && !data) return <PageLoader />;
   if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
@@ -137,6 +144,13 @@ export function AdminBillingPanel() {
             <Field label="Download link in the welcome email" value={f.downloadUrl} onChange={(e) => set("downloadUrl", e.target.value)} />
           </div>
           <hr className="divider" />
+          <b>Extra brands</b>
+          <div className="grid cols-2">
+            <Field label="Price per extra brand / location ($ / month, 0 = no extras)" type="number" min={0} step="0.01" value={f.extraBrandPrice} onChange={(e) => set("extraBrandPrice", e.target.value)} />
+            <Field label="Dodo add-on ID for an extra brand" placeholder="adn_…" value={f.extraBrandAddonId} onChange={(e) => set("extraBrandAddonId", e.target.value)} />
+          </div>
+          <div className="hint">How many brands each plan includes is set per plan under <b>Admin → Plans → Brands included</b>. In Dodo, create an <b>add-on</b> priced at the extra-brand price per month and attach it to your subscription product. When a customer adds a brand past what's included, they confirm the price and the add-on quantity on their subscription goes up (prorated); deleting a brand lowers it. Customers you set up without a subscription are only counted — you'll see their extra brands under Subscriptions/Users.</div>
+          <hr className="divider" />
           <div className="row between wrap" style={{ gap: 8 }}>
             <b>Learning Center member price</b>
             <Pill tone={data.learningCenterConnected ? "good" : "warn"} dot>{data.learningCenterConnected ? "Learning Center linked" : "LEARNING_CENTER_SECRET not set"}</Pill>
@@ -149,7 +163,8 @@ export function AdminBillingPanel() {
           <div className="row" style={{ gap: 8 }}><Switch on={f.holdNew} onChange={(v) => set("holdNew", v)} label="Hold new accounts" />
             <span>Hold new subscribers for my approval <span className="hint">(off = their account is created and the welcome email goes out as soon as they pay)</span></span></div>
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button className="btn primary" disabled={!!busy} onClick={() => run("save", async () => { await api.admin.saveBilling({ ...f, trialDays: Number(f.trialDays) || 0, memberPrice: Number(f.memberPrice) || 0 }); await reload(); }, "Billing settings saved")}>{busy === "save" ? <Spinner /> : "Save"}</button>
+            <button className="btn primary" disabled={!!busy} onClick={() => run("save", async () => { await api.admin.saveBilling({ ...f, trialDays: Number(f.trialDays) || 0, memberPrice: Number(f.memberPrice) || 0,
+              extraBrandPrice: Number(f.extraBrandPrice) || 0 }); await reload(); }, "Billing settings saved")}>{busy === "save" ? <Spinner /> : "Save"}</button>
           </div>
         </div>
       </Panel>
@@ -159,13 +174,14 @@ export function AdminBillingPanel() {
         {!data.subscriptions.length ? <Empty title="No subscriptions yet">They appear here as soon as someone pays.</Empty> : (
           <div className="table-wrap">
             <table className="table compact">
-              <thead><tr><th>Customer</th><th>Status</th><th>Next charge</th><th>Account plan</th><th>Last update</th><th /></tr></thead>
+              <thead><tr><th>Customer</th><th>Status</th><th>Next charge</th><th>Account plan</th><th className="num">Brands</th><th>Last update</th><th /></tr></thead>
               <tbody>{data.subscriptions.map((s) => (
                 <tr key={s.id}>
                   <td><b>{s.user_name || s.email}</b>{f.memberProductId && s.product_id === f.memberProductId && <> <Pill tone="good">Member price</Pill></>}<div className="hint">{s.email} · <span className="selectable">{s.id}</span></div></td>
                   <td><Pill tone={s.status === "active" ? (s.cancel_at_period_end ? "warn" : "good") : isTrouble(s.status) ? "bad" : undefined}>{s.cancel_at_period_end && s.status === "active" ? "Cancelling" : cap(s.status.replace("_", " "))}</Pill></td>
                   <td className="muted">{s.next_billing_date ? fmtDate(s.next_billing_date) : "—"}</td>
                   <td className="muted">{s.user_plan || (s.user_id ? "—" : "No account")}</td>
+                  <td className="num">{s.brands ?? 0}{(s.extra_brands ?? 0) > 0 && <div className="hint">{s.extra_brands} extra billed</div>}</td>
                   <td className="faint">{timeAgo(s.updated_at)}<div className="hint">{s.last_event}</div></td>
                   <td><button className="btn ghost sm" disabled={!!busy} title="Re-read this subscription from Dodo (if a webhook was missed)" onClick={() => run("sync" + s.id, async () => { await api.admin.syncSubscription(s.id); await reload(); }, "Synced")}><Icon name="refresh" size={12} />Sync</button></td>
                 </tr>

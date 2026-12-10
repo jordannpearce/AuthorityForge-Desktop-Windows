@@ -1,7 +1,7 @@
 import type { AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
-  BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates,
+  BrandGoogle, SearchPerf, SiteAnalytics, BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
@@ -327,6 +327,13 @@ export const api = {
   brandSocial: (id: number, fresh = false) => request<BrandSocial>("GET", `${B(id)}/social${fresh ? "?fresh=1" : ""}`),
   socialConnect: (id: number, network: string) => request<{ url: string }>("GET", `${B(id)}/social/connect/${network}`),
   socialDisconnect: (id: number, accountId: string) => request<{ ok: boolean }>("DELETE", `${B(id)}/social/accounts/${encodeURIComponent(accountId)}`),
+  // Search Console & Analytics
+  brandGoogle: (id: number, accounts = false) => request<BrandGoogle>("GET", `${B(id)}/google${accounts ? "?accounts=1" : ""}`),
+  brandGoogleConnect: (id: number, kind: "gsc" | "ga") => request<{ url: string }>("GET", `${B(id)}/google/connect/${kind}`),
+  googleUse: (id: number, kind: "gsc" | "ga", accountId: string) => request<{ ok: boolean }>("PUT", `${B(id)}/google/${kind}`, { accountId }),
+  googleDisconnect: (id: number, kind: "gsc" | "ga") => request<{ ok: boolean }>("DELETE", `${B(id)}/google/${kind}`),
+  searchPerf: (id: number, days: number) => request<SearchPerf>("GET", `${B(id)}/google/search?days=${days}`),
+  siteAnalytics: (id: number, days: number) => request<SiteAnalytics>("GET", `${B(id)}/google/analytics?days=${days}`),
   // call tracking & SMS
   phone: (id: number) => request<BrandPhone>("GET", `${B(id)}/phone`),
   phoneAvailable: (id: number, areaCode: string, contains = "") => request<{ numbers: { phoneNumber: string; locality?: string }[] }>("GET", `${B(id)}/phone/available?areaCode=${encodeURIComponent(areaCode)}&contains=${encodeURIComponent(contains)}`),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import type { Brand, BrandDraft, Business, City, User } from "../lib/types";
 import { useSession } from "../lib/session";
 import { Field, Modal, Spinner, errText } from "./ui";
@@ -64,7 +64,15 @@ export function BrandForm({ brand, onClose, onSaved }: { brand?: Brand; onClose:
     const ownerEmail = owner || (brand && brand.owner_email && brand.owner_email !== user?.email ? user?.email : "");
     const payload: BrandDraft = { ...d, ...(isAdmin && ownerEmail ? { owner_email: ownerEmail } : {}) };
     try {
-      const saved = brand ? await api.updateBrand(brand.id, payload) : await api.createBrand(payload);
+      let saved;
+      try {
+        saved = brand ? await api.updateBrand(brand.id, payload) : await api.createBrand(payload);
+      } catch (e) {
+        // past the brands the subscription includes: confirm the monthly charge, then add it
+        if (!brand && e instanceof ApiError && e.status === 428 && window.confirm(`${e.message}\n\nAdd this brand?`)) {
+          saved = await api.createBrand({ ...payload, confirm_extra: true } as BrandDraft);
+        } else throw e;
+      }
       onSaved(saved.brand);
     } catch (e) {
       setErr(errText(e, "Couldn't save the brand."));

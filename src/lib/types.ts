@@ -467,11 +467,14 @@ export interface IdeasResult { ideas: TopicIdea[]; queries: string[]; location: 
 export interface BillingInfo {
   enabled: boolean; status: string; renews: string | null; cancelAtEnd: boolean; paidUntil: string | null;
   plan: string; canManage: boolean; price: number | null; period: string; planName: string; testMode: boolean; member?: boolean;
+  /** Brands against what the subscription includes; extras are billed per brand per month. */
+  brands?: { brands: number; included: number; extra: number; price: number; subscribed: boolean };
 }
-export interface BillingSettings { productId: string; plan: string; lapsedPlan: string; trialDays: number; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: number }
+export interface BillingSettings { productId: string; plan: string; lapsedPlan: string; trialDays: number; holdNew: boolean; downloadUrl: string; memberProductId: string; memberPrice: number;
+  extraBrandAddonId?: string; extraBrandPrice?: number }
 export interface AdminSubscription {
   id: string; status: string; product_id: string; email: string; next_billing_date: string | null; cancel_at_period_end: boolean; last_event: string;
-  updated_at: string; created_at: string; user_id: string | null; user_name: string; user_plan: string;
+  updated_at: string; created_at: string; user_id: string | null; user_name: string; user_plan: string; brands?: number; extra_brands?: number;
 }
 export interface AdminBilling {
   settings: BillingSettings; subscriptions: AdminSubscription[]; connected: boolean; webhookConnected: boolean; testMode: boolean;
@@ -573,3 +576,14 @@ export interface AdminPhone {
   numbers: { id: number; phone: string; label: string; forward_to: string; paused: boolean; sms_status: string; paid_until: string; brand_id: number; brand: string; email: string }[];
   month: { numbers: number; calls: number; sms: number; topups: number };
 }
+
+// ---------- Google Search Console & Analytics (per brand) ----------
+export interface BrandGoogle {
+  enabled: boolean; gscRoute: "zernio" | "direct";
+  gsc: { connected: boolean; site: string; direct: boolean }; ga: { connected: boolean; property: string };
+  accounts: { id: string; type: "gsc" | "ga"; name: string }[];
+}
+export interface GscRow { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number }
+export interface SearchPerf { from: string; to: string; days: number; site: string; total: GscRow; previous: GscRow; trend: GscRow[]; queries: GscRow[]; pages: GscRow[] }
+export interface GaReport { dimensions: string[] | null; metrics: string[] | null; rows: Record<string, string | number>[] }
+export interface SiteAnalytics { days: number; property: string; total?: GaReport; previous?: GaReport; trend?: GaReport; pages?: GaReport; sources?: GaReport; realtime?: number }
