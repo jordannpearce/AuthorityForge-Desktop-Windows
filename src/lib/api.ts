@@ -351,6 +351,7 @@ export const api = {
     phone: () => request<AdminPhone>("GET", "/v1/admin/phone"),
     savePhone: (r: Partial<PhoneRates>) => request<PhoneRates>("PUT", "/v1/admin/phone", r),
     userCredit: (uid: string) => request<{ balance: number; ledger: LedgerEntry[] }>("GET", `/v1/admin/users/${uid}/credit`),
+    brandAddons: (bid: number, calltracking: boolean | null) => request<{ calltracking: boolean | null }>("PUT", `/v1/admin/brands/${bid}/addons`, { calltracking }),
     adjustCredit: (uid: string, cents: number, note: string) => request<{ balance: number }>("POST", `/v1/admin/users/${uid}/credit`, { cents, note }),
     billing: () => request<AdminBilling>("GET", "/v1/admin/billing"),
     saveBilling: (b: Partial<BillingSettings>) => request<AdminBilling>("PUT", "/v1/admin/billing", b),

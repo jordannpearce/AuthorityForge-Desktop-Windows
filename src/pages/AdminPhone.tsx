@@ -207,8 +207,36 @@ export function UserAddons({ u }: { u: User }) {
         <span className="hint">Credit: {bal.data ? usd(bal.data.balance) : "…"}</span>
         <button className="btn ghost sm" onClick={() => setCredit(true)}>Add credit…</button>
       </div>
-      {on && <div className="hint">Shows a "Calls & SMS" tab on each of their brands. Numbers, minutes and texts come out of their prepaid credit.</div>}
+      <div className="hint">{on ? "On for all their brands, unless a brand below is switched off." : "Off — unless a brand below is switched on."} Numbers, minutes and texts come out of their prepaid credit.</div>
+      <BrandAddons email={u.email} customerOn={on} />
       {credit && <CreditModal uid={u.id} who={u.name || u.email} onClose={() => setCredit(false)} onDone={async () => { setCredit(false); await bal.reload(); }} />}
+    </div>
+  );
+}
+
+/** Per brand: follow the customer's setting, or switch Calls & SMS on or off for just this brand. */
+function BrandAddons({ email, customerOn }: { email: string; customerOn: boolean }) {
+  const { data, reload } = useLoad(() => api.admin.brands(), [email]);
+  const { busy, run } = useAction();
+  if (!data) return <div className="hint"><Spinner /> Loading brands…</div>;
+  const mine = data.brands.filter((b) => b.owner_email === email);
+  if (mine.length === 0) return null;
+  const val = (v: boolean | null | undefined) => (v === true ? "on" : v === false ? "off" : "follow");
+  return (
+    <div className="list" style={{ maxHeight: 220, overflow: "auto" }}>
+      {mine.map((b) => {
+        const v = val(b.calltracking);
+        const eff = v === "follow" ? customerOn : v === "on";
+        return (
+          <div key={b.id} className="list-item">
+            <div style={{ flex: 1, minWidth: 0 }}><b className="truncate" style={{ display: "block" }}>{b.name}</b>
+              <div className="hint">{eff ? "Calls & SMS shown" : "Calls & SMS hidden"}</div></div>
+            <Select value={v} style={{ width: 200 }} onChange={(nv) => void run("b" + b.id, async () => { await api.admin.brandAddons(b.id, nv === "on" ? true : nv === "off" ? false : null); await reload(); }, "Saved")}
+              options={[{ value: "follow", label: `Same as customer (${customerOn ? "on" : "off"})` }, { value: "on", label: "On for this brand" }, { value: "off", label: "Off for this brand" }]} />
+            {busy === "b" + b.id && <Spinner />}
+          </div>
+        );
+      })}
     </div>
   );
 }

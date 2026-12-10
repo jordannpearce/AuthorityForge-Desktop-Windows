@@ -4,7 +4,7 @@ import { api } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { timeAgo } from "../../lib/format";
 import { BrandForm } from "../../components/BrandForm";
-import { ErrorNote, PageLoader, Tabs, useAction, useLoad } from "../../components/ui";
+import { ErrorNote, PageLoader, Select, Tabs, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { Ext } from "./common";
 import Overview from "./Overview";
@@ -44,9 +44,9 @@ export default function BrandDetail() {
   const { id } = useParams();
   const brandId = Number(id);
   const nav = useNavigate();
-  const { can, config } = useSession();
+  const { can, config, isAdmin } = useSession();
   const [params, setParams] = useSearchParams();
-  const tabs = TABS.filter((t) => t.id !== "calls" || !!config?.addons?.calltracking);
+  const tabs = TABS.filter((t) => t.id !== "calls" || !!(data?.addons ? data.addons.calltracking : config?.addons?.calltracking));
   const tab = (tabs.find((t) => t.id === params.get("tab"))?.id ?? "overview") as TabId;
   const [editing, setEditing] = useState(false);
   const { data, error, loading, reload } = useLoad(() => api.brand(brandId), [brandId]);
@@ -79,8 +79,13 @@ export default function BrandDetail() {
             <span className="faint">{data.audits[0] ? `Checked ${timeAgo(data.audits[0].created_at)}` : "Not checked yet"}</span>
           </div>
         </div>
-        {can("manage_brands") && (
+        {(can("manage_brands") || isAdmin) && (
           <div className="row">
+            {isAdmin && config?.studio?.zernio && (
+              <Select value={b.calltracking === true ? "on" : b.calltracking === false ? "off" : "follow"} style={{ width: 210 }}
+                onChange={(v) => void run("ct", async () => { await api.admin.brandAddons(brandId, v === "on" ? true : v === "off" ? false : null); await reload(); }, "Saved")}
+                options={[{ value: "follow", label: "Calls & SMS: as customer" }, { value: "on", label: "Calls & SMS: on" }, { value: "off", label: "Calls & SMS: off" }]} />
+            )}
             <button className="btn" onClick={() => setEditing(true)}><Icon name="edit" size={15} />Edit</button>
             <button className="btn ghost" disabled={busy === "del"} onClick={remove} title="Delete brand"><Icon name="trash" size={15} /></button>
           </div>

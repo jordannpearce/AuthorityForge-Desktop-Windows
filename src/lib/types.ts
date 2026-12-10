@@ -109,6 +109,8 @@ export interface StudioConfig {
 }
 
 export interface Brand {
+  /** Admin's per-brand Calls & SMS switch (null = follow the customer). */
+  calltracking?: boolean | null;
   id: number;
   user_id: string;
   name: string;
@@ -341,6 +343,8 @@ export interface Share { id: number; token: string; url: string; expires_at: str
 
 export interface BrandBundle {
   brand: Brand;
+  /** Add-ons on for this brand (the brand's own switch, else the customer's). */
+  addons?: { calltracking?: boolean };
   audits: Audit[];
   scan: Scan | null;
   orders: Order[];
@@ -368,6 +372,8 @@ export interface Preflight {
 export interface AdminBrand {
   id: number; name: string; website: string; city: string; state_iso: string; owner_email: string; owner_name?: string; user_id?: string;
   links: number; indexed: number; queued: number; last_score: number | null; created_at: string;
+  /** Brand's own Calls & SMS switch (null = follow the customer) and the customer's. */
+  calltracking?: boolean | null; owner_calltracking?: boolean;
 }
 export interface QueueLink { id: number; url: string; source: string; label: string; live: boolean | null; indexed: boolean | null; index_status: string; brand_id: number; brand_name: string; submitted_at: string | null }
 
