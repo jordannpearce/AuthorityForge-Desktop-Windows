@@ -71,8 +71,8 @@ export interface AppConfig {
   email: boolean;
   content: boolean;
   searchConsole: boolean;
-  contentEngines: { standard: boolean; claude: boolean; gemini: boolean };
-  writers: { claude: boolean; gemini: boolean };
+  contentEngines: { claude: boolean; gemini: boolean; openai?: boolean };
+  writers: { claude: boolean; gemini: boolean; openai?: boolean };
   /** The writing models the admin lets this user pick (first = default). */
   writerModels?: PublicModel[];
   authority?: Record<string, boolean>;

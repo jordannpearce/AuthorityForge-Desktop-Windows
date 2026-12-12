@@ -406,6 +406,8 @@ export const api = {
   admin: {
     phone: () => request<AdminPhone>("GET", "/v1/admin/phone"),
     savePhone: (r: Partial<PhoneRates>) => request<PhoneRates>("PUT", "/v1/admin/phone", r),
+    userKeys: () => request<{ providers: KeyProvider[]; allowed: Record<string, boolean> }>("GET", "/v1/admin/user-keys"),
+    saveUserKeys: (allowed: Record<string, boolean>) => request<{ providers: KeyProvider[]; allowed: Record<string, boolean> }>("PUT", "/v1/admin/user-keys", { allowed }),
     credits: (days = 30) => request<AdminCredits>("GET", `/v1/admin/credits?days=${days}`),
     saveCredits: (st: CreditSettings) => request<{ settings: CreditSettings }>("PUT", "/v1/admin/credits", st),
     setBillingMode: (uid: string, mode: string) => request<{ mode: string; effective: string }>("PUT", `/v1/admin/users/${uid}/billing-mode`, { mode }),

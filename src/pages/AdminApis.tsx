@@ -13,14 +13,10 @@ const ROUTE3 = [{ value: "auto", label: "Auto: direct first, Eden AI as the back
 
 type RouteKey = "entities" | "topics" | "phrases" | "embeddings" | "writer" | "claude" | "reader" | "grammar" | "imageEngine" | "videoEngine" | "keyframes";
 const ROUTES: { key: RouteKey; label: string; hint: string; options: { value: string; label: string }[] }[] = [
-  { key: "entities", label: "Entities (Authority Content)", hint: "Direct: Google Natural Language, then AWS Comprehend. Eden AI: Amazon's entity model.", options: ROUTE3 },
-  { key: "topics", label: "Topics / content categories", hint: "Direct: Google Natural Language. Eden AI: Google's topic model.", options: ROUTE3 },
-  { key: "phrases", label: "Key phrases & how things are described", hint: "Direct: AWS Comprehend. Eden AI: the chat model reads the page (also gives page sentiment when entities come from Eden).", options: ROUTE3 },
   { key: "embeddings", label: "BERT / MUVERA scoring (embeddings)", hint: "Direct: Gemini embeddings. Eden AI: OpenAI's embedding model (pick it below).", options: ROUTE3 },
   { key: "claude", label: "Claude (analysis & writing)", hint: "Direct: your Anthropic key. Eden AI: Claude through Eden's chat models. Auto uses Eden when a user has no direct Claude.", options: ROUTE3 },
   { key: "writer", label: "Gemini writer", hint: "Direct: your Gemini API key. Eden AI: Gemini through Eden's chat models.", options: ROUTE3 },
   { key: "reader", label: "Page reader (pages that won't load)", hint: "Direct: Parallel. Eden AI: Firecrawl scraping.", options: ROUTE3 },
-  { key: "grammar", label: "Spelling & grammar", hint: "Sapling either way. Direct: your Sapling key. Eden AI: Sapling's model through Eden.", options: ROUTE3 },
   { key: "imageEngine", label: "Studio images", hint: "Which engines users get when no image models are listed below.", options: [{ value: "auto", label: "Auto: every connected engine" }, { value: "gemini", label: "Gemini images (direct) only" }, { value: "eden", label: "Eden AI only" }] },
   { key: "videoEngine", label: "Studio video (reels)", hint: "Which engines users get when no video models are listed below. Claude Motion stays available.", options: [{ value: "auto", label: "Auto: every connected engine" }, { value: "omni", label: "Gemini Omni Flash only" }, { value: "veo", label: "Veo only" }, { value: "eden", label: "Eden AI only" }] },
   { key: "keyframes", label: "Reel keyframes", hint: "Make a still with the image engine, then animate it. Costs one image per keyframe.", options: [{ value: "off", label: "Off: text to video" }, { value: "first", label: "First scene" }, { value: "every", label: "Every scene" }] },
@@ -47,8 +43,8 @@ function ModelPick({ label, value, list, onChange }: { label: string; value: str
 }
 
 const KIND_LABEL: Record<ModelKind, string> = { chat: "Writing", image: "Images", video: "Video" };
-const ENGINE_LABEL: Record<string, string> = { claude: "Claude (direct)", gemini: "Gemini (direct)", eden: "Eden AI", omni: "Gemini Omni Flash (direct)", veo: "Veo (direct)" };
-const DIRECT_KEY: Record<string, string> = { "chat:claude": "claude", "chat:gemini": "gemini", "image:gemini": "gemini_image", "video:omni": "omni", "video:veo": "veo" };
+const ENGINE_LABEL: Record<string, string> = { claude: "Claude (direct)", gemini: "Gemini (direct)", openai: "OpenAI / ChatGPT (direct)", eden: "Eden AI", omni: "Gemini Omni Flash (direct)", veo: "Veo (direct)" };
+const DIRECT_KEY: Record<string, string> = { "chat:claude": "claude", "chat:gemini": "gemini", "chat:openai": "openai", "image:gemini": "gemini_image", "video:omni": "omni", "video:veo": "veo" };
 
 /** The models users may pick for one kind; the first is the default. */
 function ModelList({ kind, d, value, onChange }: { kind: ModelKind; d: AdminApis; value: ModelOpt[]; onChange: (v: ModelOpt[]) => void }) {
@@ -115,6 +111,10 @@ export function ApisPanel() {
 
   return (
     <div className="stack-lg">
+      <Panel title="Entities & content analysis">
+        <p className="hint" style={{ margin: 0 }}>Entities, salience, sentiment, syntax and topics come from <b>Google Natural Language</b>; key phrases and how things are described from <b>AWS Comprehend</b> (which also takes over entities when Google isn't connected). Spelling and grammar use <b>Sapling</b>. Set Google with <span className="code">GOOGLE_NL_API_KEY</span> or a service account key in <span className="code">GOOGLE_NL_SERVICE_ACCOUNT_JSON</span>; AWS with <span className="code">AWS_ACCESS_KEY_ID</span> / <span className="code">AWS_SECRET_ACCESS_KEY</span>.</p>
+      </Panel>
+      <UserKeysPanel />
       <Panel title="Which APIs users can use" action={<span className="hint">Defaults for everyone. Change one user under Users → the user → API access.</span>}>
         <div className="callout" style={{ marginBottom: 12 }}><Icon name="key" />The rule applies to every request, scheduled check and background job, and to users' own keys. Admins always have everything.</div>
         <div className="table-wrap">
@@ -230,5 +230,29 @@ function SiteModelList({ value, onChange }: { value: { model: string; label: str
           { model: "google/gemini-pro-latest", label: "Gemini" }, { model: "meta/muse-wonder-1.0", label: "Muse" }])}>Start from the defaults</button>}
       </div>
     </div>
+  );
+}
+
+/** Which of their own API accounts customers may connect (Settings → Your API connections). */
+function UserKeysPanel() {
+  const d = useLoad(() => api.admin.userKeys());
+  const { busy, run } = useAction();
+  if (!d.data) return null;
+  const set = (id: string, v: boolean) => run("uk" + id, async () => { await api.admin.saveUserKeys({ ...d.data!.allowed, [id]: v }); await d.reload(); }, v ? "Customers can connect it" : "Switched off for customers");
+  return (
+    <Panel title="Customers' own API accounts">
+      <p className="hint" style={{ marginTop: 0 }}>Customers on a plan with "own API keys" can connect these accounts in Settings, and their runs then use their own account (never charged from credit). Switch one off to hide it; a key already saved stops being used.</p>
+      <div className="table-wrap">
+        <table className="table compact">
+          <tbody>{d.data.providers.map((p) => (
+            <tr key={p.id}>
+              <td style={{ width: 220 }}><b>{p.name}</b></td>
+              <td className="hint">{p.use}</td>
+              <td style={{ width: 70 }}><Switch on={d.data!.allowed[p.id] !== false} disabled={busy === "uk" + p.id} onChange={(v) => void set(p.id, v)} label={p.name} /></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }
