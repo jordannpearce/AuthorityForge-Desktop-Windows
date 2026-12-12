@@ -92,6 +92,8 @@ export function AdminCreditsPanel() {
         </div>
       </Panel>
 
+      <LoadCredit />
+
       <Panel title="Prices per action" action={saveBtn}>
         <p className="hint" style={{ marginTop: 0 }}>Cost to us per unit is measured from recent runs once there are at least 5; until then it uses the starting cost. Customers pay cost × (1 + markup). Leave a box empty to use the default.</p>
         <div className="table-wrap">
@@ -207,5 +209,50 @@ export function UserBillingMode({ uid, value }: { uid: string; value: string }) 
       </label>
       <span className="hint" style={{ paddingBottom: 10 }}>{busy === "bm" ? <Spinner /> : eff ? `Now: ${MODES.find((x) => x.value === eff)?.label}` : MODE_HINT[m] ?? "Uses the plan's setting under Admin → Credits."}</span>
     </div>
+  );
+}
+
+/** Load (or take back) credit for a customer, e.g. so they can test paid runs. */
+export function UserCredit({ uid }: { uid: string }) {
+  const c = useLoad(() => api.admin.userCredit(uid), [uid]);
+  const { busy, run } = useAction();
+  const [amt, setAmt] = useState("");
+  const [note, setNote] = useState("");
+  const add = (cents: number) => run("c" + cents, async () => { await api.admin.adjustCredit(uid, cents, note.trim() || (cents > 0 ? "Credit added by AuthorityForge" : "Credit removed by AuthorityForge")); setAmt(""); setNote(""); await c.reload(); },
+    cents > 0 ? `Added ${money(cents)}` : `Removed ${money(-cents)}`);
+  const custom = Math.round(Number(amt) * 100);
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="row between"><div className="label">Credit</div><b>{c.data ? money(c.data.balance) : <Spinner />}</b></div>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {[500, 2500, 10000].map((n) => <button key={n} className="btn sm" disabled={!!busy} onClick={() => void add(n)}>{busy === "c" + n ? <Spinner /> : <Icon name="plus" size={13} />}{money(n).replace(".00", "")}</button>)}
+        <input className="input mono" style={{ width: 110 }} inputMode="decimal" placeholder="$ amount" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.-]/g, ""))} />
+        <input className="input" style={{ flex: 1, minWidth: 180 }} placeholder="Note the customer sees (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button className="btn sm" disabled={!!busy || !custom} onClick={() => void add(custom)}>{custom < 0 ? "Remove" : "Add"}</button>
+      </div>
+      {c.data && c.data.ledger.length > 0 && (
+        <div className="table-wrap" style={{ maxHeight: 180, overflow: "auto" }}>
+          <table className="table compact"><tbody>{c.data.ledger.slice(0, 20).map((l) => (
+            <tr key={l.id}><td className="hint">{new Date(l.created_at).toLocaleDateString()}</td><td>{l.note}</td><td className="hint">{l.brand ?? ""}</td><td className="num">{l.cents > 0 ? "+" : ""}{money(l.cents)}</td></tr>
+          ))}</tbody></table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Admin → Credits: load credit for any customer. */
+export function LoadCredit() {
+  const users = useLoad(() => api.admin.users());
+  const [uid, setUid] = useState("");
+  const list = (users.data?.users ?? []).filter((u) => u.role === "user");
+  return (
+    <Panel title="Load credit for a customer">
+      <div className="stack">
+        <p className="hint" style={{ margin: 0 }}>Add credit so a customer can test paid runs (or to settle an invoice paid another way). Use a minus amount to take it back. It shows in their credit history with your note.</p>
+        <Select value={uid} onChange={setUid} options={[{ value: "", label: "Pick a customer…" }, ...list.map((u) => ({ value: u.id, label: u.name ? `${u.name} (${u.email})` : u.email }))]} />
+        {uid && <UserCredit key={uid} uid={uid} />}
+      </div>
+    </Panel>
   );
 }

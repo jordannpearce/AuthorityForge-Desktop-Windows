@@ -5,7 +5,7 @@ import type { CreditQuote } from "../lib/types";
 import { Modal, Spinner } from "./ui";
 import { Icon } from "./Icon";
 
-export const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+export const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
 
 const REASON: Record<string, string> = {
   credits: "Paid from your AuthorityForge credit.",
