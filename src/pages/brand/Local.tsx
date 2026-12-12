@@ -228,14 +228,26 @@ export default function Local({ b }: TabProps) {
               options={[{ value: "auto", label: "Source: default (exact GPS)" }, { value: "primary", label: "Source: primary" }, { value: "alternate", label: "Source: alternate" }]} />
           )}
           {isAdmin && kind === "maps" && info.data?.settings && (
-            <Select value={info.data.settings.mapsSource ?? "auto"} style={{ width: 270 }} onChange={(v) => void run("msrc", async () => { await api.localMapsSource(v); await info.reload(); }, "Maps data source saved")}
-              options={[{ value: "auto", label: "Maps data: default" }, { value: "dataforseo", label: `Maps data: DataForSEO${info.data.mapsSources?.dataforseo === false ? " (not set up)" : ""}` },
-                { value: "google", label: `Maps data: Google Maps API${info.data.mapsSources?.google === false ? " (no key yet)" : ""}` }]} />
+            <Select value={info.data.settings.mapsSource === "dataforseo" ? "primary" : info.data.settings.mapsSource ?? "auto"} style={{ width: 270 }} onChange={(v) => void run("msrc", async () => { await api.localMapsSource(v); await info.reload(); }, "Your Maps data source saved")}
+              options={[{ value: "auto", label: "My Maps data: default" }, { value: "primary", label: `My Maps data: DataForSEO${info.data.mapsSources?.primary === false ? " (not set up)" : ""}` },
+                { value: "google", label: `My Maps data: Google Maps API${info.data.mapsSources?.google === false ? " (no key yet)" : ""}` }]} />
           )}
           {can("run_scans") && kindReady && <button className="btn" disabled={!!busy || !mine.some((t) => t.active)} onClick={() => runTrack()}><Icon name="play" size={13} />Run all</button>}
           {can("run_scans") && kindReady && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={13} />Add {kind === "maps" ? "keywords" : "prompts"}</button>}
         </div>}>
         {!kindReady && <div className="callout warn"><Icon name="alert" />{KIND_LABEL[kind]} checks aren't connected yet.</div>}
+        {kind === "maps" && info.data?.mapsQuota && !info.data.mapsQuota.unlimited && kindReady && (
+          <div className={`callout ${info.data.mapsQuota.used >= info.data.mapsQuota.limit ? "warn" : ""}`}><Icon name="map" />
+            <div>{Math.max(0, info.data.mapsQuota.limit - info.data.mapsQuota.used)} of {info.data.mapsQuota.limit} Google Maps grid scans left this month{info.data.mapsQuota.used >= info.data.mapsQuota.limit ? " — they reset on the 1st." : "."}</div></div>
+        )}
+        {isAdmin && kind === "maps" && info.data?.settings && (
+          <div className="row hint" style={{ gap: 8 }}>
+            <span>Customers always scan with the Google Maps API. Grid scans each customer gets a month:</span>
+            <input className="input" type="number" min={0} max={10000} style={{ width: 90 }} defaultValue={info.data.settings.customerMapsScans ?? 5}
+              onBlur={(e: { currentTarget: HTMLInputElement }) => { const n = Number(e.currentTarget.value); if (Number.isFinite(n) && n !== (info.data?.settings?.customerMapsScans ?? 5)) void run("cms", async () => { await api.localCustomerScans(n); await info.reload(); }, "Saved"); }} />
+            <span>(you're unlimited)</span>
+          </div>
+        )}
         <p className="muted" style={{ marginTop: 0 }}>
           {kind === "maps" ? "Track Google Maps keywords on a grid around the business. Every scan is saved so you can compare and watch progress."
             : `Ask Google ${KIND_LABEL[kind]} the same prompt from every point on a grid: is the business named, is your site cited, and who does the answer recommend instead?`}
