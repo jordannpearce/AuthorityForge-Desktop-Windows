@@ -1,7 +1,7 @@
 {
   "name": "authorityforge-desktop",
   "private": true,
-  "version": "1.30.4",
+  "version": "1.31.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.2.5",
     "@fontsource/instrument-serif": "^5.2.5",
     "@tauri-apps/api": "^2.5.0",
+    "@tauri-apps/plugin-dialog": "^2.4.0",
     "@tauri-apps/plugin-opener": "^2.2.6",
     "@tauri-apps/plugin-process": "^2.2.1",
     "@tauri-apps/plugin-updater": "^2.7.0",

@@ -12,6 +12,7 @@ import type { KeyProvider, KeyStatus } from "../lib/types";
 import { PublishingAccounts } from "./brand/Studio";
 import { BillingPanel } from "./Billing";
 import { GitHubSettings } from "./webdesigner/GitHubConnect";
+import { DownloadsPanel } from "./settings/DownloadsPanel";
 
 export default function Settings() {
   const { user, plan, signOut, replaceToken, can, refresh, config } = useSession();
@@ -50,6 +51,7 @@ export default function Settings() {
       </div>
 
       <div className="stack-lg">
+        <DownloadsPanel />
         {config?.addons?.webdesigner && user?.role !== "staff" && <GitHubSettings />}
         <Panel title="Appearance">
           <div className="row between">

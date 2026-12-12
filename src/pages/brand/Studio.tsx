@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { api, download, mediaUrl, uploadMedia } from "../../lib/api";
+import { saveFile, api, download, mediaUrl, uploadMedia } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
-import type { TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene, BrandSocial } from "../../lib/types";
+import type { ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanItem, PlanKind, TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene, BrandSocial } from "../../lib/types";
 import { Empty, Modal, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad, useToast } from "../../components/ui";
 import { Icon } from "../../components/Icon";
+import { BrandPhotos } from "./BrandPhotos";
 import { Ext } from "./common";
 import { modelOptions, modelsFor, writerOptions } from "../../lib/models";
 
@@ -109,9 +110,8 @@ function ImageCreator({ brandId, brandName, onPost, onMade, embedded }: { brandI
     onMade?.();
   }, (count > 1 ? `${count} images made` : "Image made"));
   const saveImage = async (id: number, mime: string) => {
-    const url = await mediaUrl(id);
-    const a = document.createElement("a");
-    a.href = url; a.download = `${brandName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${id}.${mime.includes("jpeg") ? "jpg" : mime.includes("webp") ? "webp" : "png"}`; a.click();
+    const blob = await (await fetch(await mediaUrl(id))).blob();
+    await saveFile(blob, `${brandName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${id}.${mime.includes("jpeg") ? "jpg" : mime.includes("webp") ? "webp" : "png"}`);
   };
   const inner = (
       <div className="stack">
@@ -409,6 +409,8 @@ function CreatePanel({ brandId, brandName, defaultLocation, onCreated, onKind }:
             <label className="field"><span>Look &amp; feel (optional)</span>
               <input className="input" value={f.style} onChange={(e) => set("style", e.target.value)} placeholder="bright, handheld, real job sites" />
             </label>
+            {f.engine !== "motion" && <label className="row" style={{ gap: 8, gridColumn: "1 / -1" }}><Switch on={!f.noPhotos} onChange={(v) => set("noPhotos", !v)} />
+              <span className="hint">Use our brand photos (logo, van, shop, team, before &amp; after) where they fit the story — add them under <b>Brand photos</b> below</span></label>}
           </div>
         ) : photo ? (
           <div className="grid" style={{ gridTemplateColumns: st.images ? `0.8fr 0.7fr ${modelOptions(st.imageModels ?? []).length > 0 ? "1fr " : ""}1.4fr` : "1fr", gap: 10 }}>
@@ -467,7 +469,7 @@ function CreatePanel({ brandId, brandName, defaultLocation, onCreated, onKind }:
           </div>
         </div>
         {photo && (
-          <div className="stack" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+          <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 14 }}>
             <div className="row between wrap">
               <b>Photos for this post {picked.length > 0 && <span className="faint">· {picked.length} picked{phCount > 0 && st.images ? ` + ${phCount} to make` : ""}</span>}</b>
               <div className="row" style={{ gap: 6 }}>
@@ -667,7 +669,12 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
                 </label>
               </div>
               {motion ? (post.script?.motion ? <div className="row" style={{ gap: 8 }}><Switch on={!!set.keepDesign} onChange={(v) => S("keepDesign", v)} label="Keep design" /><span>Keep Claude's current design when re-rendering (off = a fresh design from your scenes)</span></div> : null)
-                : <div className="row" style={{ gap: 8 }}><Switch on={!!set.overlay} onChange={(v) => S("overlay", v)} label="On-screen text" /><span>Burn the on-screen text into the video</span></div>}
+                : <div className="stack" style={{ gap: 8 }}>
+                    <div className="row" style={{ gap: 8 }}><Switch on={!!set.overlay} onChange={(v) => S("overlay", v)} label="On-screen text" /><span>Burn the on-screen text into the video</span></div>
+                    <div className="row" style={{ gap: 8 }}><Switch on={!set.noPhotos} onChange={(v) => S("noPhotos", !v)} label="Your photos" /><span>Use your brand photos in the scenes the script picked them for</span></div>
+                    <div className="row" style={{ gap: 8 }}><Switch on={!set.noLogo} onChange={(v) => S("noLogo", !v)} label="Logo" /><span>Your logo in the corner (from Brand photos → Logo)</span></div>
+                    <div className="row" style={{ gap: 8 }}><Switch on={!set.noEndCard} onChange={(v) => S("noEndCard", !v)} label="End card" /><span>Close with your logo, name, phone and website</span></div>
+                  </div>}
             </>
           ) : photo ? (
             <>
@@ -850,6 +857,229 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
 
 // ---------- tab ----------
 
+// ---------- month plan ----------
+
+const PLAN_KIND: Record<PlanKind, { label: string; icon: "image" | "pin" | "video" | "file"; one: string }> = {
+  photo: { label: "Photo posts", icon: "image", one: "Photo post" },
+  gbp: { label: "Business Profile posts", icon: "pin", one: "Business Profile post" },
+  reel: { label: "Reels", icon: "video", one: "Reel" },
+  blog: { label: "Blog articles", icon: "file", one: "Blog article" },
+};
+const ITEM_STATUS: Record<PlanItem["status"], [string, "good" | "warn" | "bad" | undefined]> = {
+  planned: ["Planned", undefined], writing: ["Writing", "warn"], written: ["To review", undefined], failed: ["Needs a rewrite", "bad"],
+  skipped: ["Skipped", undefined], approved: ["Approved", "good"], making: ["Making media", "warn"], scheduled: ["Scheduled", "good"],
+};
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export function MonthPlan({ brandId, conns, social, onOpenPost }: { brandId: number; conns: PublishConnection[]; social: BrandSocial | null; onOpenPost: (id: number) => void }) {
+  const { config, can } = useSession();
+  const st = config!.studio!;
+  const { busy, run } = useAction();
+  const engines = Object.entries(st.videoEngines).filter(([, on]) => on).map(([k]) => k).filter((e) => e !== "motion");
+  const plans = useLoad(() => api.contentPlans(brandId).then((r) => r.plans).catch(() => [] as ContentPlanSummary[]), [brandId]);
+  const [open, setOpen] = useState(false);
+  const [plan, setPlan] = useState<ContentPlan | null>(null);
+  const [item, setItem] = useState<number | null>(null);
+  const tomorrow = new Date(Date.now() + 86400000);
+  const [f, setF] = useState<MonthPlanRequest>({ start: ymd(tomorrow), days: 28, mix: { photo: 3, gbp: 2, reel: 1, blog: 1 }, time: "10:00", tzOffset: 0, writer: "", focus: "", offer: "", engine: engines[0] ?? "" });
+  const [dest, setDest] = useState<Partial<Record<PlanKind, Record<string, PostTarget>>>>({});
+
+  const busyPlan = !!plan && (plan.status === "writing" || plan.items.some((i) => i.status === "approved" && i.kind !== "blog" || i.status === "making" || i.status === "writing"));
+  usePoll(busyPlan, async () => { if (plan) setPlan(await api.contentPlan(brandId, plan.id)); }, 4000);
+  useEffect(() => { if (plan && plan.status !== "writing") void plans.reload(); }, [plan?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const routes = social?.routes ?? st.socialRoutes;
+  const allTargets: (PublishTarget & { conn: number; via?: "zernio" })[] = [
+    ...conns.flatMap((c) => (c.targets ?? []).filter((t) => routeOf(routes, t.type) === "direct").map((t) => ({ ...t, conn: c.id }))),
+    ...(social?.enabled ? social.accounts.filter((t) => routeOf(routes, t.type) === "zernio").map((t) => ({ ...t, conn: 0, via: "zernio" as const })) : []),
+  ];
+  const perWeek = f.mix.photo + f.mix.gbp + f.mix.reel + f.mix.blog;
+  const total = Math.round(perWeek * f.days / 7);
+
+  const kindsIn = plan ? (["photo", "gbp", "reel", "blog"] as PlanKind[]).filter((k) => plan.items.some((i) => i.kind === k)) : [];
+  const toApprove = plan ? plan.items.filter((i) => i.status === "written") : [];
+  const missingDest = kindsIn.filter((k) => k !== "blog" && toApprove.some((i) => i.kind === k) && Object.keys(dest[k] ?? {}).length === 0);
+  const approve = (ids?: number[]) => run("approve", async () => {
+    const targets: Partial<Record<PlanKind, PostTarget[]>> = {};
+    for (const k of kindsIn) if (k !== "blog") targets[k] = Object.values(dest[k] ?? {});
+    const p = await api.approveContentPlan(brandId, plan!.id, { items: ids, targets });
+    setPlan(p);
+    return p.approved ?? 0;
+  }, (n) => `Approved ${n}. Photos and videos are being made, then each goes out on its day.`);
+
+  // calendar weeks (Mon..Sun) covering the plan
+  const weeks: Date[][] = [];
+  if (plan) {
+    const s0 = new Date(plan.start_date.slice(0, 10) + "T00:00:00");
+    const first = new Date(s0); first.setDate(s0.getDate() - ((s0.getDay() + 6) % 7));
+    const end = new Date(s0); end.setDate(s0.getDate() + plan.days - 1);
+    for (let d = new Date(first); d <= end;) {
+      const w: Date[] = [];
+      for (let i = 0; i < 7; i++) { w.push(new Date(d)); d.setDate(d.getDate() + 1); }
+      weeks.push(w);
+    }
+  }
+  const inPlan = (d: Date) => { if (!plan) return false; const s0 = new Date(plan.start_date.slice(0, 10) + "T00:00:00"); const diff = Math.round((d.getTime() - s0.getTime()) / 86400000); return diff >= 0 && diff < plan.days; };
+  const onDay = (d: Date) => (plan?.items ?? []).filter((i) => ymd(new Date(i.planned_for)) === ymd(d));
+  const cur = plan?.items.find((i) => i.id === item) ?? null;
+  const mixSel = (k: PlanKind) => (
+    <label className="field" key={k}><span>{PLAN_KIND[k].label} / week</span>
+      <Select value={String(f.mix[k])} onChange={(v) => setF((x) => ({ ...x, mix: { ...x.mix, [k]: Number(v) } }))} options={[0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: String(n) }))} />
+    </label>
+  );
+
+  return (
+    <Panel title="Month plan" action={<button className="btn ghost sm" onClick={() => setOpen((v) => !v)}>{open ? "Hide" : plans.data?.length ? `Show (${plans.data.length})` : "Plan a month"}</button>}>
+      {!open ? <p className="muted" style={{ margin: 0 }}>Write a month of photo posts, Business Profile posts, reels and blog articles in one go. You review everything on a calendar; nothing posts until you approve it.</p> : (
+        <div className="stack">
+          {(plans.data ?? []).length > 0 && (
+            <div className="row wrap" style={{ gap: 6 }}>
+              <button className={`chip${!plan ? " on" : ""}`} onClick={() => { setPlan(null); setItem(null); }}><Icon name="plus" size={12} /> New plan</button>
+              {(plans.data ?? []).map((p) => (
+                <button key={p.id} className={`chip${plan?.id === p.id ? " on" : ""}`} onClick={() => void run("open", async () => { setPlan(await api.contentPlan(brandId, p.id)); setItem(null); })}>
+                  {new Date(p.start_date.slice(0, 10) + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {p.days} days · {p.status === "writing" ? "writing…" : `${p.scheduled}/${p.items} scheduled`}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!plan ? (
+            can("create_content") ? (
+              <div className="stack">
+                <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 0.8fr 1.2fr", gap: 10 }}>
+                  <label className="field"><span>First day</span><input className="input" type="date" value={f.start} onChange={(e) => setF((x) => ({ ...x, start: e.target.value }))} /></label>
+                  <label className="field"><span>Length</span>
+                    <Select value={String(f.days)} onChange={(v) => setF((x) => ({ ...x, days: Number(v) }))} options={[[7, "1 week"], [14, "2 weeks"], [28, "4 weeks"], [31, "A month (31 days)"], [35, "5 weeks"]].map(([v, l]) => ({ value: String(v), label: String(l) }))} />
+                  </label>
+                  <label className="field"><span>Post time</span><input className="input" type="time" value={f.time} onChange={(e) => setF((x) => ({ ...x, time: e.target.value }))} /></label>
+                  <label className="field"><span>Writer</span><Select value={f.writer ?? ""} onChange={(v) => setF((x) => ({ ...x, writer: v }))} options={writerOptions(config)} /></label>
+                </div>
+                <div className="grid" style={{ gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>{(["photo", "gbp", "reel", "blog"] as PlanKind[]).map(mixSel)}</div>
+                <div className="grid" style={{ gridTemplateColumns: f.mix.reel > 0 && engines.length > 0 ? "1.4fr 1fr 1fr" : "1.4fr 1fr", gap: 10 }}>
+                  <label className="field"><span>Focus (optional)</span><input className="input" value={f.focus} onChange={(e) => setF((x) => ({ ...x, focus: e.target.value }))} placeholder="Water heaters and drain cleaning; winter prep" /></label>
+                  <label className="field"><span>Promotion to mention (optional)</span><input className="input" value={f.offer} onChange={(e) => setF((x) => ({ ...x, offer: e.target.value }))} placeholder="$50 off any water heater install" /></label>
+                  {f.mix.reel > 0 && engines.length > 0 && <label className="field"><span>Reel video engine</span>
+                    <Select value={f.engine ?? ""} onChange={(v) => setF((x) => ({ ...x, engine: v, videoModel: "" }))} options={engines.map((e) => ({ value: e, label: ENGINE_LABEL[e] ?? e }))} />
+                  </label>}
+                </div>
+                <div className="row between wrap">
+                  <span className="hint">About {total} items. Topics use this brand's tracked keywords. Photos and videos are only made after you approve, and count toward this month's allowance{st.limits.clipsLimit > 0 ? ` (video clips: ${st.limits.clips} / ${st.limits.clipsLimit})` : ""}.</span>
+                  <button className="btn primary" style={{ marginLeft: "auto" }} disabled={!!busy || total === 0} onClick={() => void run("make", async () => {
+                    const p = await api.createContentPlan(brandId, { ...f, tzOffset: -new Date(f.start + "T12:00:00").getTimezoneOffset() });
+                    setPlan(p); setItem(null); void plans.reload();
+                  })}>{busy === "make" ? <Spinner /> : <Icon name="calendar" size={14} />}Write the plan</button>
+                </div>
+              </div>
+            ) : <div className="callout"><Icon name="alert" />Your plan can view posts but not create them.</div>
+          ) : (
+            <div className="stack">
+              {plan.status === "writing" && <div className="stack" style={{ gap: 6 }}><Progress active /><div className="hint"><Spinner /> {plan.progress || "Writing…"} — this takes a few minutes; you can leave this page.</div></div>}
+              {plan.status === "failed" && <div className="callout warn"><Icon name="alert" />{plan.error || "The plan couldn't be written."}</div>}
+              <div className="row wrap" style={{ gap: 6 }}>
+                {kindsIn.map((k) => <span key={k} className="chip"><Icon name={PLAN_KIND[k].icon} size={12} /> {plan.items.filter((i) => i.kind === k).length} {PLAN_KIND[k].label.toLowerCase()}</span>)}
+                <span className="chip">{plan.items.filter((i) => i.status === "scheduled").length} scheduled</span>
+              </div>
+              <div className="plan-cal">
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="plan-dow">{d}</div>)}
+                {weeks.flat().map((d) => (
+                  <div key={ymd(d)} className={`plan-day${inPlan(d) ? "" : " out"}`}>
+                    <div className="plan-date">{d.getDate() === 1 || ymd(d) === plan.start_date.slice(0, 10) ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : d.getDate()}</div>
+                    {onDay(d).map((i) => (
+                      <button key={i.id} className={`plan-item k-${i.kind} s-${i.status}${item === i.id ? " on" : ""}`} onClick={() => setItem(i.id)} title={i.topic}>
+                        <Icon name={PLAN_KIND[i.kind].icon} size={11} />
+                        <span>{i.post_title || i.draft_title || i.topic || "…"}</span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+
+              {cur && <PlanItemCard brandId={brandId} plan={plan} it={cur} setPlan={setPlan} onOpenPost={onOpenPost} onClose={() => setItem(null)} />}
+
+              {plan.status !== "writing" && toApprove.length > 0 && can("publish_content") && (
+                <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+                  <b>Where each kind goes</b>
+                  {kindsIn.filter((k) => k !== "blog").map((k) => {
+                    const usable = allTargets.filter((t) => kindAllows(k as Post["kind"], t.type));
+                    return (
+                      <div key={k} className="row wrap" style={{ gap: 6 }}>
+                        <span className="label" style={{ minWidth: 170 }}><Icon name={PLAN_KIND[k].icon} size={12} /> {PLAN_KIND[k].label}</span>
+                        {usable.length === 0 && <span className="hint">Connect an account under Publishing accounts first.</span>}
+                        {usable.map((t) => {
+                          const key = t.type + ":" + t.id;
+                          const on = !!dest[k]?.[key];
+                          return <button key={key} className={`chip${on ? " on" : ""}`} onClick={() => setDest((x) => {
+                            const m = { ...(x[k] ?? {}) };
+                            if (on) delete m[key]; else m[key] = { conn: t.conn, type: t.type, id: t.id, name: t.name, page: t.page, via: t.via };
+                            return { ...x, [k]: m };
+                          })}>{on && <Icon name="check" size={11} />}{DEST[t.type]}: {t.name}</button>;
+                        })}
+                      </div>
+                    );
+                  })}
+                  {kindsIn.includes("blog") && <div className="hint">Blog articles are marked approved in Content drafts, ready to put on the website.</div>}
+                  <div className="row between wrap">
+                    <span className="hint">{missingDest.length > 0 ? `Pick where the ${missingDest.map((k) => PLAN_KIND[k].label.toLowerCase()).join(" and ")} go.` : `${toApprove.length} to approve. Each goes out at its time on the calendar.`}</span>
+                    <button className="btn primary" disabled={!!busy || missingDest.length > 0} onClick={() => void approve()}>{busy === "approve" ? <Spinner /> : <Icon name="check" size={14} />}Approve &amp; schedule {toApprove.length}</button>
+                  </div>
+                </div>
+              )}
+              <div className="row">
+                {can("create_content") && plan.status !== "writing" && <button className="btn ghost sm" disabled={!!busy} onClick={() => {
+                  if (window.confirm("Delete this plan? Drafts you haven't approved are deleted too. Scheduled posts stay scheduled in Studio.")) void run("del", async () => { await api.deleteContentPlan(brandId, plan.id); setPlan(null); setItem(null); await plans.reload(); }, "Plan deleted");
+                }}><Icon name="trash" size={13} /> Delete plan</button>}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function PlanItemCard({ brandId, plan, it, setPlan, onOpenPost, onClose }: { brandId: number; plan: ContentPlan; it: PlanItem; setPlan: (p: ContentPlan) => void; onOpenPost: (id: number) => void; onClose: () => void }) {
+  const { can } = useSession();
+  const { busy, run } = useAction();
+  const [topic, setTopic] = useState("");
+  const [when, setWhen] = useState(toLocalInput(new Date(it.planned_for)));
+  useEffect(() => { setWhen(toLocalInput(new Date(it.planned_for))); setTopic(""); }, [it.id, it.planned_for]);
+  const [lbl, tone] = ITEM_STATUS[it.status] ?? [it.status, undefined];
+  const locked = it.status === "scheduled" || it.status === "making" || it.status === "writing";
+  const editable = can("create_content") && !locked && plan.status !== "writing";
+  return (
+    <div className="card" style={{ padding: 14 }}>
+      <div className="row between" style={{ alignItems: "flex-start" }}>
+        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+          <div className="row wrap" style={{ gap: 6 }}><span className="chip"><Icon name={PLAN_KIND[it.kind].icon} size={12} /> {PLAN_KIND[it.kind].one}</span><Pill tone={tone}>{lbl}</Pill>
+            <span className="hint">{new Date(it.planned_for).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
+          <b>{it.post_title || it.draft_title || it.topic}</b>
+          {it.topic && (it.post_title || it.draft_title) && <span className="hint">Topic: {it.topic}{it.keyword ? ` · keyword: ${it.keyword}` : ""}</span>}
+        </div>
+        <button className="btn ghost sm" onClick={onClose}><Icon name="x" size={13} /></button>
+      </div>
+      {(it.caption || it.draft_preview) && <p className="muted" style={{ whiteSpace: "pre-wrap", margin: "10px 0 0", maxHeight: 160, overflow: "auto" }}>{it.caption || it.draft_preview}{it.draft_preview && it.draft_preview.length >= 300 ? "…" : ""}</p>}
+      {(it.error || it.post_error) && (it.status === "failed") && <div className="callout warn" style={{ marginTop: 10 }}><Icon name="alert" />{it.error || it.post_error}</div>}
+      <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
+        {it.post_id && <button className="btn sm" onClick={() => onOpenPost(it.post_id!)}><Icon name="edit" size={13} />Open in Studio to edit</button>}
+        {it.draft_id && <span className="hint">The full article is in Content drafts.</span>}
+        {editable && <>
+          <input className="input" type="datetime-local" style={{ width: 210 }} value={when} onChange={(e) => setWhen(e.target.value)} />
+          {when !== toLocalInput(new Date(it.planned_for)) && <button className="btn sm" disabled={!!busy} onClick={() => void run("move", async () => setPlan(await api.updatePlanItem(brandId, plan.id, it.id, { plannedFor: new Date(when).toISOString() })), "Moved")}>Move</button>}
+          {it.status !== "skipped" ? <button className="btn ghost sm" disabled={!!busy} onClick={() => void run("skip", async () => setPlan(await api.updatePlanItem(brandId, plan.id, it.id, { skip: true })))}>Skip</button>
+            : <button className="btn ghost sm" disabled={!!busy} onClick={() => void run("skip", async () => setPlan(await api.updatePlanItem(brandId, plan.id, it.id, { skip: false })))}>Include again</button>}
+        </>}
+      </div>
+      {editable && it.status !== "approved" && (
+        <div className="row" style={{ gap: 8, marginTop: 10 }}>
+          <input className="input" style={{ flex: 1 }} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="New topic (optional) — or leave empty to rewrite the same topic" />
+          <button className="btn sm" disabled={!!busy} onClick={() => void run("rw", async () => setPlan(await api.rewritePlanItem(brandId, plan.id, it.id, topic)), "Rewritten")}>{busy === "rw" ? <Spinner /> : <Icon name="refresh" size={13} />}Rewrite</button>
+        </div>
+      )}
+      {it.status === "scheduled" && <div className="hint" style={{ marginTop: 8 }}>Scheduled. To change or cancel it, open it in Studio.</div>}
+    </div>
+  );
+}
+
 export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
   const brandId = b.brand.id;
   const { config, can } = useSession();
@@ -895,6 +1125,8 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
       )}
       {can("create_content") && config.studio.images && createKind !== "photo" && <ImageCreator brandId={brandId} brandName={b.brand.name}
         onPost={(p) => { void list.reload(); setFilter("all"); setTop(false); setSel(p.id); setPost(p); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />}
+      <MonthPlan brandId={brandId} conns={conns.data ?? []} social={social} onOpenPost={(id) => { setFilter("all"); pick(id); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />
+      <BrandPhotos brandId={brandId} />
       {config.studio.zernio && <BrandAccounts brandId={brandId} data={social} reload={reloadSocial} />}
       <div id="studio-posts" />
       <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "photo", "gbp"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : k === "photo" ? "Photos" : "Business Profile"}</button>)}</div>}>

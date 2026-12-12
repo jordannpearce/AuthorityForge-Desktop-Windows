@@ -1,7 +1,6 @@
 import { Fragment, useState } from "react";
 import { UserWebDesigner } from "./webdesigner/GitHubConnect";
 import { useNavigate } from "react-router-dom";
-import { CatalogPanel, ServiceOrdersPanel } from "./AdminServices";
 import { ApisPanel, UserApiAccess } from "./AdminApis";
 import { AdminPhonePanel, UserAddons } from "./AdminPhone";
 import { AdminBillingPanel } from "./Billing";
@@ -13,11 +12,11 @@ import { Empty, ErrorNote, Field, Kpi, Modal, PageLoader, Panel, Pill, Select, S
 import { Icon } from "../components/Icon";
 import { Ext } from "./brand/common";
 
-type Tab = "services" | "catalog" | "work" | "users" | "plans" | "apis" | "phone" | "billing" | "indexing";
+type Tab = "work" | "users" | "plans" | "apis" | "phone" | "billing" | "indexing";
 
 export default function Admin() {
   const { isStaff } = useSession();
-  const [tab, setTab] = useState<Tab>("services");
+  const [tab, setTab] = useState<Tab>("work");
   if (isStaff) return <StaffAdmin />;
   return (
     <div className="page">
@@ -27,9 +26,7 @@ export default function Admin() {
           <h1 style={{ marginTop: 6 }}>Run the <span className="serif">forge</span></h1>
         </div>
       </div>
-      <Tabs tabs={[{ id: "services", label: "Service orders" }, { id: "catalog", label: "Catalog" }, { id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "apis", label: "APIs" }, { id: "phone", label: "Zernio · Calls & SMS" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
-      {tab === "services" && <ServiceOrdersPanel />}
-      {tab === "catalog" && <CatalogPanel />}
+      <Tabs tabs={[{ id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "apis", label: "APIs" }, { id: "phone", label: "Zernio · Calls & SMS" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
       {tab === "work" && <Work />}
       {tab === "users" && <Users />}
       {tab === "plans" && <Plans />}

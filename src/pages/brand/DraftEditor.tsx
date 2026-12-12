@@ -5,7 +5,7 @@ import {
   cleanHtml, exportHtml, fullPage, htmlToMd, joinTitleMeta, mdToHtml, plainText, sanitizeHtml, splitTitleMeta, toJsx, toWordPressBlocks, wordCount,
 } from "../../lib/mdhtml";
 import { Modal, Pill, Select, Switch, useAction, useLoad, useToast } from "../../components/ui";
-import { api } from "../../lib/api";
+import { saveFile, api } from "../../lib/api";
 import { openExternal } from "../../lib/secure";
 import { useSession } from "../../lib/session";
 import { reviewHtml, toReviewDoc } from "../../lib/review";
@@ -26,9 +26,7 @@ const LEGEND: { key: ChangeKey; label: string; hint: string; count: (c: ChangeCo
 function slug(s: string) { return s.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "content"; }
 
 function downloadFile(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement("a"); a.href = url; a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  void saveFile(new Blob([text], { type }), name);
 }
 
 async function copyRich(html: string, text: string) {

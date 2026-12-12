@@ -132,22 +132,36 @@ export function ScoreRing({ score, size = 120, label = true }: { score?: number 
 
 // ---------- toasts ----------
 
-interface Toast { id: number; text: string; tone?: "bad" }
+interface Toast { id: number; text: string; tone?: "bad"; path?: string }
 const ToastCtx = createContext<(text: string, tone?: "bad") => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
   const n = useRef(0);
-  const push = useCallback((text: string, tone?: "bad") => {
+  const push = useCallback((text: string, tone?: "bad", path?: string) => {
     const id = ++n.current;
-    setItems((x) => [...x, { id, text, tone }]);
-    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), 4200);
+    setItems((x) => [...x, { id, text, tone, path }]);
+    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), path ? 9000 : 4200);
   }, []);
+  // files the app saved: say where, with a way to open the folder
+  useEffect(() => {
+    const on = (e: Event) => {
+      const p = (e as CustomEvent<string>).detail;
+      if (p) push("Saved to " + p, undefined, p);
+    };
+    window.addEventListener("af:saved", on);
+    return () => window.removeEventListener("af:saved", on);
+  }, [push]);
   return (
     <ToastCtx.Provider value={push}>
       {children}
       <div className="toast-wrap" aria-live="polite">
-        {items.map((t) => <div key={t.id} className={`toast ${t.tone ?? ""}`}>{t.text}</div>)}
+        {items.map((t) => (
+          <div key={t.id} className={`toast ${t.tone ?? ""}`}>
+            <span style={{ wordBreak: "break-all" }}>{t.text}</span>
+            {t.path && <button className="btn ghost sm" style={{ marginLeft: 10 }} onClick={() => void import("../lib/downloads").then((d) => d.showInFolder(t.path!))}>Show in folder</button>}
+          </div>
+        ))}
       </div>
     </ToastCtx.Provider>
   );

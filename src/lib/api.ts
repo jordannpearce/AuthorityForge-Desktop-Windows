@@ -1,4 +1,4 @@
-import type { GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   BrandGoogle, SearchPerf, SiteAnalytics, BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates,
@@ -89,15 +89,14 @@ export async function download(path: string, fallbackName: string) {
   const res = await raw("GET", path);
   const disp = res.headers.get("Content-Disposition") ?? "";
   const name = /filename="?([^";]+)"?/i.exec(disp)?.[1] ?? fallbackName;
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  await saveFile(await res.blob(), name);
+}
+
+/** Saves a file the app made: in the Windows app straight to the download folder (or where the
+ * user picks, when they chose "ask"), elsewhere through the browser. */
+export async function saveFile(blob: Blob, name: string): Promise<string | null> {
+  const { saveDownload } = await import("./downloads");
+  return saveDownload(blob, name);
 }
 
 const mediaCache = new Map<number, Promise<string>>();
@@ -113,12 +112,12 @@ export function mediaUrl(id: number): Promise<string> {
 }
 
 /** Upload a photo or video file to a brand's media library. */
-export async function uploadMedia(brandId: number, file: File): Promise<{ id: number; kind: string; mime: string; size: number }> {
+export async function uploadMedia(brandId: number, file: File, folder = ""): Promise<{ id: number; kind: string; mime: string; size: number }> {
   const headers: Record<string, string> = { "Content-Type": file.type || "application/octet-stream" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(`${apiUrl()}/v1/brands/${brandId}/media?name=${encodeURIComponent(file.name)}`, { method: "POST", headers, body: file });
+    res = await fetch(`${apiUrl()}/v1/brands/${brandId}/media?name=${encodeURIComponent(file.name)}${folder ? `&folder=${encodeURIComponent(folder)}` : ""}`, { method: "POST", headers, body: file });
   } catch {
     throw new ApiError(0, "The upload didn't reach AuthorityForge. Check your connection.");
   }
@@ -230,8 +229,17 @@ export const api = {
   generatePost: (id: number, pid: number, engine?: string) => request<Post>("POST", `${B(id)}/posts/${pid}/generate`, { engine }),
   publishPost: (id: number, pid: number, targets: PostTarget[], at?: string) => request<Post>("POST", `${B(id)}/posts/${pid}/publish`, { targets, at }),
   unschedulePost: (id: number, pid: number) => request<Post>("POST", `${B(id)}/posts/${pid}/unschedule`),
+  contentPlans: (id: number) => request<{ plans: ContentPlanSummary[] }>("GET", `${B(id)}/plans`),
+  createContentPlan: (id: number, body: MonthPlanRequest) => request<ContentPlan>("POST", `${B(id)}/plans`, body),
+  contentPlan: (id: number, pid: number) => request<ContentPlan>("GET", `${B(id)}/plans/${pid}`),
+  deleteContentPlan: (id: number, pid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/plans/${pid}`),
+  approveContentPlan: (id: number, pid: number, body: { items?: number[]; targets: Partial<Record<PlanKind, PostTarget[]>> }) => request<ContentPlan>("POST", `${B(id)}/plans/${pid}/approve`, body),
+  updatePlanItem: (id: number, pid: number, iid: number, body: { plannedFor?: string; skip?: boolean }) => request<ContentPlan>("PATCH", `${B(id)}/plans/${pid}/items/${iid}`, body),
+  rewritePlanItem: (id: number, pid: number, iid: number, topic = "") => request<ContentPlan>("POST", `${B(id)}/plans/${pid}/items/${iid}/rewrite`, { topic }),
   media: (id: number) => request<MediaItem[]>("GET", `${B(id)}/media`),
   deleteMedia: (id: number, mid: number) => request<unknown>("DELETE", `${B(id)}/media/${mid}`),
+  brandPhotos: (id: number) => request<{ folders: PhotoFolder[]; photos: MediaItem[] }>("GET", `${B(id)}/media?folders=1`),
+  updateMedia: (id: number, mid: number, body: { folder?: string; label?: string }) => request<{ ok: boolean }>("PATCH", `${B(id)}/media/${mid}`, body),
   publishConnections: () => request<{ connections: PublishConnection[]; google: boolean; meta: boolean; tiktok?: boolean }>("GET", "/v1/publish/connections"),
   publishConnect: (platform: "google" | "meta" | "tiktok") => request<{ url: string }>("GET", `/v1/publish/connect/${platform}`),
   refreshConnection: (cid: number) => request<PublishConnection>("POST", `/v1/publish/connections/${cid}/refresh`),
@@ -281,7 +289,7 @@ export const api = {
   startContentAudit: (id: number, semantic: boolean, engine?: string, maxPages?: number) => request<{ crawl: CrawlRun }>("POST", `${B(id)}/crawl/content`, { maxPages, semantic, engine }),
   write: (id: number, body: WriteRequest) => request<{ draft: Draft }>("POST", `${B(id)}/content/write`, body),
   drafts: (id: number) => request<{ drafts: Draft[]; kinds: Record<string, string> }>("GET", `${B(id)}/content/drafts`),
-  createImages: (id: number, body: { prompt: string; aspect: string; count: number; model?: string }) => request<{ images: MediaItem[] }>("POST", `${B(id)}/studio/images`, body),
+  createImages: (id: number, body: { prompt: string; aspect: string; count: number; model?: string; folder?: string }) => request<{ images: MediaItem[] }>("POST", `${B(id)}/studio/images`, body),
   siteDetails: (url: string) => request<{ details: SiteDetails }>("POST", "/v1/site-details", { url }),
   optimizeCompare: (id: number, cid: number, skip: string[]) => request<{ draft: Draft }>("POST", `${B(id)}/content/compare/${cid}/optimize`, { skip }),
   draft: (id: number, did: number) => request<{ draft: Draft }>("GET", `${B(id)}/content/drafts/${did}`),

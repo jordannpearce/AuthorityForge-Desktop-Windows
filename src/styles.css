@@ -267,6 +267,8 @@ textarea.input { height: auto; min-height: 84px; padding: 10px 12px; resize: ver
 
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 12px; color: var(--text-2); }
 .chip.on { border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); }
+button.chip { background: none; cursor: pointer; font: inherit; font-size: 12px; }
+button.chip.on { background: var(--accent-soft); }
 
 /* ---------- modal ---------- */
 .overlay { position: fixed; inset: 0; background: rgba(2, 4, 8, 0.6); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 50; padding: 24px; animation: fade .15s ease; }
@@ -521,3 +523,23 @@ tr.lg-ours td { background: var(--accent-soft); }
 .rv-key-has i { background: none; border-bottom: 2px dotted var(--c-add); border-radius: 0; } .rv-key-gap i { background: none; border-bottom: 2px dotted var(--c-rec); border-radius: 0; }
 .rv-key:not(.on) { opacity: .5; }
 .rv-key-has, .rv-key-gap { opacity: 1 !important; }
+
+/* month plan calendar */
+.plan-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.plan-dow { font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: .04em; padding: 0 4px 2px; }
+.plan-day { min-height: 92px; border: 1px solid var(--border); border-radius: 8px; padding: 5px; display: flex; flex-direction: column; gap: 3px; background: var(--panel); }
+.plan-day.out { opacity: .35; background: transparent; }
+.plan-date { font-size: 11px; opacity: .6; }
+.plan-item { display: flex; align-items: center; gap: 4px; width: 100%; text-align: left; font-size: 11.5px; line-height: 1.25; padding: 3px 5px; border-radius: 5px;
+  border: 1px solid transparent; background: var(--raised); color: var(--text); cursor: pointer; }
+.plan-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.plan-item:hover, .plan-item.on { border-color: var(--accent); }
+.plan-item.k-photo { box-shadow: inset 3px 0 0 #5aa9ff; }
+.plan-item.k-gbp { box-shadow: inset 3px 0 0 #3ddc84; }
+.plan-item.k-reel { box-shadow: inset 3px 0 0 #d4ff4f; }
+.plan-item.k-blog { box-shadow: inset 3px 0 0 #c084fc; }
+.plan-item.s-skipped { opacity: .45; text-decoration: line-through; }
+.plan-item.s-failed { border-color: var(--danger); }
+.plan-item.s-scheduled::after { content: "✓"; margin-left: auto; color: var(--accent); }
+.plan-item.s-writing, .plan-item.s-planned { opacity: .6; }
+button.chip.on { border-color: var(--accent); color: var(--text); }

@@ -400,6 +400,7 @@ export interface PostSettings {
   videoModel?: string; imageModel?: string; tiktokPrivacy?: string; photos?: number[] | null;
   topic: string; cta: string; ctaUrl: string; eventTitle: string; eventStart: string; eventEnd: string;
   coupon: string; terms: string; offerLink: string;
+  noLogo?: boolean; noEndCard?: boolean; noPhotos?: boolean;
 }
 export interface PostTarget { conn: number; type: string; id: string; name: string; page?: string; via?: "zernio" }
 export interface TargetResult { status: "published" | "failed"; url?: string; remoteId?: string; error?: string; note?: string; at: string }
@@ -430,11 +431,12 @@ export interface PublishConnection {
   id: number; platform: "google" | "meta" | "tiktok"; name: string; targets: PublishTarget[] | null; last_error: string;
   created_at: string; refreshed_at: string; owner: string;
 }
-export interface MediaItem { id: number; kind: "image" | "video"; mime: string; size: number; meta: Record<string, unknown> | null; created_at: string }
+export interface MediaItem { id: number; kind: "image" | "video"; mime: string; size: number; meta: Record<string, unknown> | null; created_at: string; folder?: string; label?: string }
+export interface PhotoFolder { key: string; label: string; hint: string }
 export interface PlanRequest {
   kind: "reel" | "gbp" | "photo"; topic: string; keyword?: string; location?: string; writer?: string; scenes?: number; seconds?: number;
   engine?: string; style?: string; tone?: string; offer?: string; postType?: string; cta?: string; ctaUrl?: string; image?: boolean;
-  videoModel?: string; imageModel?: string;
+  videoModel?: string; imageModel?: string; noPhotos?: boolean;
 }
 
 // ---------- mentions, order center, email sending ----------
@@ -612,3 +614,23 @@ export interface WebSite {
 }
 export interface SiteMessage { id: number; role: "user" | "assistant" | "error" | "system"; text: string; created_at: string }
 export interface PushResult { repo: string; repoUrl: string; branch: string; commit: string; url: string; pagesUrl?: string; pagesError?: string }
+
+// ---------- month content plans ----------
+export type PlanKind = "photo" | "gbp" | "reel" | "blog";
+export interface PlanMix { photo: number; gbp: number; reel: number; blog: number }
+export interface MonthPlanRequest {
+  start: string; days: number; mix: PlanMix; time: string; tzOffset: number;
+  writer?: string; focus?: string; offer?: string; engine?: string; videoModel?: string; imageModel?: string;
+}
+export interface PlanItem {
+  id: number; kind: PlanKind; planned_for: string; topic: string; keyword: string; angle: string;
+  status: "planned" | "writing" | "written" | "failed" | "skipped" | "approved" | "making" | "scheduled"; error: string;
+  post_id: number | null; draft_id: number | null; targets: PostTarget[] | null;
+  post_title: string | null; caption: string | null; post_status: Post["status"] | null; media_id: number | null; scheduled_at: string | null; post_error: string | null;
+  draft_title: string | null; draft_preview: string | null;
+}
+export interface ContentPlan {
+  id: number; brand_id: number; start_date: string; days: number; status: "writing" | "ready" | "failed"; progress: string; error: string;
+  created_at: string; request: MonthPlanRequest; items: PlanItem[]; approved?: number;
+}
+export interface ContentPlanSummary { id: number; start_date: string; days: number; status: ContentPlan["status"]; progress: string; error: string; created_at: string; items: number; scheduled: number }

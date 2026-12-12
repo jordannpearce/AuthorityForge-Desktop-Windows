@@ -19,7 +19,6 @@ import Backlinks from "./Backlinks";
 import Links from "./Links";
 import Report from "./Report";
 import Studio from "./Studio";
-import Orders from "./Orders";
 import Calls from "./Calls";
 import Google from "./Google";
 
@@ -37,7 +36,6 @@ const TABS = [
   { id: "footprint", label: "Footprint" },
   { id: "backlinks", label: "Backlinks" },
   { id: "links", label: "Live links" },
-  { id: "orders", label: "Order" },
   { id: "report", label: "Report" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -109,7 +107,6 @@ export default function BrandDetail() {
       {tab === "footprint" && <FootprintTab {...props} />}
       {tab === "backlinks" && <Backlinks {...props} />}
       {tab === "links" && <Links {...props} />}
-      {tab === "orders" && <Orders {...props} />}
       {tab === "report" && <Report {...props} />}
 
       {editing && <BrandForm brand={b} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void reload(); }} />}
