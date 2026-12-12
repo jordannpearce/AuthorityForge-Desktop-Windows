@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, download } from "../lib/api";
 import { useSession } from "../lib/session";
 import { openExternal } from "../lib/secure";
-import type { GitHubRepo, PushResult, SiteMessage, SiteModel, WebSite } from "../lib/types";
+import type { GitHubRepo, PushResult, SiteFamily, SiteMessage, SiteModel, WebSite } from "../lib/types";
 import { Empty, ErrorNote, Field, Modal, PageLoader, Panel, Select, Spinner, Switch, useAction, useLoad, usePoll } from "../components/ui";
 import { Icon } from "../components/Icon";
 import { GitHubConnect } from "./webdesigner/GitHubConnect";
@@ -14,6 +14,7 @@ export default function WebDesigner() {
   const [params, setParams] = useSearchParams();
   const brands = useLoad(() => api.brands(seesAll), [seesAll]);
   const models = useLoad(() => api.siteModels(), []);
+  const choices: Choices = { models: models.data?.models ?? [], families: models.data?.families?.length ? models.data.families : famsFrom(models.data?.models ?? []) };
   const brandId = Number(params.get("brand")) || brands.data?.brands[0]?.id || 0;
   const siteId = Number(params.get("site")) || 0;
   const setQ = (k: string, v: string | number | null) => {
@@ -28,7 +29,7 @@ export default function WebDesigner() {
   if (brands.loading && !brands.data) return <PageLoader />;
   if (brands.error && !brands.data) return <div className="page"><ErrorNote text={brands.error} onRetry={brands.reload} /></div>;
   const list = brands.data?.brands ?? [];
-  if (siteId) return <SiteWorkspace id={siteId} models={models.data?.models ?? []} onBack={() => setQ("site", null)} />;
+  if (siteId) return <SiteWorkspace id={siteId} models={choices} onBack={() => setQ("site", null)} />;
   return (
     <div className="page">
       <div className="page-head">
@@ -42,8 +43,43 @@ export default function WebDesigner() {
         )}
       </div>
       {list.length === 0 ? <Empty title="Add a brand first">The designer builds the site from a brand's name, services, phone and location.</Empty>
-        : <SiteList brandId={brandId} models={models.data?.models ?? []} onOpen={(id) => setQ("site", id)} />}
+        : <SiteList brandId={brandId} models={choices} onOpen={(id) => setQ("site", id)} />}
     </div>
+  );
+}
+
+type Choices = { models: SiteModel[]; families: SiteFamily[] };
+
+/** Without the server's grouping: one AI per listed model. */
+function famsFrom(ms: SiteModel[]): SiteFamily[] {
+  return ms.map((m) => ({ key: m.model, label: m.label, default: m.model, models: [m] }));
+}
+
+function familyOf(c: Choices, model: string): SiteFamily | undefined {
+  return c.families.find((f) => f.models.some((m) => m.model === model));
+}
+
+function modelLabel(c: Choices, model: string): string {
+  const f = familyOf(c, model);
+  const m = f?.models.find((x) => x.model === model);
+  if (!f) return "AI";
+  return m && m.label !== f.label ? `${f.label} · ${m.label}` : f.label;
+}
+
+/** Two dropdowns: which AI, then which version of it. */
+function ModelPicker({ c, value, onChange, compact }: { c: Choices; value: string; onChange: (m: string) => void; compact?: boolean }) {
+  const fam = familyOf(c, value) ?? c.families[0];
+  if (!fam) return null;
+  const pickFam = (k: string) => { const f = c.families.find((x) => x.key === k); if (f) onChange(f.default); };
+  const famSel = <Select value={fam.key} style={compact ? { width: 120 } : undefined} onChange={pickFam} options={c.families.map((f) => ({ value: f.key, label: f.label }))} />;
+  const verSel = <Select value={fam.models.some((m) => m.model === value) ? value : fam.default} style={compact ? { flex: 1, minWidth: 0 } : undefined} onChange={onChange}
+    options={fam.models.map((m) => ({ value: m.model, label: m.label === fam.label ? `${m.model.split("/").pop()} (recommended)` : m.label }))} />;
+  if (compact) return <div className="row" style={{ gap: 6, flex: 1, minWidth: 0 }}>{famSel}{verSel}</div>;
+  return (
+    <>
+      <label className="field"><span>Designed by</span>{famSel}</label>
+      <label className="field"><span>{fam.label} model</span>{verSel}</label>
+    </>
   );
 }
 
@@ -62,7 +98,7 @@ function StatusPill({ s }: { s: WebSite }) {
   return <span className="pill good">Ready</span>;
 }
 
-function SiteList({ brandId, models, onOpen }: { brandId: number; models: SiteModel[]; onOpen: (id: number) => void }) {
+function SiteList({ brandId, models, onOpen }: { brandId: number; models: Choices; onOpen: (id: number) => void }) {
   const { can } = useSession();
   const { data, error, loading, reload } = useLoad(() => api.sites(brandId), [brandId]);
   const [creating, setCreating] = useState(false);
@@ -85,7 +121,7 @@ function SiteList({ brandId, models, onOpen }: { brandId: number; models: SiteMo
           {sites.map((s) => (
             <button key={s.id} className="card click" style={{ textAlign: "left", padding: 16, border: "1px solid var(--border)", borderRadius: 14, background: "var(--raised)", cursor: "pointer", font: "inherit", color: "inherit" }} onClick={() => onOpen(s.id)}>
               <div className="row between" style={{ marginBottom: 8 }}><b className="truncate">{s.name}</b><StatusPill s={s} /></div>
-              <div className="hint">{s.kind === "single" ? "One page" : `${s.file_list.filter((f) => f.path.endsWith(".html")).length} pages`} · {models.find((m) => m.model === s.model)?.label ?? "AI"} · {ago(s.updated_at)}</div>
+              <div className="hint">{s.kind === "single" ? "One page" : `${s.file_list.filter((f) => f.path.endsWith(".html")).length} pages`} · {modelLabel(models, s.model)} · {ago(s.updated_at)}</div>
               {s.repo && <div className="hint truncate" style={{ marginTop: 6 }}><Icon name="share" size={12} /> {s.repo}{s.pushed_at ? ` · pushed ${ago(s.pushed_at)}` : ""}</div>}
             </button>
           ))}
@@ -96,8 +132,8 @@ function SiteList({ brandId, models, onOpen }: { brandId: number; models: SiteMo
   );
 }
 
-function NewSite({ brandId, models, onClose, onMade }: { brandId: number; models: SiteModel[]; onClose: () => void; onMade: (id: number) => void }) {
-  const [f, setF] = useState({ name: "", model: models[0]?.model ?? "", kind: "multi" as "multi" | "single", pages: "Home, Services, About, Contact", style: "", colors: "", notes: "" });
+function NewSite({ brandId, models, onClose, onMade }: { brandId: number; models: Choices; onClose: () => void; onMade: (id: number) => void }) {
+  const [f, setF] = useState({ name: "", model: models.families[0]?.default ?? models.models[0]?.model ?? "", kind: "multi" as "multi" | "single", pages: "Home, Services, About, Contact", style: "", colors: "", notes: "" });
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const { busy, run } = useAction();
   const make = () => run("make", async () => {
@@ -110,9 +146,9 @@ function NewSite({ brandId, models, onClose, onMade }: { brandId: number; models
       <button className="btn primary" disabled={!!busy || !f.model} onClick={() => void make()}>{busy ? <Spinner /> : <Icon name="sparkle" size={16} />}Design it</button>
     </>}>
       <div className="stack-lg">
+        <Field label="Site name (optional)" placeholder="e.g. Main website" value={f.name} onChange={(e) => set("name", e.target.value)} />
         <div className="grid cols-2">
-          <Field label="Site name (optional)" placeholder="e.g. Main website" value={f.name} onChange={(e) => set("name", e.target.value)} />
-          <label className="field"><span>Designed by</span><Select value={f.model} onChange={(v) => set("model", v)} options={models.map((m) => ({ value: m.model, label: m.label }))} /></label>
+          <ModelPicker c={models} value={f.model} onChange={(v) => set("model", v)} />
         </div>
         <div className="segmented">
           <button className={f.kind === "multi" ? "on" : ""} onClick={() => set("kind", "multi")}>Multi-page site</button>
@@ -145,7 +181,7 @@ function previewDoc(files: Record<string, string>, page: string): string {
   return html;
 }
 
-function SiteWorkspace({ id, models, onBack }: { id: number; models: SiteModel[]; onBack: () => void }) {
+function SiteWorkspace({ id, models, onBack }: { id: number; models: Choices; onBack: () => void }) {
   const { can, isAdmin } = useSession();
   const { data, error, loading, reload, setData } = useLoad(() => api.site(id), [id]);
   const [page, setPage] = useState("index.html");
@@ -254,7 +290,7 @@ function CodeEditor({ siteId, path, value, editable, onSaved }: { siteId: number
   );
 }
 
-function Chat({ site, messages, models, page, editable, onSent }: { site: WebSite; messages: SiteMessage[]; models: SiteModel[]; page: string; editable: boolean; onSent: () => void }) {
+function Chat({ site, messages, models, page, editable, onSent }: { site: WebSite; messages: SiteMessage[]; models: Choices; page: string; editable: boolean; onSent: () => void }) {
   const [text, setText] = useState("");
   const [model, setModel] = useState(site.model);
   const { busy, run } = useAction();
@@ -280,8 +316,8 @@ function Chat({ site, messages, models, page, editable, onSent }: { site: WebSit
         <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 80 }} placeholder={`Change ${page}… or the whole site`} maxLength={4000}
           value={text} disabled={working} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { const k = e as unknown as { key: string; ctrlKey: boolean; metaKey: boolean }; if (k.key === "Enter" && (k.ctrlKey || k.metaKey) && text.trim()) void send(); }} />
-        <div className="row between">
-          <Select value={model} style={{ width: 160 }} onChange={setModel} options={models.map((m) => ({ value: m.model, label: m.label }))} />
+        <ModelPicker compact c={models} value={model} onChange={setModel} />
+        <div className="row" style={{ justifyContent: "flex-end" }}>
           <button className="btn primary sm" disabled={working || !!busy || !text.trim()} onClick={() => void send()}>{busy ? <Spinner /> : <Icon name="send" size={14} />}Send</button>
         </div>
       </div>}
