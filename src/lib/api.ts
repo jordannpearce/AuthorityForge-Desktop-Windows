@@ -297,7 +297,7 @@ export const api = {
   saveReportSections: (id: number, body: { sections?: Record<string, boolean>; reset?: boolean }) =>
     request<{ sections: ReportSection[]; source: "brand" | "default" }>("PUT", `${B(id)}/report/sections`, body),
   saveReportDefaults: (sections: Record<string, boolean>) => request<{ sections: ReportSection[] }>("PUT", "/v1/admin/report-sections", { sections }),
-  local: (id: number) => request<{ center: { lat: number; lng: number; source: string } | null; tracks: LocalTrack[]; ready: { grid: boolean; search: boolean; aio: boolean; aimode: boolean }; settings?: { aiSource: string } }>("GET", `${B(id)}/local`),
+  local: (id: number) => request<{ center: { lat: number; lng: number; source: string } | null; tracks: LocalTrack[]; ready: { grid: boolean; search: boolean; aio: boolean; aimode: boolean }; settings?: { aiSource: string; mapsSource?: string }; mapsSources?: { dataforseo: boolean; google: boolean } }>("GET", `${B(id)}/local`),
   localScan: (id: number, sid: number) => request<{ scan: LocalScan }>("GET", `${B(id)}/local/scans/${sid}`),
   localTrackScans: (id: number, tid: number) => request<{ scans: LocalScanLite[] }>("GET", `${B(id)}/local/tracks/${tid}/scans`),
   addLocalTracks: (id: number, body: { kind: LocalKind; texts: string[]; size: number; spacingKm: number; lat?: number; lng?: number; schedule: string; run: boolean }) =>
@@ -308,6 +308,7 @@ export const api = {
   runLocal: (id: number, body: { trackIds?: number[]; kind?: LocalKind }) => request<{ queued: number }>("POST", `${B(id)}/local/run`, body),
   deleteLocalScan: (id: number, sid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/local/scans/${sid}`),
   localSettings: (aiSource: string) => request<{ settings: { aiSource: string } }>("PUT", "/v1/admin/local-settings", { aiSource }),
+  localMapsSource: (mapsSource: string) => request<{ settings: { aiSource: string; mapsSource: string } }>("PUT", "/v1/admin/local-settings", { mapsSource }),
   compares: (id: number) => request<{ compares: Compare[] }>("GET", `${B(id)}/content/compare`),
   compare: (id: number, cid: number) => request<{ compare: Compare }>("GET", `${B(id)}/content/compare/${cid}`),
   startCompare: (id: number, body: { keyword: string; location?: string; target?: string; depth?: number; semantic?: boolean; authority?: boolean; engine?: string }) =>

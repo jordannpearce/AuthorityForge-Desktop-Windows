@@ -227,6 +227,11 @@ export default function Local({ b }: TabProps) {
             <Select value={info.data.settings.aiSource} style={{ width: 250 }} onChange={(v) => void run("src", async () => { await api.localSettings(v); await info.reload(); }, "Data source saved")}
               options={[{ value: "auto", label: "Source: default (exact GPS)" }, { value: "primary", label: "Source: primary" }, { value: "alternate", label: "Source: alternate" }]} />
           )}
+          {isAdmin && kind === "maps" && info.data?.settings && (
+            <Select value={info.data.settings.mapsSource ?? "auto"} style={{ width: 270 }} onChange={(v) => void run("msrc", async () => { await api.localMapsSource(v); await info.reload(); }, "Maps data source saved")}
+              options={[{ value: "auto", label: "Maps data: default" }, { value: "dataforseo", label: `Maps data: DataForSEO${info.data.mapsSources?.dataforseo === false ? " (not set up)" : ""}` },
+                { value: "google", label: `Maps data: Google Maps API${info.data.mapsSources?.google === false ? " (no key yet)" : ""}` }]} />
+          )}
           {can("run_scans") && kindReady && <button className="btn" disabled={!!busy || !mine.some((t) => t.active)} onClick={() => runTrack()}><Icon name="play" size={13} />Run all</button>}
           {can("run_scans") && kindReady && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={13} />Add {kind === "maps" ? "keywords" : "prompts"}</button>}
         </div>}>
