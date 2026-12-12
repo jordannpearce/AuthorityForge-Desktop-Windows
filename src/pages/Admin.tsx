@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { UserWebDesigner } from "./webdesigner/GitHubConnect";
 import { useNavigate } from "react-router-dom";
 import { CatalogPanel, ServiceOrdersPanel } from "./AdminServices";
 import { ApisPanel, UserApiAccess } from "./AdminApis";
@@ -208,7 +209,7 @@ function Users({ readOnly }: { readOnly?: boolean } = {}) {
           <tbody>{list.map((u) => (
             <tr key={u.id} className="click" onClick={() => setEditing(u)}>
               <td><b>{u.name || u.email}</b>{u.name && <div className="hint">{u.email}</div>}</td>
-              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : cap(u.plan)}{u.calltracking && <div className="hint">+ Calls &amp; SMS</div>}{u.role === "user" && u.brand_limit != null && <div className="hint">{u.brand_limit} brand{u.brand_limit === 1 ? "" : "s"} allowed</div>}</td>
+              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : cap(u.plan)}{u.calltracking && <div className="hint">+ Calls &amp; SMS</div>}{u.webdesigner && <div className="hint">+ Web Designer</div>}{u.role === "user" && u.brand_limit != null && <div className="hint">{u.brand_limit} brand{u.brand_limit === 1 ? "" : "s"} allowed</div>}</td>
               <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : u.status === "pending" ? <Pill tone="warn" dot>Awaiting approval</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
               <td>{u.paid_until ? fmtDate(u.paid_until) : "—"}</td>
               <td className="num">{u.brands ?? 0}</td><td className="num">{u.checks_today ?? 0}</td>
@@ -367,6 +368,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
         <label className="field"><span>Notes</span><textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 70 }} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></label>
         {u && <UserBrands email={u.email} onOpen={onClose} />}
         {u && <UserAddons u={u} />}
+        {u && u.role === "user" && <UserWebDesigner uid={u.id} />}
         {u && <UserApiAccess uid={u.id} />}
       </div>
     </Modal>

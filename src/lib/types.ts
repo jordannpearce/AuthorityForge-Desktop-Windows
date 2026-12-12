@@ -25,6 +25,8 @@ export interface User {
   calltracking?: boolean;
   /** Admin-set number of brands this customer may have (null = their plan's brands included). */
   brand_limit?: number | null;
+  /** Web Designer + GitHub add-on switched on by an admin. */
+  webdesigner?: boolean;
   /** Desktop app version last seen ("" = an older app that doesn't report it). */
   app_version?: string;
   app_seen_at?: string | null;
@@ -86,7 +88,7 @@ export interface AppConfig {
   siteDetails?: boolean;
   studio?: StudioConfig;
   /** Add-ons an admin switches on per customer. */
-  addons?: { calltracking?: boolean };
+  addons?: { calltracking?: boolean; webdesigner?: boolean };
 }
 
 export interface StudioLimits { clips: number; clipsLimit: number; images: number; imagesLimit: number }
@@ -346,7 +348,7 @@ export interface Share { id: number; token: string; url: string; expires_at: str
 export interface BrandBundle {
   brand: Brand;
   /** Add-ons on for this brand (the brand's own switch, else the customer's). */
-  addons?: { calltracking?: boolean };
+  addons?: { calltracking?: boolean; webdesigner?: boolean };
   audits: Audit[];
   scan: Scan | null;
   orders: Order[];
@@ -530,6 +532,7 @@ export type ReviewStatus = "draft" | "ready" | "sent" | "approved" | "changes";
 export interface ApiDef { id: string; label: string; group: string; what: string }
 export interface ApiRouting {
   entities: "auto" | "direct" | "eden"; topics: "auto" | "direct" | "eden"; writer: "auto" | "direct" | "eden"; reader: "auto" | "direct" | "eden"; grammar: "auto" | "direct" | "eden";
+  siteModels?: SiteModel[];
   claude?: "auto" | "direct" | "eden"; embeddings?: "auto" | "direct" | "eden"; phrases?: "auto" | "direct" | "eden"; claudeModel?: string; embedModel?: string;
   imageEngine: "auto" | "gemini" | "eden"; videoEngine: "auto" | "omni" | "veo" | "eden";
   chatModel: string; imageModel: string; videoModel: string; keyframes: "off" | "first" | "every";
@@ -593,3 +596,18 @@ export interface SiteAnalytics { days: number; property: string; total?: GaRepor
 
 /** What the sign-in screen shows (no sign-in needed). */
 export interface Pricing { price: number; period: string; memberPrice: number; member: boolean; includedBrands: number; extraBrandPrice: number; signupText?: string; memberText?: string }
+
+// ---------- Web Designer + GitHub ----------
+export interface GitHubStatus { oauth: boolean; connected: boolean; login?: string; name?: string; kind?: "oauth" | "token"; since?: string }
+export interface GitHubRepo { full_name: string; name: string; private: boolean; html_url: string; default_branch: string; description?: string; pushed_at?: string }
+export interface SiteModel { model: string; label: string }
+export interface SiteBrief { kind: "multi" | "single"; pages?: string[]; style?: string; notes?: string; colors?: string }
+export interface WebSite {
+  id: number; brand_id: number; name: string; kind: "multi" | "single"; model: string; brief: SiteBrief;
+  status: "working" | "ready" | "failed"; error: string; progress: string;
+  repo: string; branch: string; pages_url: string; pushed_at: string | null; pushed_commit: string;
+  created_at: string; updated_at: string; file_list: { path: string; size: number }[];
+  files?: Record<string, string>; versions?: number;
+}
+export interface SiteMessage { id: number; role: "user" | "assistant" | "error" | "system"; text: string; created_at: string }
+export interface PushResult { repo: string; repoUrl: string; branch: string; commit: string; url: string; pagesUrl?: string; pagesError?: string }

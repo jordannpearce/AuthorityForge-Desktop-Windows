@@ -7,13 +7,14 @@ import { initials, cap } from "../lib/format";
 import { Icon, Logo, type IconName } from "./Icon";
 
 export function Shell() {
-  const { user, signOut, can } = useSession();
+  const { user, signOut, can, config } = useSession();
   const { theme, setPref } = useTheme();
   if (!user) return null;
 
   const items: { to: string; label: string; icon: IconName }[] = [
     { to: "/", label: "Dashboard", icon: "dashboard" },
     { to: "/brands", label: "Brands", icon: "brands" },
+    ...(config?.addons?.webdesigner ? [{ to: "/web-designer", label: "Web Designer", icon: "code" as IconName }] : []),
     ...(can("resell_services") && user.role !== "admin" ? [{ to: "/agency", label: "Agency", icon: "user" as IconName }] : []),
     ...(user.role === "admin" ? [{ to: "/admin", label: "Admin", icon: "admin" as IconName }] : []),
     ...(user.role === "staff" ? [{ to: "/admin", label: "Customers", icon: "user" as IconName }] : []),

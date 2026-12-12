@@ -11,6 +11,7 @@ import { timeAgo } from "../lib/format";
 import type { KeyProvider, KeyStatus } from "../lib/types";
 import { PublishingAccounts } from "./brand/Studio";
 import { BillingPanel } from "./Billing";
+import { GitHubSettings } from "./webdesigner/GitHubConnect";
 
 export default function Settings() {
   const { user, plan, signOut, replaceToken, can, refresh, config } = useSession();
@@ -49,6 +50,7 @@ export default function Settings() {
       </div>
 
       <div className="stack-lg">
+        {config?.addons?.webdesigner && user?.role !== "staff" && <GitHubSettings />}
         <Panel title="Appearance">
           <div className="row between">
             <div><div style={{ fontWeight: 500 }}>Theme</div><div className="faint" style={{ fontSize: 12 }}>Dark is the AuthorityForge default.</div></div>

@@ -11,6 +11,7 @@ import BrandDetail from "./pages/brand/BrandDetail";
 import Agency from "./pages/Agency";
 import Admin from "./pages/Admin";
 import Settings from "./pages/Settings";
+import WebDesigner from "./pages/WebDesigner";
 
 function Routed() {
   const { user, ready } = useSession();
@@ -24,6 +25,7 @@ function Routed() {
         <Route path="brands/:id" element={<BrandDetail />} />
         {(user.role === "admin" || user.role === "staff") && <Route path="admin" element={<Admin />} />}
         <Route path="agency" element={<Agency />} />
+        <Route path="web-designer" element={<WebDesigner />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

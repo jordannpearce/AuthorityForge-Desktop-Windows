@@ -155,6 +155,9 @@ export function ApisPanel() {
             <ModelList key={k} kind={k} d={d} value={rt.models?.[k] ?? []} onChange={(v) => setRt({ ...rt, models: { ...(rt.models ?? {}), [k]: v } })} />
           ))}
         </div>
+        <div className="label" style={{ marginTop: 18 }}>Web Designer models</div>
+        <p className="hint" style={{ margin: "4px 0 10px" }}>The models customers can design websites with (Eden AI chat model ids). Leave empty for Claude, ChatGPT, Gemini and Muse.</p>
+        <SiteModelList value={rt.siteModels ?? []} onChange={(v) => setRt({ ...rt, siteModels: v })} />
         <div className="label" style={{ marginTop: 18 }}>Eden AI defaults</div>
         <p className="hint" style={{ margin: "4px 0 10px" }}>Used for Eden AI when a list above has no Eden model, or an Eden entry is set to "Engine default".</p>
         <div className="grid cols-3">
@@ -203,6 +206,28 @@ export function UserApiAccess({ uid }: { uid: string }) {
             );
           })}</tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+function SiteModelList({ value, onChange }: { value: { model: string; label: string }[]; onChange: (v: { model: string; label: string }[]) => void }) {
+  const rows = value.length ? value : [];
+  const upd = (i: number, k: "model" | "label", v: string) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      {rows.map((r, i) => (
+        <div key={i} className="row">
+          <input className="input" style={{ flex: 2 }} placeholder="anthropic/claude-sonnet-latest" value={r.model} onChange={(e) => upd(i, "model", e.target.value)} />
+          <input className="input" style={{ flex: 1 }} placeholder="Label (e.g. Claude)" value={r.label} onChange={(e) => upd(i, "label", e.target.value)} />
+          <button className="btn ghost sm" title="Remove" onClick={() => onChange(rows.filter((_, j) => j !== i))}>×</button>
+        </div>
+      ))}
+      <div className="row">
+        <button className="btn sm" onClick={() => onChange([...rows, { model: "", label: "" }])}>Add a model</button>
+        {rows.length === 0 && <button className="btn ghost sm" onClick={() => onChange([
+          { model: "anthropic/claude-sonnet-latest", label: "Claude" }, { model: "openai/gpt-6.3-astra", label: "ChatGPT" },
+          { model: "google/gemini-pro-latest", label: "Gemini" }, { model: "meta/muse-wonder-1.0", label: "Muse" }])}>Start from the defaults</button>}
       </div>
     </div>
   );
