@@ -543,3 +543,7 @@ tr.lg-ours td { background: var(--accent-soft); }
 .plan-item.s-scheduled::after { content: "✓"; margin-left: auto; color: var(--accent); }
 .plan-item.s-writing, .plan-item.s-planned { opacity: .6; }
 button.chip.on { border-color: var(--accent); color: var(--text); }
+
+/* credit price dialog */
+.credit-price { text-align: center; padding: 6px 0 4px; }
+.credit-amount { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 6px; color: var(--accent-ink); }

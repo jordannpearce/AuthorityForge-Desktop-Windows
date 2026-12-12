@@ -1,4 +1,4 @@
-import type { ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   BrandGoogle, SearchPerf, SiteAnalytics, BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates,
@@ -29,9 +29,16 @@ export function setApiUrl(url: string | null) {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public quote?: CreditQuote) {
     super(message);
   }
+}
+
+/** Shows a run's price; resolves with the most the user agreed to pay (cents), or null to cancel. */
+type QuoteHandler = (q: CreditQuote, message: string) => Promise<number | null>;
+let onQuote: QuoteHandler | null = null;
+export function setQuoteHandler(fn: QuoteHandler | null) {
+  onQuote = fn;
 }
 
 let token: string | null = null;
@@ -52,8 +59,8 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
 
-async function raw(method: string, path: string, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = {};
+async function raw(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<Response> {
+  const headers: Record<string, string> = { ...(extra ?? {}) };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
   if (appVer === null) await appVerReady;
@@ -67,19 +74,31 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
   if (!res.ok) {
     const text = await res.text();
     let msg = `Request failed (${res.status}).`;
+    let quote: CreditQuote | undefined;
     try {
-      msg = (JSON.parse(text) as { error?: string }).error ?? msg;
+      const j = JSON.parse(text) as { error?: string; quote?: CreditQuote };
+      msg = j.error ?? msg;
+      quote = j.quote;
     } catch {
       /* non-JSON error */
     }
     if (res.status === 401 && path !== "/v1/auth/login") onUnauthorized?.();
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, quote);
   }
   return res;
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await raw(method, path, body);
+  let res: Response;
+  try {
+    res = await raw(method, path, body);
+  } catch (e) {
+    // a paid run: show the price, and run it once the user agrees (topping up first if needed)
+    if (!(e instanceof ApiError) || e.status !== 402 || !e.quote || !onQuote) throw e;
+    const accept = await onQuote(e.quote, e.message);
+    if (accept === null) throw new ApiError(0, "Cancelled.");
+    res = await raw(method, path, body, { "X-AF-Credit-Accept": String(accept) });
+  }
   const text = await res.text();
   return (text ? JSON.parse(text) : null) as T;
 }
@@ -376,6 +395,8 @@ export const api = {
   textThreads: (id: number) => request<{ threads: TextThread[] }>("GET", `${B(id)}/phone/texts`),
   textThread: (id: number, number: number, peer: string) => request<{ messages: TextMessage[] }>("GET", `${B(id)}/phone/texts?number=${number}&peer=${encodeURIComponent(peer)}`),
   sendText: (id: number, body: { numberId: number; to: string; text: string }) => request<TextMessage>("POST", `${B(id)}/phone/texts`, body),
+  creditRuns: () => request<{ runs: CreditRun[]; mode: string; enabled: boolean }>("GET", "/v1/me/credit/runs"),
+  quote: (brandId: number, action: string, units: number) => request<CreditQuote>("POST", `/v1/brands/${brandId}/quote`, { action, units }),
   credit: () => request<{ balance: number; ledger: LedgerEntry[]; rates: PhoneRatesPublic; on: boolean }>("GET", "/v1/me/credit"),
   topup: (dollars: number) => request<{ url: string }>("POST", "/v1/me/credit/topup", { dollars }),
   // admin
@@ -385,6 +406,9 @@ export const api = {
   admin: {
     phone: () => request<AdminPhone>("GET", "/v1/admin/phone"),
     savePhone: (r: Partial<PhoneRates>) => request<PhoneRates>("PUT", "/v1/admin/phone", r),
+    credits: (days = 30) => request<AdminCredits>("GET", `/v1/admin/credits?days=${days}`),
+    saveCredits: (st: CreditSettings) => request<{ settings: CreditSettings }>("PUT", "/v1/admin/credits", st),
+    setBillingMode: (uid: string, mode: string) => request<{ mode: string; effective: string }>("PUT", `/v1/admin/users/${uid}/billing-mode`, { mode }),
     userCredit: (uid: string) => request<{ balance: number; ledger: LedgerEntry[] }>("GET", `/v1/admin/users/${uid}/credit`),
     userGitHub: (id: string) => request<{ github: GitHubStatus; webdesigner: boolean }>("GET", `/v1/admin/users/${id}/github`),
     userCreateRepo: (id: string, name: string, description: string, priv: boolean) => request<{ repo: GitHubRepo }>("POST", `/v1/admin/users/${id}/github/repos`, { name, description, private: priv }),

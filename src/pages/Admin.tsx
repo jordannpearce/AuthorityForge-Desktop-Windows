@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { UserWebDesigner } from "./webdesigner/GitHubConnect";
 import { useNavigate } from "react-router-dom";
 import { ApisPanel, UserApiAccess } from "./AdminApis";
+import { AdminCreditsPanel, UserBillingMode } from "./AdminCredits";
 import { AdminPhonePanel, UserAddons } from "./AdminPhone";
 import { AdminBillingPanel } from "./Billing";
 import { api } from "../lib/api";
@@ -12,7 +13,7 @@ import { Empty, ErrorNote, Field, Kpi, Modal, PageLoader, Panel, Pill, Select, S
 import { Icon } from "../components/Icon";
 import { Ext } from "./brand/common";
 
-type Tab = "work" | "users" | "plans" | "apis" | "phone" | "billing" | "indexing";
+type Tab = "work" | "users" | "plans" | "apis" | "credits" | "phone" | "billing" | "indexing";
 
 export default function Admin() {
   const { isStaff } = useSession();
@@ -26,11 +27,12 @@ export default function Admin() {
           <h1 style={{ marginTop: 6 }}>Run the <span className="serif">forge</span></h1>
         </div>
       </div>
-      <Tabs tabs={[{ id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "apis", label: "APIs" }, { id: "phone", label: "Zernio · Calls & SMS" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: "work", label: "Citations & properties" }, { id: "users", label: "Users" }, { id: "plans", label: "Plans" }, { id: "apis", label: "APIs" }, { id: "credits", label: "Credits" }, { id: "phone", label: "Zernio · Calls & SMS" }, { id: "billing", label: "Billing" }, { id: "indexing", label: "Indexing" }]} value={tab} onChange={setTab} />
       {tab === "work" && <Work />}
       {tab === "users" && <Users />}
       {tab === "plans" && <Plans />}
       {tab === "apis" && <ApisPanel />}
+      {tab === "credits" && <AdminCreditsPanel />}
       {tab === "phone" && <AdminPhonePanel />}
       {tab === "billing" && <AdminBillingPanel />}
       {tab === "indexing" && <Indexing />}
@@ -366,6 +368,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
         {u && <UserBrands email={u.email} onOpen={onClose} />}
         {u && <UserAddons u={u} />}
         {u && u.role === "user" && <UserWebDesigner uid={u.id} />}
+        {u && u.role === "user" && <UserBillingMode uid={u.id} value={u.billing_mode ?? ""} />}
         {u && <UserApiAccess uid={u.id} />}
       </div>
     </Modal>

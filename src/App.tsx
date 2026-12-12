@@ -3,6 +3,7 @@ import { SessionProvider, useSession } from "./lib/session";
 import { ThemeProvider } from "./lib/theme";
 import { UpdateProvider } from "./lib/updates";
 import { ToastProvider, PageLoader } from "./components/ui";
+import { CreditPromptProvider } from "./components/CreditPrompt";
 import { Shell } from "./components/Shell";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -39,9 +40,11 @@ export default function App() {
       <ToastProvider>
         <SessionProvider>
           <UpdateProvider>
-            <HashRouter>
-              <Routed />
-            </HashRouter>
+            <CreditPromptProvider>
+              <HashRouter>
+                <Routed />
+              </HashRouter>
+            </CreditPromptProvider>
           </UpdateProvider>
         </SessionProvider>
       </ToastProvider>

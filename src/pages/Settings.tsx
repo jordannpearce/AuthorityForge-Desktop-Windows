@@ -13,6 +13,7 @@ import { PublishingAccounts } from "./brand/Studio";
 import { BillingPanel } from "./Billing";
 import { GitHubSettings } from "./webdesigner/GitHubConnect";
 import { DownloadsPanel } from "./settings/DownloadsPanel";
+import { CreditsPanel } from "./settings/CreditsPanel";
 
 export default function Settings() {
   const { user, plan, signOut, replaceToken, can, refresh, config } = useSession();
@@ -51,6 +52,7 @@ export default function Settings() {
       </div>
 
       <div className="stack-lg">
+        {user?.role !== "staff" && <CreditsPanel />}
         <DownloadsPanel />
         {config?.addons?.webdesigner && user?.role !== "staff" && <GitHubSettings />}
         <Panel title="Appearance">

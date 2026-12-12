@@ -27,6 +27,8 @@ export interface User {
   brand_limit?: number | null;
   /** Web Designer + GitHub add-on switched on by an admin. */
   webdesigner?: boolean;
+  /** How this customer pays for runs ("" = their plan's setting). */
+  billing_mode?: string;
   /** Desktop app version last seen ("" = an older app that doesn't report it). */
   app_version?: string;
   app_seen_at?: string | null;
@@ -634,3 +636,23 @@ export interface ContentPlan {
   created_at: string; request: MonthPlanRequest; items: PlanItem[]; approved?: number;
 }
 export interface ContentPlanSummary { id: number; start_date: string; days: number; status: ContentPlan["status"]; progress: string; error: string; created_at: string; items: number; scheduled: number }
+
+// ---------- credits ----------
+export interface CreditQuote {
+  action: string; label: string; units: number; unit: string; cents: number; maxCents: number; balance: number; enough: boolean;
+  chargeable: boolean; reason: "credits" | "over_allowance" | "included" | "own_keys" | "admin" | "free" | "off"; measured: boolean;
+  topupAmounts: number[]; minTopup: number; canTopup: boolean;
+}
+export interface CreditRun { id: number; action: string; units: number; quote_cents: number; hold_cents: number; charged_cents: number; status: "open" | "done" | "failed"; reason: string; note: string; created_at: string; finished_at: string | null; brand: string | null }
+export interface CreditRates { tokens: Record<string, [number, number]>; perCall: Record<string, number>; videoSecond: Record<string, number>; omniVideo: number; geminiImage: number; defaultToken: [number, number] }
+export interface CreditSettings {
+  enabled: boolean; markup: number; buffer: number; minCents: number; learn: boolean;
+  actions: Record<string, { markup?: number; seed?: number }>; planModes: Record<string, string>; rates: Partial<CreditRates>;
+}
+export interface CreditActionRow { key: string; label: string; unit: string; group: string; seed: number; perUnit: number; measured: boolean; markup: number; price: number }
+export interface AdminCredits {
+  settings: CreditSettings; plans: { key: string; name: string }[]; defaultRates: CreditRates;
+  report: { days: number; actions: CreditActionRow[];
+    byAction: { action: string; runs: number; units: number; cost: number; charged: number; paid_runs: number; paid_cost: number }[];
+    byVendor: { vendor: string; calls: number; cost: number; own_calls: number }[] };
+}
