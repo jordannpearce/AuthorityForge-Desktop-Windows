@@ -591,7 +591,7 @@ export interface AdminPhone {
 export interface BrandGoogle {
   enabled: boolean; gscRoute: "zernio" | "direct";
   gsc: { connected: boolean; site: string; direct: boolean }; ga: { connected: boolean; property: string };
-  accounts: { id: string; type: "gsc" | "ga"; name: string }[];
+  accounts: { id: string; type: "gsc" | "ga"; name: string; platform?: string }[];
 }
 export interface GscRow { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number }
 export interface SearchPerf { from: string; to: string; days: number; site: string; total: GscRow; previous: GscRow; trend: GscRow[]; queries: GscRow[]; pages: GscRow[] }

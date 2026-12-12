@@ -13,9 +13,8 @@ import { fmtPhone } from "./brand/Calls";
  */
 
 const usd = (cents: number) => (cents < 0 ? "−" : "") + "$" + (Math.abs(cents) / 100).toFixed(2);
-const NETS: [string, string][] = [["youtube", "YouTube"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["gbp", "Business Profile"], ["x", "X"],
-  ["gsc", "Google Search Console"], ["ga", "Google Analytics"]];
-const ZERNIO_ONLY = new Set(["x", "ga"]);
+const NETS: [string, string][] = [["youtube", "YouTube"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["gbp", "Business Profile"], ["x", "X"]];
+const ZERNIO_ONLY = new Set(["x"]);
 
 export function AdminPhonePanel() {
   const { data, error, loading, reload } = useLoad(() => api.admin.phone());
@@ -54,7 +53,7 @@ function SocialRouting({ routes, onSaved }: { routes: Record<string, string>; on
   }, "Social posting saved");
   return (
     <Panel title="Zernio or direct, per network" action={<button className="btn primary sm" disabled={!dirty || !!busy} onClick={() => void save()}>{busy ? <Spinner /> : "Save"}</button>}>
-      <p className="muted" style={{ marginTop: 0 }}>Zernio: each brand connects its own accounts in Studio. Direct: your own YouTube/Google, Facebook/Instagram and TikTok apps, connected per user. Switch a network to direct if Zernio has trouble — posts already scheduled keep the way they were set up. Search Console through Zernio adds search performance (queries, pages, clicks) to each brand; direct keeps index checks only.</p>
+      <p className="muted" style={{ marginTop: 0 }}>Zernio: each brand connects its own accounts in Studio. Direct: your own YouTube/Google, Facebook/Instagram and TikTok apps, connected per user. Switch a network to direct if Zernio has trouble — posts already scheduled keep the way they were set up. Google Search Console and Google Analytics always use your own Google sign-in (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) when it's set up.</p>
       <div className="grid cols-3" style={{ gap: 10 }}>
         {NETS.map(([k, label]) => (
           <label key={k} className="field"><span>{label}</span>
