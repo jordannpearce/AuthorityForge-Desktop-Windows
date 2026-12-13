@@ -132,36 +132,61 @@ function SiteList({ brandId, models, onOpen }: { brandId: number; models: Choice
   );
 }
 
+const IDEAS = ["24/7 emergency service banner", "Big \"Call now\" button on every page", "Free estimate request form", "Before & after photo gallery",
+  "Customer reviews section", "Service areas with city list", "FAQ section", "Financing available", "Online booking button", "Licensed & insured badges"];
+const PROMPT_EXAMPLE = `Example: A modern, trustworthy site for a family-owned plumbing company in Oakland. Main goal: get phone calls and estimate requests.
+Hero: "Same-day plumbing repairs" with a big call button and a short estimate form.
+Show our services (drain cleaning, water heaters, repiping) with a short paragraph each, why customers pick us, our 5-star reviews, and the cities we serve.
+Tone: friendly and confident, not salesy. Lots of white space, rounded cards, bold headings.`;
+
 function NewSite({ brandId, models, onClose, onMade }: { brandId: number; models: Choices; onClose: () => void; onMade: (id: number) => void }) {
-  const [f, setF] = useState({ name: "", model: models.families[0]?.default ?? models.models[0]?.model ?? "", kind: "multi" as "multi" | "single", pages: "Home, Services, About, Contact", style: "", colors: "", notes: "" });
+  const [f, setF] = useState({ name: "", model: models.families[0]?.default ?? models.models[0]?.model ?? "", kind: "multi" as "multi" | "single", pages: "Home, Services, About, Contact", style: "", colors: "", prompt: "", refs: "" });
+  const [more, setMore] = useState(false);
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const addIdea = (t: string) => setF((x) => ({ ...x, prompt: (x.prompt.trim() ? x.prompt.trimEnd() + "\n" : "") + "- " + t }));
   const { busy, run } = useAction();
   const make = () => run("make", async () => {
-    const r = await api.createSite(brandId, { name: f.name, model: f.model, brief: { kind: f.kind, pages: f.kind === "multi" ? f.pages.split(",").map((p) => p.trim()).filter(Boolean) : [], style: f.style, colors: f.colors, notes: f.notes } });
+    const refs = f.refs.split(/[\s,]+/).map((r) => r.trim()).filter((r) => /^https?:\/\//.test(r));
+    const r = await api.createSite(brandId, { name: f.name, model: f.model, brief: { kind: f.kind, pages: f.kind === "multi" ? f.pages.split(",").map((p) => p.trim()).filter(Boolean) : [], style: f.style, colors: f.colors, prompt: f.prompt, refs } });
     onMade(r.site.id);
   });
   return (
     <Modal wide title={<>New <span className="serif">website</span></>} onClose={onClose} footer={<>
+      <span className="hint" style={{ marginRight: "auto" }}>Using {modelLabel(models, f.model)}</span>
       <button className="btn ghost" onClick={onClose}>Cancel</button>
       <button className="btn primary" disabled={!!busy || !f.model} onClick={() => void make()}>{busy ? <Spinner /> : <Icon name="sparkle" size={16} />}Design it</button>
     </>}>
       <div className="stack-lg">
-        <Field label="Site name (optional)" placeholder="e.g. Main website" value={f.name} onChange={(e) => set("name", e.target.value)} />
         <div className="grid cols-2">
           <ModelPicker c={models} value={f.model} onChange={(v) => set("model", v)} />
+          <Field label="Site name (optional)" placeholder="e.g. Main website" value={f.name} onChange={(e) => set("name", e.target.value)} />
+        </div>
+        <div className="stack" style={{ gap: 6 }}>
+          <label className="field"><span>Describe the website you want</span>
+            <textarea className="input prompt-box" style={{ fontFamily: "var(--font-sans)" }} maxLength={8000} rows={9} placeholder={PROMPT_EXAMPLE} value={f.prompt} onChange={(e) => set("prompt", e.target.value)} />
+          </label>
+          <div className="row between" style={{ gap: 12 }}><span className="hint">The more detail, the closer the first draft: goal, sections, tone, what makes this business different.</span><span className="hint" style={{ whiteSpace: "nowrap" }}>{f.prompt.length.toLocaleString()} / 8,000</span></div>
+        </div>
+        <div className="row wrap" style={{ gap: 6 }}>
+          <span className="label" style={{ marginRight: 4 }}>Add:</span>
+          {IDEAS.map((t) => <button key={t} type="button" className="chip" onClick={() => addIdea(t)}><Icon name="plus" size={11} />{t}</button>)}
         </div>
         <div className="segmented">
           <button className={f.kind === "multi" ? "on" : ""} onClick={() => set("kind", "multi")}>Multi-page site</button>
           <button className={f.kind === "single" ? "on" : ""} onClick={() => set("kind", "single")}>Single landing page</button>
         </div>
         {f.kind === "multi" && <Field label="Pages (separated by commas; the first is the home page)" value={f.pages} onChange={(e) => set("pages", e.target.value)} />}
-        <div className="grid cols-2">
-          <Field label="Look and feel" placeholder="e.g. clean and modern, bold, friendly, premium" value={f.style} onChange={(e) => set("style", e.target.value)} />
-          <Field label="Brand colors" placeholder="e.g. navy #12345a and orange" value={f.colors} onChange={(e) => set("colors", e.target.value)} />
-        </div>
-        <label className="field"><span>Anything else (services, offers, who it's for)</span>
-          <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 90 }} maxLength={2000} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></label>
-        <div className="hint">The designer uses the brand's name, services, phone and location. It leaves marked spots for your own photos and real reviews rather than inventing them. A multi-page site takes a few minutes.</div>
+        <button type="button" className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setMore((v) => !v)}><Icon name={more ? "x" : "plus"} size={13} />Style, colors and sites you like</button>
+        {more && (
+          <div className="stack">
+            <div className="grid cols-2">
+              <Field label="Look and feel" placeholder="e.g. clean and modern, bold, friendly, premium" value={f.style} onChange={(e) => set("style", e.target.value)} />
+              <Field label="Brand colors" placeholder="e.g. navy #12345a and orange" value={f.colors} onChange={(e) => set("colors", e.target.value)} />
+            </div>
+            <Field label="Websites you like (links, up to 5)" placeholder="https://example.com, https://another.com" value={f.refs} onChange={(e) => set("refs", e.target.value)} />
+          </div>
+        )}
+        <div className="hint">The designer also uses the brand's name, services, phone and location. It leaves marked spots for your own photos and real reviews rather than inventing them. A multi-page site takes a few minutes.</div>
       </div>
     </Modal>
   );
@@ -290,6 +315,8 @@ function CodeEditor({ siteId, path, value, editable, onSaved }: { siteId: number
   );
 }
 
+const QUICK = ["Make it look more premium", "Stronger call-to-action above the fold", "Improve the mobile layout", "Add a FAQ section", "Add a reviews section", "Tighten the copy, fewer words"];
+
 function Chat({ site, messages, models, page, editable, onSent }: { site: WebSite; messages: SiteMessage[]; models: Choices; page: string; editable: boolean; onSent: () => void }) {
   const [text, setText] = useState("");
   const [model, setModel] = useState(site.model);
@@ -313,11 +340,15 @@ function Chat({ site, messages, models, page, editable, onSent }: { site: WebSit
         <div ref={end} />
       </div>
       {editable && <div className="stack" style={{ gap: 8 }}>
-        <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: 80 }} placeholder={`Change ${page}… or the whole site`} maxLength={4000}
+        <div className="row wrap" style={{ gap: 6 }}>
+          {QUICK.map((q) => <button key={q} type="button" className="chip" disabled={working} onClick={() => setText((t) => (t.trim() ? t.trimEnd() + "\n" : "") + q)}>{q}</button>)}
+        </div>
+        <textarea className="input prompt-box" style={{ fontFamily: "var(--font-sans)" }} rows={Math.min(14, Math.max(4, text.split("\n").length + 1))} placeholder={`Describe what to change on ${page}, or across the whole site. Be specific: what, where, and how it should look.`} maxLength={8000}
           value={text} disabled={working} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { const k = e as unknown as { key: string; ctrlKey: boolean; metaKey: boolean }; if (k.key === "Enter" && (k.ctrlKey || k.metaKey) && text.trim()) void send(); }} />
-        <ModelPicker compact c={models} value={model} onChange={setModel} />
-        <div className="row" style={{ justifyContent: "flex-end" }}>
+        <div className="row between wrap" style={{ gap: 8 }}>
+          <ModelPicker compact c={models} value={model} onChange={setModel} />
+          <span className="hint">Ctrl + Enter to send · {text.length.toLocaleString()} / 8,000</span>
           <button className="btn primary sm" disabled={working || !!busy || !text.trim()} onClick={() => void send()}>{busy ? <Spinner /> : <Icon name="send" size={14} />}Send</button>
         </div>
       </div>}

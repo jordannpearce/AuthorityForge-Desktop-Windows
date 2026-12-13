@@ -547,3 +547,7 @@ button.chip.on { border-color: var(--accent); color: var(--text); }
 /* credit price dialog */
 .credit-price { text-align: center; padding: 6px 0 4px; }
 .credit-amount { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 6px; color: var(--accent-ink); }
+
+/* roomy prompt boxes (Web Designer) */
+.prompt-box { font-family: var(--font-sans); font-size: 14px; line-height: 1.55; resize: vertical; min-height: 120px; padding: 12px 14px; }
+.prompt-box::placeholder { white-space: pre-line; opacity: .55; }
