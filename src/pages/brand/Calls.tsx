@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
-import type { BrandBundle, BrandPhone, PhoneCall, TextMessage, TextThread, TrackingNumber } from "../../lib/types";
+import type { AvailableNumber, BrandBundle, BrandPhone, PhoneCall, TextMessage, TextThread, TrackingNumber } from "../../lib/types";
 import { Empty, ErrorNote, Modal, PageLoader, Panel, Pill, Select, Spinner, Switch, Tabs, useAction, useLoad, usePoll } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 
@@ -22,17 +22,53 @@ export default function Calls({ b }: { b: BrandBundle; reload: () => void }) {
   if (loading && !data) return <PageLoader />;
   if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
   if (!data) return null;
-  if (!data.configured) return <Empty title="Call tracking isn't set up on the server yet" />;
+  if (!data.configured) return <Empty title="Calls & SMS aren't set up on the server yet" />;
   const low = data.balance <= data.rates.lowBalance * 100;
   return (
     <div className="stack-lg">
-      <Credit data={data} low={low} />
+      <Plan data={data} />
+      {(data.plan.active || data.balance !== 0) && <Credit data={data} low={low} />}
       <Tabs tabs={[{ id: "calls", label: "Calls" }, { id: "texts", label: <>Texts{data.unread > 0 && <span className="chip on" style={{ marginLeft: 6, padding: "0 6px" }}>{data.unread}</span>}</> },
         { id: "numbers", label: `Numbers (${data.numbers.length})` }]} value={tab} onChange={setTab} />
       {tab === "calls" && <CallLog brandId={brandId} numbers={data.numbers} onEmpty={() => setTab("numbers")} />}
       {tab === "texts" && <Texts brandId={brandId} numbers={data.numbers} onRead={reload} />}
       {tab === "numbers" && <Numbers brandId={brandId} data={data} reload={reload} />}
     </div>
+  );
+}
+
+// ---------- the Calls plan ----------
+
+function Plan({ data }: { data: BrandPhone }) {
+  const { busy, run } = useAction();
+  const r = data.rates;
+  const p = data.plan;
+  const subscribe = () => run("plan", async () => { const x = await api.phonePlanCheckout(); await openExternal(x.url); }, "Finish subscribing in your browser — the plan turns on here when it's done.");
+  const perks = <>Unlimited inbound calls · call recording &amp; transcripts · {r.includedNumbers} tracking {r.includedNumbers === 1 ? "number" : "numbers"} included · voicemail when you miss a call</>;
+  if (p.active) {
+    return (
+      <Panel title="Calls plan" action={<Pill tone="good">{p.free ? "Included" : p.status === "active" ? "Active" : p.status}</Pill>}>
+        <div className="hint">{perks}.</div>
+        <div className="hint" style={{ marginTop: 4 }}>
+          Numbers: {data.includedUsed} of {r.includedNumbers} included in use{r.numberMonthly > 0 ? ` · more numbers ${rate(r.numberMonthly)}/month each from credit` : ""}
+          {p.renews && !p.free ? ` · ${p.cancels ? "ends" : "renews"} ${new Date(p.renews).toLocaleDateString()}` : ""}
+        </div>
+      </Panel>
+    );
+  }
+  return (
+    <Panel title="Calls plan">
+      <div className="row wrap" style={{ gap: 18, alignItems: "center" }}>
+        <div style={{ flex: "1 1 320px" }}>
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{r.planMonthly > 0 ? `$${r.planMonthly.toFixed(r.planMonthly % 1 ? 2 : 0)}/month` : "Calls plan"}</div>
+          <div className="hint" style={{ marginTop: 4 }}>{perks}. Outbound calls {rate(r.outboundMinute)}/min and texts {rate(r.smsOut)} each, from credit.</div>
+          {p.status && p.status !== "active" && <div className="callout warn" style={{ marginTop: 10 }}><Icon name="alert" />Your Calls plan is {p.status.replace("_", " ")}: your numbers are paused until it's active again.</div>}
+        </div>
+        {data.ownerIsYou && (r.planForSale
+          ? <button className="btn primary" disabled={!!busy} onClick={() => void subscribe()}>{busy ? <Spinner /> : <Icon name="phone" size={14} />}Subscribe</button>
+          : <div className="hint">Ask us to switch on the Calls plan for you.</div>)}
+      </div>
+    </Panel>
   );
 }
 
@@ -59,12 +95,11 @@ function Credit({ data, low }: { data: BrandPhone; low: boolean }) {
           </div>
         )}
         <div className="hint" style={{ flex: "1 1 260px" }}>
-          Numbers {rate(r.numberMonthly)}/month · calls {rate(r.minute)}/min{r.recordingMinute > 0 ? ` (+${rate(r.recordingMinute)} recorded` : ""}{r.recordingMinute > 0 && r.transcriptMinute > 0 ? `, +${rate(r.transcriptMinute)} transcribed)` : r.recordingMinute > 0 ? ")" : r.transcriptMinute > 0 ? ` (+${rate(r.transcriptMinute)} transcribed)` : ""}
-          {" "}· texts {rate(r.smsOut)} sent{r.smsIn > 0 ? `, ${rate(r.smsIn)} received` : ", received free"}.
+          Credit pays for outbound calls ({rate(r.outboundMinute)}/min), texts ({rate(r.smsOut)} sent{r.smsIn > 0 ? `, ${rate(r.smsIn)} received` : ", received free"}) and numbers beyond your plan's {r.includedNumbers} ({rate(r.numberMonthly)}/month). Inbound calls are unlimited.
         </div>
       </div>
-      {data.balance <= 0 ? <div className="callout bad" style={{ marginTop: 12 }}><Icon name="alert" />Out of credit: calls go to voicemail and texts can't be sent until you top up.</div>
-        : low && <div className="callout warn" style={{ marginTop: 12 }}><Icon name="alert" />Credit is running low. When it hits $0, calls go to voicemail until you top up.</div>}
+      {data.balance <= 0 ? <div className="callout bad" style={{ marginTop: 12 }}><Icon name="alert" />Out of credit: you can't text or call out, and extra numbers pause when their month is up, until you top up.</div>
+        : low && <div className="callout warn" style={{ marginTop: 12 }}><Icon name="alert" />Credit is running low. Top up so texts, outbound calls and extra numbers keep working.</div>}
       {data.ownerIsYou && !r.topups && <div className="hint" style={{ marginTop: 8 }}>To add credit, contact us.</div>}
       {history && <CreditHistory onClose={() => setHistory(false)} />}
     </Panel>
@@ -261,8 +296,9 @@ function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone;
   const { busy, run } = useAction();
   const [buying, setBuying] = useState(false);
   const [editing, setEditing] = useState<TrackingNumber | null>(null);
+  const [calling, setCalling] = useState<TrackingNumber | null>(null);
   return (
-    <Panel title="Tracking numbers" action={<button className="btn primary sm" onClick={() => setBuying(true)}><Icon name="plus" size={13} />Get a number</button>}>
+    <Panel title="Tracking numbers" action={<button className="btn primary sm" disabled={!data.plan.active} title={data.plan.active ? undefined : "Subscribe to the Calls plan first"} onClick={() => setBuying(true)}><Icon name="plus" size={13} />Get a number</button>}>
       <p className="muted" style={{ marginTop: 0 }}>Use a different number on each place you advertise — your Business Profile, website, ads, mailers — and see which one makes the phone ring. Calls forward to the business phone.</p>
       {data.numbers.length === 0 ? <Empty title="No numbers yet" /> : (
         <div className="list">
@@ -270,11 +306,13 @@ function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone;
             <div key={n.id} className="list-item" style={{ alignItems: "flex-start" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="row wrap" style={{ gap: 8 }}><b className="selectable" style={{ fontSize: 16 }}>{fmtPhone(n.phone)}</b><span>{n.label || <span className="faint">No source label</span>}</span>
-                  {n.paused && <Pill tone="bad">Paused · out of credit</Pill>}</div>
+                  {n.included ? <Pill tone="good">In your plan</Pill> : <Pill>Extra · {rate(data.rates.numberMonthly)}/mo</Pill>}
+                  {n.paused && <Pill tone="bad">Paused · {n.pause_reason === "credit" ? "out of credit" : "plan not active"}</Pill>}</div>
                 <div className="hint">Forwards to {fmtPhone(n.forward_to)} · {n.recording ? "recorded" : "not recorded"}{n.transcription ? " · transcribed" : ""} · texting {smsLabel(n.sms_status)}</div>
-                <div className="hint">{n.calls_30d ?? 0} calls and {n.texts_30d ?? 0} texts in 30 days · renews {n.paid_until ? new Date(n.paid_until).toLocaleDateString() : "—"}</div>
+                <div className="hint">{n.calls_30d ?? 0} calls and {n.texts_30d ?? 0} texts in 30 days{!n.included && n.paid_until ? ` · renews ${new Date(n.paid_until).toLocaleDateString()}` : ""}</div>
               </div>
               <div className="row">
+                <button className="btn ghost sm" disabled={n.paused} onClick={() => setCalling(n)}><Icon name="phone" size={13} />Call</button>
                 <button className="btn ghost sm" onClick={() => setEditing(n)}><Icon name="edit" size={13} />Edit</button>
                 <button className="btn ghost sm" title="Release number" disabled={!!busy}
                   onClick={() => { if (window.confirm(`Release ${fmtPhone(n.phone)}? Calls to it stop working right away and the number can't be recovered. The current month isn't refunded.`)) void run("r" + n.id, async () => { await api.releaseNumber(brandId, n.id); await reload(); }, "Number released"); }}>
@@ -286,6 +324,7 @@ function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone;
       )}
       {buying && <BuyNumber brandId={brandId} data={data} onClose={() => setBuying(false)} onDone={async () => { setBuying(false); await reload(); }} />}
       {editing && <EditNumber brandId={brandId} n={editing} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await reload(); }} />}
+      {calling && <PlaceCall brandId={brandId} n={calling} rates={data.rates} onClose={() => setCalling(null)} />}
     </Panel>
   );
 }
@@ -298,34 +337,36 @@ function BuyNumber({ brandId, data, onClose, onDone }: { brandId: number; data: 
   const { busy, run } = useAction();
   const brandPhone = data.brandPhone;
   const [area, setArea] = useState((brandPhone.replace(/\D/g, "").replace(/^1/, "").slice(0, 3)) || "");
-  const [found, setFound] = useState<{ phoneNumber: string; locality?: string }[] | null>(null);
+  const [found, setFound] = useState<AvailableNumber[] | null>(null);
   const [pick, setPick] = useState("");
   const [label, setLabel] = useState(SOURCES[0]);
   const [fwd, setFwd] = useState(brandPhone);
   const [rec, setRec] = useState(true);
   const [tr, setTr] = useState(true);
   const [sms, setSms] = useState(true);
-  const search = () => run("s", async () => { const r = await api.phoneAvailable(brandId, area); setFound(r.numbers); setPick(r.numbers[0]?.phoneNumber ?? ""); });
+  const search = () => run("s", async () => { const r = await api.phoneAvailable(brandId, area); setFound(r.numbers); setPick(r.numbers.find((n) => n.sms)?.phone ?? r.numbers[0]?.phone ?? ""); });
   const r = data.rates;
-  const enough = data.balance >= r.numberMonthly * 100;
+  const included = data.includedUsed < r.includedNumbers;
+  const enough = included || data.balance >= r.numberMonthly * 100;
+  const pickSMS = found?.find((n) => n.phone === pick)?.sms ?? true;
   return (
     <Modal wide title="Get a tracking number" onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Cancel</button>
       <button className="btn primary" disabled={!!busy || !pick || !fwd || !enough} onClick={() => void run("buy", async () => {
-        const x = await api.buyNumber(brandId, { phone: pick, label, forwardTo: fwd, recording: rec, transcription: tr, sms });
-        if (x.kycUrl) { await openExternal(x.kycUrl); onClose(); return; }
+        await api.buyNumber(brandId, { phone: pick, label, forwardTo: fwd, recording: rec, transcription: tr, sms });
         await onDone();
-      }, "Number ready — calls to it forward now")}>{busy === "buy" ? <Spinner /> : null}Get number · {rate(r.numberMonthly)}/month</button>
+      }, "Number ready — calls to it forward now")}>{busy === "buy" ? <Spinner /> : null}{included ? "Get number · included in your plan" : `Get number · ${rate(r.numberMonthly)}/month`}</button>
     </>}>
       <div className="stack">
-        {!enough && <div className="callout warn"><Icon name="alert" />A number costs {rate(r.numberMonthly)} a month, paid from credit up front. Top up first.</div>}
+        {included ? <div className="hint">This is number {data.includedUsed + 1} of the {r.includedNumbers} in your plan.</div>
+          : <div className={`callout ${enough ? "" : "warn"}`}><Icon name="alert" />Your plan's {r.includedNumbers} numbers are in use. Another number is {rate(r.numberMonthly)} a month, paid from credit{enough ? "." : " up front. Top up first."}</div>}
         <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
           <label className="field" style={{ width: 140 }}><span>Area code</span><input className="input" value={area} inputMode="numeric" maxLength={3} onChange={(e) => setArea(e.target.value.replace(/\D/g, ""))} placeholder="510" /></label>
           <button className="btn" disabled={!!busy || area.length !== 3} onClick={() => void search()}>{busy === "s" ? <Spinner /> : <Icon name="search" size={14} />}Find numbers</button>
         </div>
         {found && (found.length === 0 ? <div className="hint">No numbers in {area} right now. Try a nearby area code.</div> : (
           <div className="row wrap" style={{ gap: 6 }}>
-            {found.map((n) => <button key={n.phoneNumber} className={`chip${pick === n.phoneNumber ? " on" : ""}`} onClick={() => setPick(n.phoneNumber)}>{fmtPhone(n.phoneNumber)}{n.locality ? ` · ${n.locality}` : ""}</button>)}
+            {found.map((n) => <button key={n.phone} className={`chip${pick === n.phone ? " on" : ""}`} onClick={() => setPick(n.phone)}>{n.display || fmtPhone(n.phone)}{n.locality ? ` · ${n.locality}` : ""}{n.sms ? "" : " · calls only"}</button>)}
           </div>
         ))}
         <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -333,11 +374,11 @@ function BuyNumber({ brandId, data, onClose, onDone }: { brandId: number; data: 
           <label className="field"><span>Forward calls to</span><input className="input" value={fwd} onChange={(e) => setFwd(e.target.value)} placeholder="(510) 555-0100" /></label>
         </div>
         <div className="row wrap" style={{ gap: 18 }}>
-          <label className="row" style={{ gap: 8 }}><Switch on={rec} onChange={setRec} label="Record calls" />Record calls {r.recordingMinute > 0 && <span className="hint">+{rate(r.recordingMinute)}/min</span>}</label>
-          <label className="row" style={{ gap: 8 }}><Switch on={tr} onChange={setTr} label="Transcribe calls" />Transcripts {r.transcriptMinute > 0 && <span className="hint">+{rate(r.transcriptMinute)}/min</span>}</label>
-          <label className="row" style={{ gap: 8 }}><Switch on={sms} onChange={setSms} label="Texting" />Texting</label>
+          <label className="row" style={{ gap: 8 }}><Switch on={rec} onChange={setRec} label="Record calls" />Record calls <span className="hint">included</span></label>
+          <label className="row" style={{ gap: 8 }}><Switch on={tr} onChange={setTr} label="Transcribe calls" />Transcripts <span className="hint">included</span></label>
+          <label className="row" style={{ gap: 8 }}><Switch on={sms && pickSMS} disabled={!pickSMS} onChange={setSms} label="Texting" />Texting{!pickSMS && <span className="hint">not on this number</span>}</label>
         </div>
-        <div className="hint">Recorded calls: tell callers the call may be recorded where the law requires it. US business texting needs a one-time carrier registration, which we handle.</div>
+        <div className="hint">Recorded calls: tell callers the call may be recorded where the law requires it. US business texting needs a one-time carrier registration (10DLC), which we handle.</div>
       </div>
     </Modal>
   );
@@ -363,6 +404,24 @@ function EditNumber({ brandId, n, onClose, onDone }: { brandId: number; n: Track
         <label className="row" style={{ gap: 8 }}><Switch on={rec} onChange={setRec} label="Record calls" />Record calls</label>
         <label className="row" style={{ gap: 8 }}><Switch on={tr} onChange={setTr} label="Transcribe calls" />Transcripts</label>
         {!n.sms_enabled && <label className="row" style={{ gap: 8 }}><Switch on={smsOn} onChange={setSmsOn} label="Turn texting on" />Turn texting on</label>}
+      </div>
+    </Modal>
+  );
+}
+
+/** An outbound call: we ring your phone first, then connect you to the customer from the tracking number. */
+function PlaceCall({ brandId, n, rates, onClose }: { brandId: number; n: TrackingNumber; rates: BrandPhone["rates"]; onClose: () => void }) {
+  const { busy, run } = useAction();
+  const [to, setTo] = useState("");
+  return (
+    <Modal title={`Call from ${fmtPhone(n.phone)}`} onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!busy || to.replace(/\D/g, "").length < 10} onClick={() => void run("call", async () => { await api.placeCall(brandId, { numberId: n.id, to }); onClose(); },
+        `Calling ${fmtPhone(n.forward_to)} now — pick up and we'll connect you`)}>{busy ? <Spinner /> : <Icon name="phone" size={14} />}Call</button>
+    </>}>
+      <div className="stack">
+        <label className="field"><span>Customer's number</span><input className="input" autoFocus value={to} onChange={(e) => setTo(e.target.value)} placeholder="(510) 555-0100" /></label>
+        <div className="hint">We ring your phone ({fmtPhone(n.forward_to)}) first. When you pick up, we call the customer and they see {fmtPhone(n.phone)}. {rate(rates.outboundMinute)} per minute from credit{n.recording ? "; the call is recorded" : ""}.</div>
       </div>
     </Modal>
   );

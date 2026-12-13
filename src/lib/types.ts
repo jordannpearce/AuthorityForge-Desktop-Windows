@@ -566,14 +566,18 @@ export interface SiteDetails {
 export interface BrandSocial { enabled: boolean; routes: Record<string, "zernio" | "direct">; accounts: PublishTarget[]; error?: string }
 
 // ---------- call tracking & SMS ----------
-export interface PhoneRatesPublic { numberMonthly: number; minute: number; recordingMinute: number; transcriptMinute: number; smsOut: number; smsIn: number;
-  topupAmounts: number[]; minTopup: number; lowBalance: number; topups: boolean }
-export interface PhoneRates extends Omit<PhoneRatesPublic, "topups"> { topupProductId: string; forwardCallerId: "caller" | "business"; defaultTranscribe: boolean }
+export interface PhoneRatesPublic { planMonthly: number; includedNumbers: number; numberMonthly: number; outboundMinute: number; smsOut: number; smsIn: number;
+  topupAmounts: number[]; minTopup: number; lowBalance: number; topups: boolean; planForSale: boolean }
+export interface PhoneRates extends Omit<PhoneRatesPublic, "topups" | "planForSale"> {
+  offerAll: boolean; planProductId: string; topupProductId: string; forwardCallerId: "caller" | "business"; greeting: string }
+export interface PhonePlan { active: boolean; free: boolean; status: string; renews?: string; cancels?: boolean }
 export interface TrackingNumber {
   id: number; brand_id: number; phone: string; label: string; forward_to: string; recording: boolean; transcription: boolean;
-  sms_enabled: boolean; sms_status: string; paused: boolean; paid_until: string | null; created_at: string; calls_30d?: number; texts_30d?: number;
+  sms_enabled: boolean; sms_status: string; paused: boolean; pause_reason?: string; included?: boolean; paid_until: string | null; created_at: string; calls_30d?: number; texts_30d?: number;
 }
-export interface BrandPhone { configured: boolean; numbers: TrackingNumber[]; balance: number; rates: PhoneRatesPublic; unread: number; ownerIsYou: boolean; brandPhone: string }
+export interface BrandPhone { configured: boolean; numbers: TrackingNumber[]; balance: number; rates: PhoneRatesPublic; unread: number; ownerIsYou: boolean; brandPhone: string;
+  plan: PhonePlan; includedUsed: number }
+export interface AvailableNumber { phone: string; display: string; locality: string; region: string; sms: boolean }
 export interface PhoneCall {
   id: number; number_id: number | null; direction: "inbound" | "outbound"; from_number: string; to_number: string; started_at: string; duration_s: number;
   end_reason: string; voicemail: boolean; recording: boolean; transcription: boolean; snippet: string; has_transcript: boolean; charged_cents: number;
@@ -583,9 +587,9 @@ export interface TextThread { number_id: number; peer: string; body: string; dir
 export interface TextMessage { id: number; direction: "inbound" | "outbound"; body: string; media: string[]; status: string; created_at: string }
 export interface LedgerEntry { id: number; cents: number; kind: string; note: string; created_at: string; brand: string | null }
 export interface AdminPhone {
-  configured: boolean; webhook: boolean; rates: PhoneRates; routes: Record<string, string>;
-  users: { id: string; email: string; name: string; calltracking: boolean; balance: number; numbers: number; paused: number }[];
-  numbers: { id: number; phone: string; label: string; forward_to: string; paused: boolean; sms_status: string; paid_until: string; brand_id: number; brand: string; email: string }[];
+  configured: boolean; rates: PhoneRates; routes: Record<string, string>;
+  users: { id: string; email: string; name: string; calltracking: boolean; phone_plan_free: boolean; balance: number; numbers: number; paused: number }[];
+  numbers: { id: number; phone: string; label: string; forward_to: string; paused: boolean; pause_reason: string; included: boolean; provider: string; sms_status: string; paid_until: string; brand_id: number; brand: string; email: string }[];
   month: { numbers: number; calls: number; sms: number; topups: number };
 }
 

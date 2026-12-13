@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import type { AdminApis, ApiRouting, ModelKind, ModelOpt, UserApis } from "../lib/types";
 import { ErrorNote, PageLoader, Panel, Pill, Select, Spinner, Switch, useAction, useLoad } from "../components/ui";
 import { Icon } from "../components/Icon";
+import { SocialRoutingPanel } from "./AdminPhone";
 
 /**
  * Admin → APIs: which APIs every user can use (with per-user overrides on each user), and how features
@@ -116,6 +117,7 @@ export function ApisPanel() {
         <p className="hint" style={{ margin: 0 }}>Entities, salience, key phrases, sentiment (for the page and for each thing on it), syntax and topics all come from <b>Google Natural Language</b>. Spelling and grammar use <b>Sapling</b>. Set Google with <span className="code">GOOGLE_NL_API_KEY</span> or a service account key in <span className="code">GOOGLE_NL_SERVICE_ACCOUNT_JSON</span>.</p>
       </Panel>
       <UserKeysPanel />
+      <SocialRoutingPanel />
       <Panel title="Which APIs users can use" action={<span className="hint">Defaults for everyone. Change one user under Users → the user → API access.</span>}>
         <div className="callout" style={{ marginBottom: 12 }}><Icon name="key" />The rule applies to every request, scheduled check and background job, and to users' own keys. Admins always have everything.</div>
         <div className="table-wrap">

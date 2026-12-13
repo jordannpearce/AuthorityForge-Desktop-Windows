@@ -75,7 +75,7 @@ export function AdminCreditsPanel() {
             <Field label="Smallest charge (cents)" type="number" min={0} value={String(st.minCents)} onChange={(e) => setSt({ ...st, minCents: Number(e.target.value) })} />
             <label className="row" style={{ gap: 8, alignSelf: "end", paddingBottom: 10 }}><Switch on={st.learn} onChange={(v) => setSt({ ...st, learn: v })} label="Learn" />Estimate from real runs</label>
           </div>
-          <div className="hint">Top-ups use the Dodo product and amounts set under <b>Zernio · Calls &amp; SMS</b> → credit top-ups (one shared balance).</div>
+          <div className="hint">Top-ups use the Dodo product and amounts set under <b>Phone · SignalWire</b> → credit top-ups (one shared balance).</div>
           <div className="label" style={{ marginTop: 6 }}>How each plan pays</div>
           <div className="grid" style={{ gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
             {data.plans.map((p) => {
