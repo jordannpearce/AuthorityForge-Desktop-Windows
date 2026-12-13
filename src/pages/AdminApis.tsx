@@ -112,7 +112,7 @@ export function ApisPanel() {
   return (
     <div className="stack-lg">
       <Panel title="Entities & content analysis">
-        <p className="hint" style={{ margin: 0 }}>Entities, salience, sentiment, syntax and topics come from <b>Google Natural Language</b>; key phrases and how things are described from <b>AWS Comprehend</b> (which also takes over entities when Google isn't connected). Spelling and grammar use <b>Sapling</b>. Set Google with <span className="code">GOOGLE_NL_API_KEY</span> or a service account key in <span className="code">GOOGLE_NL_SERVICE_ACCOUNT_JSON</span>; AWS with <span className="code">AWS_ACCESS_KEY_ID</span> / <span className="code">AWS_SECRET_ACCESS_KEY</span>.</p>
+        <p className="hint" style={{ margin: 0 }}>Entities, salience, key phrases, sentiment (for the page and for each thing on it), syntax and topics all come from <b>Google Natural Language</b>. Spelling and grammar use <b>Sapling</b>. Set Google with <span className="code">GOOGLE_NL_API_KEY</span> or a service account key in <span className="code">GOOGLE_NL_SERVICE_ACCOUNT_JSON</span>.</p>
       </Panel>
       <UserKeysPanel />
       <Panel title="Which APIs users can use" action={<span className="hint">Defaults for everyone. Change one user under Users → the user → API access.</span>}>

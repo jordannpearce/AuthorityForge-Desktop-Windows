@@ -27,7 +27,7 @@ function Missing({ what }: { what: string }) {
 
 type WriteKind = "improve" | "sections" | "faq" | "brief";
 const WRITE_KINDS: [WriteKind, string][] = [["improve", "Rewrite the whole page"], ["sections", "Write the missing sections"], ["faq", "Write FAQs for the weak searches"], ["brief", "Write a content brief"]];
-const WRITER_NAME: Record<string, string> = { claude: "Claude", gemini: "Gemini" };
+const WRITER_NAME: Record<string, string> = { claude: "Claude", gemini: "Gemini", openai: "ChatGPT", meta: "Meta AI" };
 
 function RewriteBar({ onWrite }: { onWrite: (kind: WriteKind, writer: string) => void }) {
   const { config } = useSession();
