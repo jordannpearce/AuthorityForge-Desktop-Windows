@@ -256,3 +256,17 @@ export function LoadCredit() {
     </Panel>
   );
 }
+
+/** Whether this customer sees "Your API connections" in Settings and can use their own API accounts. */
+export function UserOwnKeys({ uid, value }: { uid: string; value: boolean | null | undefined }) {
+  const { run } = useAction();
+  const [v, setV] = useState<string>(value === true ? "on" : value === false ? "off" : "");
+  return (
+    <label className="field"><span>Own API accounts</span>
+      <Select value={v} onChange={(nv) => { setV(nv); void run("ok", async () => { await api.admin.updateUser(uid, { own_keys: nv === "on" ? true : nv === "off" ? false : null }); },
+        nv === "on" ? "They can now connect their own API accounts in Settings" : nv === "off" ? "Hidden from them; any keys they saved aren't used" : "Following their plan"); }}
+        options={[{ value: "", label: "Follow their plan" }, { value: "off", label: "Hidden (they pay with credits)" }, { value: "on", label: "Allowed (Settings → Your API connections)" }]} />
+      <span className="hint">When allowed, runs on their own keys aren't charged from credit.</span>
+    </label>
+  );
+}

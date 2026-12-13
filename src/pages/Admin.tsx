@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { UserWebDesigner } from "./webdesigner/GitHubConnect";
 import { useNavigate } from "react-router-dom";
 import { ApisPanel, UserApiAccess } from "./AdminApis";
-import { AdminCreditsPanel, UserBillingMode, UserCredit } from "./AdminCredits";
+import { AdminCreditsPanel, UserBillingMode, UserCredit, UserOwnKeys } from "./AdminCredits";
 import { AdminPhonePanel, UserAddons } from "./AdminPhone";
 import { AdminBillingPanel } from "./Billing";
 import { api } from "../lib/api";
@@ -369,6 +369,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
         {u && <UserAddons u={u} />}
         {u && u.role === "user" && <UserWebDesigner uid={u.id} />}
         {u && u.role === "user" && <UserBillingMode uid={u.id} value={u.billing_mode ?? ""} />}
+        {u && u.role === "user" && <UserOwnKeys uid={u.id} value={u.own_keys} />}
         {u && u.role === "user" && <UserCredit uid={u.id} />}
         {u && <UserApiAccess uid={u.id} />}
       </div>

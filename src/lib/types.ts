@@ -29,6 +29,8 @@ export interface User {
   webdesigner?: boolean;
   /** How this customer pays for runs ("" = their plan's setting). */
   billing_mode?: string;
+  /** May connect their own API accounts (null = their plan decides). */
+  own_keys?: boolean | null;
   /** Desktop app version last seen ("" = an older app that doesn't report it). */
   app_version?: string;
   app_seen_at?: string | null;
