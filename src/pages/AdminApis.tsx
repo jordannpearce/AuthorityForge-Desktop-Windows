@@ -43,8 +43,8 @@ function ModelPick({ label, value, list, onChange }: { label: string; value: str
 }
 
 const KIND_LABEL: Record<ModelKind, string> = { chat: "Writing", image: "Images", video: "Video" };
-const ENGINE_LABEL: Record<string, string> = { claude: "Claude (direct)", gemini: "Gemini (direct)", openai: "OpenAI / ChatGPT (direct)", eden: "Eden AI", omni: "Gemini Omni Flash (direct)", veo: "Veo (direct)" };
-const DIRECT_KEY: Record<string, string> = { "chat:claude": "claude", "chat:gemini": "gemini", "chat:openai": "openai", "image:gemini": "gemini_image", "video:omni": "omni", "video:veo": "veo" };
+const ENGINE_LABEL: Record<string, string> = { claude: "Claude (direct)", gemini: "Gemini (direct)", openai: "OpenAI / ChatGPT (direct)", meta: "Meta AI (direct)", eden: "Eden AI", omni: "Gemini Omni Flash (direct)", veo: "Veo (direct)" };
+const DIRECT_KEY: Record<string, string> = { "chat:claude": "claude", "chat:gemini": "gemini", "chat:openai": "openai", "chat:meta": "meta", "image:gemini": "gemini_image", "image:meta": "meta_image", "video:meta": "meta_video", "video:omni": "omni", "video:veo": "veo" };
 
 /** The models users may pick for one kind; the first is the default. */
 function ModelList({ kind, d, value, onChange }: { kind: ModelKind; d: AdminApis; value: ModelOpt[]; onChange: (v: ModelOpt[]) => void }) {

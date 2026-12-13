@@ -10,7 +10,7 @@ import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { Ext } from "./common";
 import DraftEditor, { ReviewPill } from "./DraftEditor";
 
-export const WRITER_LABEL: Record<string, string> = { claude: "Claude", gemini: "Gemini", openai: "ChatGPT", plan: "Page review" };
+export const WRITER_LABEL: Record<string, string> = { claude: "Claude", gemini: "Gemini", openai: "ChatGPT", meta: "Meta Muse", plan: "Page review" };
 
 /** Selector for content-analysis engines. */
 export function EngineSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -20,6 +20,7 @@ export function EngineSelect({ value, onChange }: { value: string; onChange: (v:
   if (e?.claude) opts.push({ value: "claude", label: "Engine: Claude" });
   if (e?.gemini) opts.push({ value: "gemini", label: "Engine: Gemini" });
   if (e?.openai) opts.push({ value: "openai", label: "Engine: ChatGPT" });
+  if (e?.meta) opts.push({ value: "meta", label: "Engine: Meta Muse" });
   if (opts.length <= 2) return null;
   return <Select value={value} onChange={onChange} options={opts} style={{ width: 170 }} />;
 }

@@ -20,7 +20,7 @@ const NETWORKS = ["youtube", "facebook", "instagram", "tiktok", "gbp", "x"] as c
 const kindAllows = (kind: Post["kind"], t: string) => (kind === "reel" ? t !== "gbp" : kind === "photo" ? t !== "youtube" : t === "gbp");
 const routeOf = (routes: Record<string, string> | undefined, t: string) => (t === "x" ? "zernio" : routes?.[t] ?? "direct");
 const CTA_LABEL: Record<string, string> = { LEARN_MORE: "Learn more", CALL: "Call now", BOOK: "Book", ORDER: "Order online", SHOP: "Shop", SIGN_UP: "Sign up", NONE: "No button" };
-const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo", eden: "AI video" };
+const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo", meta: "Meta AI (photos in motion)", eden: "AI video" };
 const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6, 8, 10, 12, 15, 20] : engine === "veo" ? [4, 6, 8] : engine === "eden" ? [5, 6, 8, 10] : [4, 6, 8, 10]);
 
 function StatusPill({ s }: { s: Post["status"] }) {
