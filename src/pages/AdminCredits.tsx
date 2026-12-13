@@ -94,6 +94,21 @@ export function AdminCreditsPanel() {
 
       <LoadCredit />
 
+      <Panel title="Markup by provider" action={saveBtn}>
+        <p className="hint" style={{ marginTop: 0 }}>Charge a different markup for one provider's usage, for example more when Muse runs through Eden AI. A run that uses several providers is charged each at its own markup. Leave a box empty to use the action's markup ({st.markup}% by default).</p>
+        <div className="grid" style={{ gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+          {Object.entries(VENDOR).map(([k, label]) => (
+            <Field key={k} label={`${label} (%)`} type="number" min={0} max={1000} placeholder={String(st.markup)}
+              value={st.vendorMarkup?.[k] === undefined ? "" : String(st.vendorMarkup[k])}
+              onChange={(e) => {
+                const vm = { ...(st.vendorMarkup ?? {}) };
+                if (e.target.value === "") delete vm[k]; else vm[k] = Number(e.target.value);
+                setSt({ ...st, vendorMarkup: vm });
+              }} />
+          ))}
+        </div>
+      </Panel>
+
       <Panel title="Prices per action" action={saveBtn}>
         <p className="hint" style={{ marginTop: 0 }}>Cost to us per unit is measured from recent runs once there are at least 5; until then it uses the starting cost. Customers pay cost × (1 + markup). Leave a box empty to use the default.</p>
         <div className="table-wrap">

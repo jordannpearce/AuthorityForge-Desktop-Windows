@@ -11,9 +11,10 @@ import { Icon } from "../components/Icon";
 
 const ROUTE3 = [{ value: "auto", label: "Auto: direct first, Eden AI as the backup" }, { value: "direct", label: "Direct providers only" }, { value: "eden", label: "Eden AI only" }];
 
-type RouteKey = "entities" | "topics" | "phrases" | "embeddings" | "writer" | "claude" | "reader" | "grammar" | "imageEngine" | "videoEngine" | "keyframes";
+type RouteKey = "entities" | "topics" | "phrases" | "embeddings" | "writer" | "claude" | "muse" | "reader" | "grammar" | "imageEngine" | "videoEngine" | "keyframes";
 const ROUTES: { key: RouteKey; label: string; hint: string; options: { value: string; label: string }[] }[] = [
   { key: "embeddings", label: "BERT / MUVERA scoring (embeddings)", hint: "Direct: Gemini embeddings. Eden AI: OpenAI's embedding model (pick it below).", options: ROUTE3 },
+  { key: "muse", label: "Muse (Meta AI writing & websites)", hint: "Direct: your Meta Model API key. Eden AI: Muse through Eden's chat models (Muse Spark; Eden may not have Muse Wonder). Auto uses Meta's key, and Eden whenever Meta's key can't use a model.", options: [{ value: "auto", label: "Auto: Meta direct first, Eden AI as the backup" }, { value: "direct", label: "Meta direct only" }, { value: "eden", label: "Eden AI only" }] },
   { key: "claude", label: "Claude (analysis & writing)", hint: "Direct: your Anthropic key. Eden AI: Claude through Eden's chat models. Auto uses Eden when a user has no direct Claude.", options: ROUTE3 },
   { key: "writer", label: "Gemini writer", hint: "Direct: your Gemini API key. Eden AI: Gemini through Eden's chat models.", options: ROUTE3 },
   { key: "reader", label: "Page reader (pages that won't load)", hint: "Direct: Parallel. Eden AI: Firecrawl scraping.", options: ROUTE3 },

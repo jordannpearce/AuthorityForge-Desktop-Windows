@@ -539,7 +539,7 @@ export interface ApiDef { id: string; label: string; group: string; what: string
 export interface ApiRouting {
   entities: "auto" | "direct" | "eden"; topics: "auto" | "direct" | "eden"; writer: "auto" | "direct" | "eden"; reader: "auto" | "direct" | "eden"; grammar: "auto" | "direct" | "eden";
   siteModels?: SiteModel[];
-  claude?: "auto" | "direct" | "eden"; embeddings?: "auto" | "direct" | "eden"; phrases?: "auto" | "direct" | "eden"; claudeModel?: string; embedModel?: string;
+  claude?: "auto" | "direct" | "eden"; muse?: "auto" | "direct" | "eden"; embeddings?: "auto" | "direct" | "eden"; phrases?: "auto" | "direct" | "eden"; claudeModel?: string; embedModel?: string;
   imageEngine: "auto" | "gemini" | "eden"; videoEngine: "auto" | "omni" | "veo" | "eden";
   chatModel: string; imageModel: string; videoModel: string; keyframes: "off" | "first" | "every";
   /** Models users may pick per kind, any engine; first = default. Empty = each engine's default. */
@@ -651,6 +651,7 @@ export interface CreditRates { tokens: Record<string, [number, number]>; perCall
 export interface CreditSettings {
   enabled: boolean; markup: number; buffer: number; minCents: number; learn: boolean;
   actions: Record<string, { markup?: number; seed?: number }>; planModes: Record<string, string>; rates: Partial<CreditRates>;
+  vendorMarkup?: Record<string, number>;
 }
 export interface CreditActionRow { key: string; label: string; unit: string; group: string; seed: number; perUnit: number; measured: boolean; markup: number; price: number }
 export interface AdminCredits {
