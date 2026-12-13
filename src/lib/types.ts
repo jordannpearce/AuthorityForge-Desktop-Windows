@@ -611,7 +611,7 @@ export interface SiteFamily { key: string; label: string; default: string; model
 export interface SiteBrief { kind: "multi" | "single"; pages?: string[]; style?: string; notes?: string; colors?: string; prompt?: string; refs?: string[] }
 export interface WebSite {
   id: number; brand_id: number; name: string; kind: "multi" | "single"; model: string; brief: SiteBrief;
-  status: "working" | "ready" | "failed"; error: string; progress: string;
+  status: "working" | "ready" | "failed" | "paused"; error: string; progress: string; pending?: string[];
   repo: string; branch: string; pages_url: string; pushed_at: string | null; pushed_commit: string;
   created_at: string; updated_at: string; file_list: { path: string; size: number }[];
   files?: Record<string, string>; versions?: number;

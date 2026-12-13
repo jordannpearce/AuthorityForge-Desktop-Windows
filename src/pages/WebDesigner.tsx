@@ -95,6 +95,7 @@ const ago = (t: string | null) => {
 function StatusPill({ s }: { s: WebSite }) {
   if (s.status === "working") return <span className="pill warn" style={{ whiteSpace: "nowrap" }}><Spinner /> {s.progress || "Working"}</span>;
   if (s.status === "failed") return <span className="pill bad">Didn't finish</span>;
+  if (s.status === "paused") return <span className="pill warn" style={{ whiteSpace: "nowrap" }}><Icon name="pause" size={11} /> Paused · {s.pending?.length ?? 0} page{s.pending?.length === 1 ? "" : "s"} left</span>;
   return <span className="pill good">Ready</span>;
 }
 
@@ -237,6 +238,14 @@ function SiteWorkspace({ id, models, onBack }: { id: number; models: Choices; on
           <StatusPill s={s} />
         </div>
         <div className="row" style={{ flexWrap: "wrap" }}>
+          {editable && working && <>
+            <button className="btn sm" disabled={!!busy || s.progress.startsWith("Paus") || s.progress === "Stopping"} title="Let the pages being written finish, then stop. You can resume later."
+              onClick={() => void run("pause", async () => { await api.pauseSite(id); await reload(); }, "Pausing after the pages being written")}><Icon name="pause" size={14} />Pause</button>
+            <button className="btn sm" disabled={!!busy || s.progress === "Stopping"} title="Stop right away. Finished pages are kept, and you can resume the rest."
+              onClick={() => void run("stop", async () => { await api.stopSite(id); await reload(); }, "Stopped")}><Icon name="stop" size={14} />Stop</button>
+          </>}
+          {editable && !working && !!s.pending?.length && <button className="btn primary sm" disabled={!!busy} title={`Design the pages still to do: ${s.pending.join(", ")}`}
+            onClick={() => void run("resume", async () => { await api.resumeSite(id); await reload(); })}><Icon name="play" size={14} />Resume ({s.pending.length} left)</button>}
           {editable && <button className="btn sm" disabled={working || !!busy || !s.versions} title="Go back to the version before the last change" onClick={() => void run("undo", async () => { await api.undoSite(id); await reload(); }, "Went back one version")}><Icon name="refresh" size={14} />Undo</button>}
           <button className="btn sm" disabled={!pages.length} onClick={() => void run("zip", () => download(`/v1/sites/${id}/zip`, "website.zip"))}><Icon name="download" size={14} />Download</button>
           {editable && <button className="btn primary sm" disabled={working || !pages.length} onClick={() => setPushing(true)}><Icon name="upload" size={14} />Push to GitHub</button>}
@@ -256,7 +265,7 @@ function SiteWorkspace({ id, models, onBack }: { id: number; models: Choices; on
             </div>}
           </div>}>
           {!pages.length ? (
-            s.status === "failed" ? <ErrorNote text={s.error || "The design didn't finish."} /> : <div className="empty" style={{ minHeight: 420 }}><Spinner /><div className="hint" style={{ marginTop: 10 }}>{s.progress || "Designing"}… a multi-page site takes a few minutes.</div></div>
+            s.status === "failed" ? <ErrorNote text={s.error || "The design didn't finish."} /> : s.status === "paused" ? <Empty title="Paused before the first page was finished">Press Resume to carry on.</Empty> : <div className="empty" style={{ minHeight: 420 }}><Spinner /><div className="hint" style={{ marginTop: 10 }}>{s.progress || "Designing"}… a multi-page site takes a few minutes.</div></div>
           ) : view === "preview" ? (
             <Preview files={files} page={page} width={WIDTHS[width]} onNavigate={(p) => { if (files[p]) setPage(p); }} />
           ) : (
