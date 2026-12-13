@@ -4,8 +4,7 @@ import type { AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan,
   BrandGoogle, SearchPerf, SiteAnalytics, BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
-  Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility,
-} from "./types";
+  Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility, SiteTemplate } from "./types";
 import { appVersion, secureStore } from "./secure";
 
 /** This app's version, sent with every request so admins can see who is on which version. */
@@ -183,6 +182,7 @@ export const api = {
   githubRepos: (user?: string) => request<{ repos: GitHubRepo[] }>("GET", `/v1/github/repos${user ? q({ user }) : ""}`),
   githubCreateRepo: (name: string, description: string, priv: boolean) => request<{ repo: GitHubRepo }>("POST", "/v1/github/repos", { name, description, private: priv }),
   siteModels: () => request<{ models: SiteModel[]; families?: SiteFamily[] }>("GET", "/v1/sites/models"),
+  siteTemplates: () => request<{ templates: SiteTemplate[] }>("GET", "/v1/sites/templates"),
   sites: (brandId: number) => request<{ sites: WebSite[] }>("GET", `/v1/brands/${brandId}/sites`),
   createSite: (brandId: number, body: { name: string; model: string; brief: SiteBrief }) => request<{ site: WebSite }>("POST", `/v1/brands/${brandId}/sites`, body),
   site: (id: number) => request<{ site: WebSite; messages: SiteMessage[] }>("GET", `/v1/sites/${id}`),

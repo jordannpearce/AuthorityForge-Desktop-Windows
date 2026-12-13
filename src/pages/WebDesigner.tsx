@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, download } from "../lib/api";
 import { useSession } from "../lib/session";
 import { openExternal } from "../lib/secure";
-import type { GitHubRepo, PushResult, SiteFamily, SiteMessage, SiteModel, WebSite } from "../lib/types";
+import type { GitHubRepo, PushResult, SiteFamily, SiteMessage, SiteModel, SiteTemplate, WebSite } from "../lib/types";
 import { Empty, ErrorNote, Field, Modal, PageLoader, Panel, Select, Spinner, Switch, useAction, useLoad, usePoll } from "../components/ui";
 import { Icon } from "../components/Icon";
 import { GitHubConnect } from "./webdesigner/GitHubConnect";
@@ -143,21 +143,47 @@ Tone: friendly and confident, not salesy. Lots of white space, rounded cards, bo
 function NewSite({ brandId, models, onClose, onMade }: { brandId: number; models: Choices; onClose: () => void; onMade: (id: number) => void }) {
   const [f, setF] = useState({ name: "", model: models.families[0]?.default ?? models.models[0]?.model ?? "", kind: "multi" as "multi" | "single", pages: "Home, Services, About, Contact", style: "", colors: "", prompt: "", refs: "" });
   const [more, setMore] = useState(false);
+  const [start, setStart] = useState<"scratch" | "template">("scratch");
+  const [tpl, setTpl] = useState("");
+  const templates = useLoad(() => api.siteTemplates(), []);
+  const tpls: SiteTemplate[] = templates.data?.templates ?? [];
+  const chosen = start === "template" ? (tpls.find((t) => t.key === tpl) ?? tpls[0]) : undefined;
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const addIdea = (t: string) => setF((x) => ({ ...x, prompt: (x.prompt.trim() ? x.prompt.trimEnd() + "\n" : "") + "- " + t }));
   const { busy, run } = useAction();
   const make = () => run("make", async () => {
     const refs = f.refs.split(/[\s,]+/).map((r) => r.trim()).filter((r) => /^https?:\/\//.test(r));
-    const r = await api.createSite(brandId, { name: f.name, model: f.model, brief: { kind: f.kind, pages: f.kind === "multi" ? f.pages.split(",").map((p) => p.trim()).filter(Boolean) : [], style: f.style, colors: f.colors, prompt: f.prompt, refs } });
+    const r = await api.createSite(brandId, { name: f.name, model: f.model, brief: chosen
+      ? { kind: "single", template: chosen.key, colors: f.colors, prompt: f.prompt, refs }
+      : { kind: f.kind, pages: f.kind === "multi" ? f.pages.split(",").map((p) => p.trim()).filter(Boolean) : [], style: f.style, colors: f.colors, prompt: f.prompt, refs } });
     onMade(r.site.id);
   });
   return (
     <Modal wide title={<>New <span className="serif">website</span></>} onClose={onClose} footer={<>
       <span className="hint" style={{ marginRight: "auto" }}>Using {modelLabel(models, f.model)}</span>
       <button className="btn ghost" onClick={onClose}>Cancel</button>
-      <button className="btn primary" disabled={!!busy || !f.model} onClick={() => void make()}>{busy ? <Spinner /> : <Icon name="sparkle" size={16} />}Design it</button>
+      <button className="btn primary" disabled={!!busy || !f.model} onClick={() => void make()}>{busy ? <Spinner /> : <Icon name="sparkle" size={16} />}{chosen ? "Build from template" : "Design it"}</button>
     </>}>
       <div className="stack-lg">
+        <div className="segmented">
+          <button className={start === "scratch" ? "on" : ""} onClick={() => setStart("scratch")}>Design from scratch</button>
+          <button className={start === "template" ? "on" : ""} disabled={!tpls.length} onClick={() => { setStart("template"); if (!tpl && tpls[0]) setTpl(tpls[0].key); }}>Start from a template</button>
+        </div>
+        {start === "template" && (
+          <div className="grid cols-2">
+            {tpls.map((t) => (
+              <button key={t.key} type="button" className="card" onClick={() => setTpl(t.key)}
+                style={{ textAlign: "left", padding: 0, overflow: "hidden", cursor: "pointer", outline: chosen?.key === t.key ? "2px solid var(--accent)" : undefined, background: "var(--raised)", border: "1px solid var(--border)", borderRadius: 12 }}>
+                <img src={t.preview} alt="" style={{ width: "100%", height: 130, objectFit: "cover", display: "block" }} />
+                <div style={{ padding: "10px 12px" }}>
+                  <div style={{ fontWeight: 700 }}>{t.name}</div>
+                  <div className="hint" style={{ marginTop: 4 }}>{t.about}</div>
+                  <div className="hint" style={{ marginTop: 6 }}>Sections: {t.pages.join(", ")}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid cols-2">
           <ModelPicker c={models} value={f.model} onChange={(v) => set("model", v)} />
           <Field label="Site name (optional)" placeholder="e.g. Main website" value={f.name} onChange={(e) => set("name", e.target.value)} />
@@ -172,11 +198,14 @@ function NewSite({ brandId, models, onClose, onMade }: { brandId: number; models
           <span className="label" style={{ marginRight: 4 }}>Add:</span>
           {IDEAS.map((t) => <button key={t} type="button" className="chip" onClick={() => addIdea(t)}><Icon name="plus" size={11} />{t}</button>)}
         </div>
-        <div className="segmented">
-          <button className={f.kind === "multi" ? "on" : ""} onClick={() => set("kind", "multi")}>Multi-page site</button>
-          <button className={f.kind === "single" ? "on" : ""} onClick={() => set("kind", "single")}>Single landing page</button>
-        </div>
-        {f.kind === "multi" && <Field label="Pages (separated by commas; the first is the home page)" value={f.pages} onChange={(e) => set("pages", e.target.value)} />}
+        {!chosen && <>
+          <div className="segmented">
+            <button className={f.kind === "multi" ? "on" : ""} onClick={() => set("kind", "multi")}>Multi-page site</button>
+            <button className={f.kind === "single" ? "on" : ""} onClick={() => set("kind", "single")}>Single landing page</button>
+          </div>
+          {f.kind === "multi" && <Field label="Pages (separated by commas; the first is the home page)" value={f.pages} onChange={(e) => set("pages", e.target.value)} />}
+        </>}
+        {chosen && <div className="hint">The AI writes the words for your business (services, areas, about) and keeps the template's design. It takes about a minute. Then ask for any changes in the chat.</div>}
         <button type="button" className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setMore((v) => !v)}><Icon name={more ? "x" : "plus"} size={13} />Style, colors and sites you like</button>
         {more && (
           <div className="stack">

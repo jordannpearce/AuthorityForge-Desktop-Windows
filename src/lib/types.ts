@@ -608,7 +608,8 @@ export interface GitHubStatus { oauth: boolean; connected: boolean; login?: stri
 export interface GitHubRepo { full_name: string; name: string; private: boolean; html_url: string; default_branch: string; description?: string; pushed_at?: string }
 export interface SiteModel { model: string; label: string }
 export interface SiteFamily { key: string; label: string; default: string; models: SiteModel[] }
-export interface SiteBrief { kind: "multi" | "single"; pages?: string[]; style?: string; notes?: string; colors?: string; prompt?: string; refs?: string[] }
+export interface SiteBrief { kind: "multi" | "single"; pages?: string[]; style?: string; notes?: string; colors?: string; prompt?: string; refs?: string[]; template?: string }
+export interface SiteTemplate { key: string; name: string; about: string; preview: string; pages: string[] }
 export interface WebSite {
   id: number; brand_id: number; name: string; kind: "multi" | "single"; model: string; brief: SiteBrief;
   status: "working" | "ready" | "failed" | "paused"; error: string; progress: string; pending?: string[];
