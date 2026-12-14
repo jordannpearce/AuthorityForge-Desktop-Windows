@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { cap, fmtInt, timeAgo } from "../../lib/format";
 import type { Activity, Compare, CrawlPage, CrawlRun, PageContent, Semantic } from "../../lib/types";
 import { Bar, Empty, Kpi, Pager, Panel, Pill, Progress, Select, Spinner, Switch, Tri, useAction, useLoad, usePoll } from "../../components/ui";
+import { UsageNote } from "../../components/UsageNote";
 import { Icon } from "../../components/Icon";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { Ext, type TabProps } from "./common";
@@ -132,6 +133,7 @@ export default function Content({ b }: TabProps) {
         </button>
         </div>
       )}>
+        {canRun && crawl && <UsageNote brandId={id} kind="audit" refresh={crawl.content_status} />}
         {!crawl ? <Empty title="Crawl the site first">Run a site crawl, then analyze the copy on every page it found.</Empty> :
           !s && !running && crawl.content_status !== "failed" ? (
             <Empty title="No content analysis yet">Reads every crawled page and judges its copy: quality, helpfulness, trust, readability and local relevance, what search intent and page type it serves, and flags like thin or boilerplate copy, missing calls to action, missing local proof, FAQs, outdated info and typos.</Empty>
@@ -304,6 +306,7 @@ function ComparePanel({ brandId, canRun, prefill, onWrite }: { brandId: number; 
           </div>
         )}
 
+        {canRun && <UsageNote brandId={brandId} kind="compare" refresh={list.data} />}
         {canRun && <div className="row" style={{ gap: 14, alignItems: "flex-start" }}><EngineSelect value={engine} onChange={setEngine} /><label className="row" style={{ gap: 8, fontSize: 13 }}><Switch on={form.semantic} onChange={(v) => setForm({ ...form, semantic: v })} label="Semantic review" />
           <span>Semantic review <span className="hint">— optional, billable: your page's entities, claims, experience and internal links, plus up to 16 competitor terms judged for offering & audience fit and intent labels for up to 6 "People also ask" questions (one extra request).</span></span></label>
           <label className="row" style={{ gap: 8, fontSize: 13 }} title={authAny ? undefined : "None of the Authority Content analysis services are connected yet. If your plan includes your own API connections, add them in Settings."}><Switch on={form.authority} onChange={(v) => setForm({ ...form, authority: v })} label="Authority Content" disabled={!authAny} />

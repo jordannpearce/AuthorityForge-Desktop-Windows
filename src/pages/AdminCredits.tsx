@@ -4,6 +4,7 @@ import type { AdminCredits, CreditSettings } from "../lib/types";
 import { money } from "../components/CreditPrompt";
 import { Field, Panel, Pill, Select, Spinner, Switch, useAction, useLoad } from "../components/ui";
 import { Icon } from "../components/Icon";
+import { UsageLimitsPanel } from "../components/UsageNote";
 
 const MODES = [
   { value: "byok", label: "Own API keys only" },
@@ -67,6 +68,7 @@ export function AdminCreditsPanel() {
 
   return (
     <div className="stack-lg">
+      <UsageLimitsPanel />
       <Panel title="Pay-as-you-go credits" action={saveBtn}>
         <div className="stack">
           <label className="row" style={{ gap: 10 }}><Switch on={st.enabled} onChange={(v) => setSt({ ...st, enabled: v })} label="Credits on" />

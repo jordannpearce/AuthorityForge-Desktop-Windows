@@ -681,3 +681,6 @@ export interface AdminCredits {
     byAction: { action: string; runs: number; units: number; cost: number; charged: number; paid_runs: number; paid_cost: number }[];
     byVendor: { vendor: string; calls: number; cost: number; own_calls: number }[] };
 }
+
+export type UsageKind = "maps" | "audit" | "compare";
+export interface UsageStatus { free: number; used: number; price: number; unlimited: boolean }
