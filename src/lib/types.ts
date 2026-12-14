@@ -533,7 +533,7 @@ export type ReviewStatus = "draft" | "ready" | "sent" | "approved" | "changes";
 /** Admin: which APIs users can use and how features are routed. */
 export interface ApiDef { id: string; label: string; group: string; what: string }
 export interface ApiRouting {
-  entities: "auto" | "direct" | "eden"; topics: "auto" | "direct" | "eden"; writer: "auto" | "direct" | "eden"; reader: "auto" | "direct" | "eden"; grammar: "auto" | "direct" | "eden";
+  entities: "auto" | "direct" | "eden"; topics: "auto" | "direct" | "eden"; writer: "auto" | "direct" | "eden"; grammar: "auto" | "direct" | "eden";
   siteModels?: SiteModel[];
   claude?: "auto" | "direct" | "eden"; muse?: "auto" | "direct" | "eden"; embeddings?: "auto" | "direct" | "eden"; phrases?: "auto" | "direct" | "eden"; claudeModel?: string; embedModel?: string;
   imageEngine: "auto" | "gemini" | "eden"; videoEngine: "auto" | "omni" | "veo" | "eden";

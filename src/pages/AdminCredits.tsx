@@ -18,13 +18,13 @@ const MODE_HINT: Record<string, string> = {
 const usd = (v: number, dp = 4) => `$${v.toFixed(v >= 1 ? 2 : dp)}`;
 const VENDOR: Record<string, string> = {
   anthropic: "Claude (Anthropic)", gemini_api: "Gemini (writer, images, Omni Flash video)", veo: "Veo (Vertex)", edenai: "Eden AI", dataforseo: "DataForSEO",
-  brightdata: "Bright Data", gmaps: "Google Maps (Places)", parallel: "Parallel", scrapeless: "Scrapeless", openai: "OpenAI (ChatGPT)", meta: "Meta AI (Muse)", google_nl: "Google Natural Language",
+  brightdata: "Bright Data", gmaps: "Google Maps (Places)", scrapeless: "Scrapeless", openai: "OpenAI (ChatGPT)", meta: "Meta AI (Muse)", google_nl: "Google Natural Language",
   sapling: "Sapling", omega: "Omega Indexer", listingsapi: "ListingsAPI",
 };
 const PER_CALL_HINT: Record<string, string> = {
   gmaps: "per request", brightdata: "per search request", "brightdata:dataset": "per AI engine check", "brightdata:resi": "per residential page load",
   google_nl: "per feature per 1,000 characters", dataforseo: "fallback (DataForSEO reports its own cost)",
-  edenai: "fallback (Eden AI reports its own cost)", parallel: "per request", scrapeless: "per request", sapling: "per request", omega: "per link", "meta:image": "per Muse Image photo",
+  edenai: "fallback (Eden AI reports its own cost)", scrapeless: "per request", sapling: "per request", omega: "per link", "meta:image": "per Muse Image photo",
 };
 
 /** Admin: pay-as-you-go credits — markup, price per action, what providers charge us, and cost vs revenue. */
