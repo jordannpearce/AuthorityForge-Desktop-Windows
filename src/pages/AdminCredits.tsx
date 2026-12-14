@@ -6,13 +6,13 @@ import { Field, Panel, Pill, Select, Spinner, Switch, useAction, useLoad } from 
 import { Icon } from "../components/Icon";
 
 const MODES = [
-  { value: "byok", label: "Own API keys + credit" },
+  { value: "byok", label: "Own API keys only" },
   { value: "allowance", label: "Allowance, then credits" },
   { value: "credits", label: "Everything from credits" },
   { value: "free", label: "Free (never charged)" },
 ];
 const MODE_HINT: Record<string, string> = {
-  byok: "Their own API keys do the work. Anything they haven't connected runs on yours and is paid from their credit (no price prompt); with no credit, it asks them to connect a key. Google language, Maps, search results, sign-ins and call transcripts stay included.",
+  byok: "Their own API keys do the work; yours are never used for what they can connect (they're asked to connect a key). Google language, Maps, search results, sign-ins and call transcripts stay included. Credit is only for Calls & SMS. To let them use your API, pick credits or allowance and give them credit.",
   allowance: "The plan's monthly allowances are included; going past one is paid from credit.",
   credits: "Every run is paid from credit (no API keys needed).",
   free: "Nothing is charged.",

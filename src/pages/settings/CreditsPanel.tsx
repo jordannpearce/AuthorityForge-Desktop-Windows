@@ -7,7 +7,7 @@ import { Panel, Pill, Spinner, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 
 const MODE: Record<string, string> = {
-  byok: "Your own API connections do the work at no charge from us. If something needs a service you haven't connected, it runs on ours and is paid from this credit; with no credit, you'll be asked to connect your key in Your API connections.",
+  byok: "Your own API connections do the work at no charge from us. Credit is used for Calls & SMS (extra numbers, outbound minutes and texts).",
   allowance: "Your plan includes its monthly allowances. If you go past one (for example more video clips or Maps grid scans), you can keep going and pay from credit; you'll always see the price first.",
   credits: "Everything that uses AI or data services is paid from your credit as you go: no API accounts to set up. You'll see the price before each run and are charged for what it actually uses.",
   free: "Nothing is charged to your credit.",
@@ -34,7 +34,7 @@ export function CreditsPanel() {
     <Panel title="Credit" action={c ? <b style={{ fontSize: 18 }}>{money(c.balance)}</b> : <Spinner />}>
       <div className="stack">
         <p className="muted" style={{ margin: 0 }}>{MODE[runs.data.mode] ?? MODE.allowance}</p>
-        {c && (c.rates.topups ? (
+        {c && runs.data.mode !== "byok" && (c.rates.topups ? (
           <div className="row wrap" style={{ gap: 6 }}>
             {c.rates.topupAmounts.map((a) => <button key={a} className="btn sm" disabled={!!busy} onClick={() => void topup(a)}>{busy === "t" + a ? <Spinner /> : <Icon name="plus" size={13} />}Add ${a}</button>)}
             <input className="input" style={{ width: 100 }} inputMode="numeric" placeholder={`$${c.rates.minTopup}+`} value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, ""))} />
