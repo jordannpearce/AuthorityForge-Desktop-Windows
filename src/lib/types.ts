@@ -106,10 +106,6 @@ export interface StudioConfig {
   joinScenes: boolean;
   google: boolean;
   meta: boolean;
-  tiktok?: boolean;
-  /** The brand-account posting service is set up, and which networks go through it ("zernio") or the direct sign-ins. */
-  zernio?: boolean;
-  socialRoutes?: Record<string, "zernio" | "direct">;
   publicMedia: boolean;
   kinds: Record<string, string>;
   ctas: string[];
@@ -401,12 +397,12 @@ export interface Scene { prompt: string; narration: string; onScreen: string; se
 export interface PostScript { style: string; scenes: Scene[] | null; imagePrompt?: string; motion?: unknown }
 export interface PostSettings {
   engine: string; aspect: string; resolution: string; seconds: number; overlay: boolean; privacy: string; keepDesign?: boolean;
-  videoModel?: string; imageModel?: string; tiktokPrivacy?: string; photos?: number[] | null;
+  videoModel?: string; imageModel?: string; photos?: number[] | null;
   topic: string; cta: string; ctaUrl: string; eventTitle: string; eventStart: string; eventEnd: string;
   coupon: string; terms: string; offerLink: string;
   noLogo?: boolean; noEndCard?: boolean; noPhotos?: boolean;
 }
-export interface PostTarget { conn: number; type: string; id: string; name: string; page?: string; via?: "zernio" }
+export interface PostTarget { conn: number; type: string; id: string; name: string; page?: string }
 export interface TargetResult { status: "published" | "failed"; url?: string; remoteId?: string; error?: string; note?: string; at: string }
 export interface Post {
   id: number;
@@ -430,9 +426,9 @@ export interface Post {
   created_at: string;
   updated_at: string;
 }
-export interface PublishTarget { type: "youtube" | "gbp" | "facebook" | "instagram" | "tiktok"; id: string; name: string; detail?: string; page?: string }
+export interface PublishTarget { type: "youtube" | "facebook" | "instagram"; id: string; name: string; detail?: string; page?: string }
 export interface PublishConnection {
-  id: number; platform: "google" | "meta" | "tiktok"; name: string; targets: PublishTarget[] | null; last_error: string;
+  id: number; platform: "google" | "meta"; name: string; targets: PublishTarget[] | null; last_error: string;
   created_at: string; refreshed_at: string; owner: string;
 }
 export interface MediaItem { id: number; kind: "image" | "video"; mime: string; size: number; meta: Record<string, unknown> | null; created_at: string; folder?: string; label?: string }
@@ -544,8 +540,6 @@ export interface ApiRouting {
   chatModel: string; imageModel: string; videoModel: string; keyframes: "off" | "first" | "every";
   /** Models users may pick per kind, any engine; first = default. Empty = each engine's default. */
   models?: Partial<Record<ModelKind, ModelOpt[]>> | null;
-  /** Social posting per network: through brand accounts ("zernio") or the direct sign-ins. */
-  social?: Record<string, "zernio" | "direct">;
 }
 export type ModelKind = "chat" | "image" | "video";
 export interface ModelOpt { id?: string; engine: string; model: string; label: string }
@@ -561,9 +555,6 @@ export interface SiteDetails {
   name: string; phone: string; email: string; street: string; city: string; state: string; postalCode: string; country: string;
   category: string; description: string; services: string[] | null; serviceArea: string[] | null; hours: string; socials: string[] | null;
 }
-
-// ---------- brand social accounts ----------
-export interface BrandSocial { enabled: boolean; routes: Record<string, "zernio" | "direct">; accounts: PublishTarget[]; error?: string }
 
 // ---------- call tracking & SMS ----------
 export interface PhoneRatesPublic { planMonthly: number; includedNumbers: number; numberMonthly: number; outboundMinute: number; smsOut: number; smsIn: number;
@@ -611,7 +602,7 @@ export interface TextThread { number_id: number; peer: string; body: string; dir
 export interface TextMessage { id: number; direction: "inbound" | "outbound"; body: string; media: string[]; status: string; created_at: string }
 export interface LedgerEntry { id: number; cents: number; kind: string; note: string; created_at: string; brand: string | null }
 export interface AdminPhone {
-  configured: boolean; rates: PhoneRates; routes: Record<string, string>;
+  configured: boolean; rates: PhoneRates;
   users: { id: string; email: string; name: string; calltracking: boolean; phone_plan_free: boolean; balance: number; numbers: number; paused: number }[];
   numbers: { id: number; phone: string; label: string; forward_to: string; paused: boolean; pause_reason: string; included: boolean; provider: string; sms_status: string; paid_until: string; brand_id: number; brand: string; email: string }[];
   month: { numbers: number; calls: number; sms: number; topups: number };
@@ -619,7 +610,7 @@ export interface AdminPhone {
 
 // ---------- Google Search Console & Analytics (per brand) ----------
 export interface BrandGoogle {
-  enabled: boolean; gscRoute: "zernio" | "direct";
+  enabled: boolean;
   gsc: { connected: boolean; site: string; direct: boolean }; ga: { connected: boolean; property: string };
   accounts: { id: string; type: "gsc" | "ga"; name: string; platform?: string }[];
 }

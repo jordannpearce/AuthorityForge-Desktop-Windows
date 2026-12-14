@@ -47,7 +47,7 @@ export default function BrandDetail() {
   const { can, config, isAdmin } = useSession();
   const [params, setParams] = useSearchParams();
   const { data, error, loading, reload } = useLoad(() => api.brand(brandId), [brandId]);
-  const tabs = TABS.filter((t) => (t.id !== "calls" || !!(data?.addons ? data.addons.calltracking : config?.addons?.calltracking)) && (t.id !== "google" || !!config?.studio?.zernio));
+  const tabs = TABS.filter((t) => (t.id !== "calls" || !!(data?.addons ? data.addons.calltracking : config?.addons?.calltracking)) && (t.id !== "google" || !!config?.studio?.google));
   const tab = (tabs.find((t) => t.id === params.get("tab"))?.id ?? "overview") as TabId;
   const [editing, setEditing] = useState(false);
   const { busy, run } = useAction();
@@ -81,7 +81,7 @@ export default function BrandDetail() {
         </div>
         {(can("manage_brands") || isAdmin) && (
           <div className="row">
-            {isAdmin && config?.studio?.zernio && (
+            {isAdmin && !!config?.addons && (
               <Select value={b.calltracking === true ? "on" : b.calltracking === false ? "off" : "follow"} style={{ width: 210 }}
                 onChange={(v) => void run("ct", async () => { await api.admin.brandAddons(brandId, v === "on" ? true : v === "off" ? false : null); await reload(); }, "Saved")}
                 options={[{ value: "follow", label: "Calls & SMS: as customer" }, { value: "on", label: "Calls & SMS: on" }, { value: "off", label: "Calls & SMS: off" }]} />

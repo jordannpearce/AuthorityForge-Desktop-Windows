@@ -9,12 +9,10 @@ import { fmtPhone } from "./brand/Calls";
 
 /**
  * Admin → Phone: the Calls & SMS add-on through SignalWire — the Calls plan, prices, customers' credit,
- * every number. (SocialRouting, Zernio or direct per network, is shown under APIs.)
+ * every number.
  */
 
 const usd = (cents: number) => (cents < 0 ? "−" : "") + "$" + (Math.abs(cents) / 100).toFixed(2);
-const NETS: [string, string][] = [["youtube", "YouTube"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["gbp", "Business Profile"], ["x", "X"]];
-const ZERNIO_ONLY = new Set(["x"]);
 
 export function AdminPhonePanel() {
   const { data, error, loading, reload } = useLoad(() => api.admin.phone());
@@ -34,40 +32,6 @@ export function AdminPhonePanel() {
       <Customers data={data} reload={reload} />
       <AllNumbers data={data} />
     </div>
-  );
-}
-
-/** Admin → APIs: Zernio or the direct sign-ins, per social network. */
-export function SocialRoutingPanel() {
-  const { data, reload } = useLoad(() => api.admin.phone());
-  if (!data) return null;
-  return <SocialRouting routes={data.routes} onSaved={reload} />;
-}
-
-function SocialRouting({ routes, onSaved }: { routes: Record<string, string>; onSaved: () => Promise<void> }) {
-  const { busy, run } = useAction();
-  const [r, setR] = useState(routes);
-  useEffect(() => setR(routes), [routes]);
-  const dirty = JSON.stringify(r) !== JSON.stringify(routes);
-  const save = () => run("soc", async () => {
-    const cur = await api.admin.apis();
-    const social: Record<string, "zernio" | "direct"> = {};
-    for (const [k] of NETS) if (!ZERNIO_ONLY.has(k)) social[k] = (r[k] as "zernio" | "direct") ?? "zernio";
-    await api.admin.saveApis({ routing: { ...cur.routing, social } });
-    await onSaved();
-  }, "Social posting saved");
-  return (
-    <Panel title="Zernio or direct, per network" action={<button className="btn primary sm" disabled={!dirty || !!busy} onClick={() => void save()}>{busy ? <Spinner /> : "Save"}</button>}>
-      <p className="muted" style={{ marginTop: 0 }}>Zernio: each brand connects its own accounts in Studio. Direct: your own YouTube/Google, Facebook/Instagram and TikTok apps, connected per user. Switch a network to direct if Zernio has trouble — posts already scheduled keep the way they were set up. Google Search Console and Google Analytics always use your own Google sign-in (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) when it's set up.</p>
-      <div className="grid cols-3" style={{ gap: 10 }}>
-        {NETS.map(([k, label]) => (
-          <label key={k} className="field"><span>{label}</span>
-            {ZERNIO_ONLY.has(k) ? <div className="input" style={{ display: "flex", alignItems: "center" }}>Zernio (no direct option yet)</div>
-              : <Select value={r[k] ?? "zernio"} onChange={(v) => setR({ ...r, [k]: v })} options={[{ value: "zernio", label: "Zernio (brand accounts)" }, { value: "direct", label: k === "gsc" ? "Direct (your Google sign-in)" : "Direct sign-in" }]} />}
-          </label>
-        ))}
-      </div>
-    </Panel>
   );
 }
 
@@ -208,7 +172,7 @@ function AllNumbers({ data }: { data: AdminPhone }) {
                 <td>{n.brand}<div className="hint">{n.email}</div></td>
                 <td>{fmtPhone(n.forward_to)}{n.paused && <div><Pill tone="bad">Paused · {n.pause_reason === "credit" ? "credit" : "no plan"}</Pill></div>}</td>
                 <td className="hint">{n.sms_status || "off"}</td>
-                <td className="faint">{n.provider !== "signalwire" ? "Zernio (old)" : n.included ? "In plan" : n.paid_until ? `Extra · renews ${new Date(n.paid_until).toLocaleDateString()}` : "Extra"}</td>
+                <td className="faint">{n.provider !== "signalwire" ? "Old provider" : n.included ? "In plan" : n.paid_until ? `Extra · renews ${new Date(n.paid_until).toLocaleDateString()}` : "Extra"}</td>
                 <td><Icon name="external" size={13} /></td>
               </tr>
             ))}</tbody>

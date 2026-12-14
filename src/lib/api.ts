@@ -1,7 +1,7 @@
 import type { AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
-  BrandGoogle, SearchPerf, SiteAnalytics, BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates, AvailableNumber, CallAnalysis, CallFlow, FlowNode, PhoneAudio,
+  BrandGoogle, SearchPerf, SiteAnalytics, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates, AvailableNumber, CallAnalysis, CallFlow, FlowNode, PhoneAudio,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility, SiteTemplate } from "./types";
@@ -272,8 +272,8 @@ export const api = {
   deleteMedia: (id: number, mid: number) => request<unknown>("DELETE", `${B(id)}/media/${mid}`),
   brandPhotos: (id: number) => request<{ folders: PhotoFolder[]; photos: MediaItem[] }>("GET", `${B(id)}/media?folders=1`),
   updateMedia: (id: number, mid: number, body: { folder?: string; label?: string }) => request<{ ok: boolean }>("PATCH", `${B(id)}/media/${mid}`, body),
-  publishConnections: () => request<{ connections: PublishConnection[]; google: boolean; meta: boolean; tiktok?: boolean }>("GET", "/v1/publish/connections"),
-  publishConnect: (platform: "google" | "meta" | "tiktok") => request<{ url: string }>("GET", `/v1/publish/connect/${platform}`),
+  publishConnections: () => request<{ connections: PublishConnection[]; google: boolean; meta: boolean }>("GET", "/v1/publish/connections"),
+  publishConnect: (platform: "google" | "meta") => request<{ url: string }>("GET", `/v1/publish/connect/${platform}`),
   refreshConnection: (cid: number) => request<PublishConnection>("POST", `/v1/publish/connections/${cid}/refresh`),
   deleteConnection: (cid: number) => request<unknown>("DELETE", `/v1/publish/connections/${cid}`),
 
@@ -384,9 +384,6 @@ export const api = {
     request<{ sent: number; link: string }>("POST", `${B(id)}/report/email`, body),
 
   // brand social accounts
-  brandSocial: (id: number, fresh = false) => request<BrandSocial>("GET", `${B(id)}/social${fresh ? "?fresh=1" : ""}`),
-  socialConnect: (id: number, network: string) => request<{ url: string }>("GET", `${B(id)}/social/connect/${network}`),
-  socialDisconnect: (id: number, accountId: string) => request<{ ok: boolean }>("DELETE", `${B(id)}/social/accounts/${encodeURIComponent(accountId)}`),
   // Search Console & Analytics
   brandGoogle: (id: number, accounts = false) => request<BrandGoogle>("GET", `${B(id)}/google${accounts ? "?accounts=1" : ""}`),
   brandGoogleConnect: (id: number, kind: "gsc" | "ga") => request<{ url: string }>("GET", `${B(id)}/google/connect/${kind}`),

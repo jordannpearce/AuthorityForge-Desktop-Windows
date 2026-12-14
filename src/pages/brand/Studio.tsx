@@ -3,7 +3,7 @@ import { saveFile, api, download, mediaUrl, uploadMedia } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
-import type { ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanItem, PlanKind, TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene, BrandSocial } from "../../lib/types";
+import type { ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanItem, PlanKind, TopicIdea, BrandBundle, IdeasResult, MediaItem, PlanRequest, Post, PostSettings, PostTarget, PublishConnection, PublishTarget, Scene } from "../../lib/types";
 import { Empty, Modal, Panel, Pill, Select, Spinner, Switch, Progress, usePoll, useAction, useLoad, useToast } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { BrandPhotos } from "./BrandPhotos";
@@ -14,11 +14,9 @@ const STATUS: Record<Post["status"], [string, "good" | "warn" | "bad" | undefine
   draft: ["Draft", undefined], generating: ["Generating", "warn"], ready: ["Ready", "good"], scheduled: ["Scheduled", "warn"],
   publishing: ["Publishing", "warn"], published: ["Published", "good"], partial: ["Partly published", "warn"], failed: ["Failed", "bad"],
 };
-const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", gbp: "Business Profile", tiktok: "TikTok", x: "X" };
-const NETWORKS = ["youtube", "facebook", "instagram", "tiktok", "gbp", "x"] as const;
+const DEST: Record<string, string> = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram" };
 /** Which destinations a post kind can go to. */
-const kindAllows = (kind: Post["kind"], t: string) => (kind === "reel" ? t !== "gbp" : kind === "photo" ? t !== "youtube" : t === "gbp");
-const routeOf = (routes: Record<string, string> | undefined, t: string) => (t === "x" ? "zernio" : routes?.[t] ?? "direct");
+const kindAllows = (kind: Post["kind"], t: string) => !!DEST[t] && (kind === "reel" || (kind === "photo" && t !== "youtube"));
 const CTA_LABEL: Record<string, string> = { LEARN_MORE: "Learn more", CALL: "Call now", BOOK: "Book", ORDER: "Order online", SHOP: "Shop", SIGN_UP: "Sign up", NONE: "No button" };
 const ENGINE_LABEL: Record<string, string> = { motion: "Claude Motion (animated graphics)", omni: "Gemini Omni Flash", veo: "Veo", meta: "Meta AI (photos in motion)", eden: "AI video" };
 const secondsFor = (engine?: string) => (engine === "motion" ? [2, 3, 4, 5, 6, 8, 10, 12, 15, 20] : engine === "veo" ? [4, 6, 8] : engine === "eden" ? [5, 6, 8, 10] : [4, 6, 8, 10]);
@@ -144,7 +142,7 @@ function ImageCreator({ brandId, brandName, onPost, onMade, embedded }: { brandI
                 </div>
                 <div className="hint truncate" title={String(m.meta?.prompt ?? "")} style={{ margin: "4px 2px" }}>{String(m.meta?.prompt ?? "")}</div>
                 <div className="row" style={{ gap: 4 }}>
-                  {onPost && <button className="btn ghost sm" disabled={!!busy} title="Make a photo post for Facebook, Instagram, TikTok or Business Profile" onClick={() => void post([m.id])}>{busy === "post" ? <Spinner /> : <Icon name="send" size={13} />}Post this</button>}
+                  {onPost && <button className="btn ghost sm" disabled={!!busy} title="Make a photo post for Facebook or Instagram" onClick={() => void post([m.id])}>{busy === "post" ? <Spinner /> : <Icon name="send" size={13} />}Post this</button>}
                   <button className="btn ghost sm" title="Download" aria-label="Download image" onClick={() => void saveImage(m.id, m.mime)}><Icon name="download" size={13} />{onPost ? "" : "Download"}</button>
                   <button className="btn ghost sm" style={{ marginLeft: "auto" }} disabled={!!busy} aria-label="Delete image"
                     onClick={() => { if (window.confirm("Delete this image?")) void run("del", async () => { await api.deleteMedia(brandId, m.id); await media.reload(); }, "Deleted"); }}><Icon name="trash" size={13} /></button>
@@ -170,27 +168,24 @@ export function PublishingAccounts({ compact, onChange }: { compact?: boolean; o
   usePoll(waiting, async () => { await reload(); onChange?.(); }, 4000);
   useEffect(() => { if (!waiting) return; const t = setTimeout(() => setWaiting(false), 180_000); return () => clearTimeout(t); }, [waiting]);
   if (!st || !data) return null;
-  const direct = (t: string) => routeOf(st.socialRoutes, t) === "direct";
-  const showGoogle = direct("youtube") || direct("gbp"), showMeta = direct("facebook") || direct("instagram"), showTikTok = direct("tiktok");
-  if (!showGoogle && !showMeta && !showTikTok && data.connections.length === 0) return null;
-  const connect = (p: "google" | "meta" | "tiktok") => run("c" + p, async () => { const r = await api.publishConnect(p); await openExternal(r.url); setWaiting(true); });
+  const connect = (p: "google" | "meta") => run("c" + p, async () => { const r = await api.publishConnect(p); await openExternal(r.url); setWaiting(true); });
   const body = (
     <div className="stack">
-      {!compact && <p className="muted" style={{ margin: 0 }}>Accounts AuthorityForge can publish to. One Google sign-in covers YouTube channels and Business Profile locations; Facebook sign-in covers your Pages and the Instagram professional accounts linked to them; TikTok sign-in covers one TikTok account.</p>}
+      {!compact && <p className="muted" style={{ margin: 0 }}>Accounts AuthorityForge can publish to. Google sign-in covers your YouTube channels; Facebook sign-in covers your Pages and the Instagram professional accounts linked to them.</p>}
       {data.connections.length > 0 && (
         <div className="list">
           {data.connections.map((c) => (
             <div key={c.id} className="list-item" style={{ alignItems: "flex-start" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <b>{c.platform === "google" ? "Google" : c.platform === "tiktok" ? "TikTok" : "Facebook"} · {c.name}</b>
+                <b>{c.platform === "google" ? "YouTube" : "Facebook"} · {c.name}</b>
                 <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
-                  {(c.targets ?? []).map((t) => <span key={t.type + t.id} className="chip">{DEST[t.type]}: {t.name}{t.detail ? ` · ${t.detail}` : ""}</span>)}
+                  {(c.targets ?? []).filter((t) => DEST[t.type]).map((t) => <span key={t.type + t.id} className="chip">{DEST[t.type]}: {t.name}{t.detail ? ` · ${t.detail}` : ""}</span>)}
                   {(c.targets ?? []).length === 0 && <span className="hint">Nothing to post to yet.</span>}
                 </div>
                 {c.last_error && <div className="hint" style={{ color: "var(--warn)", marginTop: 6 }}>{c.last_error}</div>}
               </div>
               <div className="row">
-                <button className="btn ghost sm" title="Refresh channels, pages and locations" disabled={!!busy} onClick={() => run("r" + c.id, async () => { await api.refreshConnection(c.id); await reload(); onChange?.(); }, "Refreshed")}>
+                <button className="btn ghost sm" title="Refresh channels and pages" disabled={!!busy} onClick={() => run("r" + c.id, async () => { await api.refreshConnection(c.id); await reload(); onChange?.(); }, "Refreshed")}>
                   {busy === "r" + c.id ? <Spinner /> : <Icon name="refresh" size={13} />}
                 </button>
                 <button className="btn ghost sm" title="Disconnect" disabled={!!busy} onClick={() => { if (window.confirm(`Disconnect ${c.name}? Scheduled posts to it will fail.`)) void run("d" + c.id, async () => { await api.deleteConnection(c.id); await reload(); onChange?.(); }, "Disconnected"); }}><Icon name="trash" size={13} /></button>
@@ -201,55 +196,14 @@ export function PublishingAccounts({ compact, onChange }: { compact?: boolean; o
       )}
       {can("publish_content") && (
         <div className="row wrap">
-          {showGoogle && <button className="btn" disabled={!data.google || !!busy} title={data.google ? "" : "Google sign-in isn't set up on the server yet"} onClick={() => connect("google")}><Icon name="video" size={14} />Connect YouTube &amp; Business Profile</button>}
-          {showMeta && <button className="btn" disabled={!data.meta || !!busy} title={data.meta ? "" : "Facebook sign-in isn't set up on the server yet"} onClick={() => connect("meta")}><Icon name="share" size={14} />Connect Facebook &amp; Instagram</button>}
-          {showTikTok && <button className="btn" disabled={!data.tiktok || !!busy} title={data.tiktok ? "" : "TikTok sign-in isn't set up on the server yet"} onClick={() => connect("tiktok")}><Icon name="video" size={14} />Connect TikTok</button>}
+          <button className="btn" disabled={!data.google || !!busy} title={data.google ? "" : "Google sign-in isn't set up on the server yet"} onClick={() => connect("google")}><Icon name="video" size={14} />Connect YouTube</button>
+          <button className="btn" disabled={!data.meta || !!busy} title={data.meta ? "" : "Facebook sign-in isn't set up on the server yet"} onClick={() => connect("meta")}><Icon name="share" size={14} />Connect Facebook &amp; Instagram</button>
           {waiting && <span className="hint"><Spinner /> Finish signing in in your browser…</span>}
         </div>
       )}
     </div>
   );
   return compact ? body : <Panel title="Publishing accounts">{body}</Panel>;
-}
-
-// ---------- this brand's own social accounts ----------
-
-export function BrandAccounts({ brandId, data, reload, compact }: { brandId: number; data: BrandSocial | null; reload: (fresh?: boolean) => Promise<void>; compact?: boolean }) {
-  const { can } = useSession();
-  const { busy, run } = useAction();
-  const [waiting, setWaiting] = useState(false);
-  usePoll(waiting, async () => { await reload(true); }, 5000);
-  useEffect(() => { if (!waiting) return; const t = setTimeout(() => setWaiting(false), 180_000); return () => clearTimeout(t); }, [waiting]);
-  if (!data?.enabled) return null;
-  const nets = NETWORKS.filter((n) => routeOf(data.routes, n) === "zernio");
-  if (nets.length === 0) return null;
-  const connect = (n: string) => run("c" + n, async () => { const r = await api.socialConnect(brandId, n); await openExternal(r.url); setWaiting(true); });
-  const body = (
-    <div className="stack">
-      {!compact && <p className="muted" style={{ margin: 0 }}>The accounts this brand posts to. Each brand connects its own — sign in with the business's account, and pick the page or location when asked.</p>}
-      {data.error && <div className="callout warn"><Icon name="alert" />{data.error}</div>}
-      {data.accounts.length > 0 && (
-        <div className="row wrap" style={{ gap: 6 }}>
-          {data.accounts.map((a) => (
-            <span key={a.type + a.id} className="chip" style={{ gap: 6 }}>{DEST[a.type]}: {a.name}
-              {can("publish_content") && <button className="btn ghost sm" style={{ padding: "0 4px", height: 20 }} title="Disconnect" disabled={!!busy}
-                onClick={() => { if (window.confirm(`Disconnect ${DEST[a.type]} (${a.name}) from this brand? Scheduled posts to it will fail.`)) void run("d" + a.id, async () => { await api.socialDisconnect(brandId, a.id); await reload(true); }, "Disconnected"); }}><Icon name="x" size={11} /></button>}
-            </span>
-          ))}
-        </div>
-      )}
-      {can("publish_content") && (
-        <div className="row wrap" style={{ gap: 6 }}>
-          {nets.map((n) => (
-            <button key={n} className="btn sm" disabled={!!busy} onClick={() => connect(n)}>{busy === "c" + n ? <Spinner /> : <Icon name="plus" size={13} />}{DEST[n]}</button>
-          ))}
-          <button className="btn ghost sm" title="Refresh" disabled={!!busy} onClick={() => run("rf", () => reload(true))}><Icon name="refresh" size={13} /></button>
-          {waiting && <span className="hint"><Spinner /> Finish signing in in your browser — it shows up here when done.</span>}
-        </div>
-      )}
-    </div>
-  );
-  return compact ? body : <Panel title="This brand's accounts">{body}</Panel>;
 }
 
 // ---------- topic ideas (People also ask) ----------
@@ -352,7 +306,6 @@ function CreatePanel({ brandId, brandName, defaultLocation, onCreated, onKind }:
           <div className="segmented">
             <button className={reel ? "on" : ""} onClick={() => set("kind", "reel")}><Icon name="video" size={13} /> Reel / Short</button>
             <button className={photo ? "on" : ""} onClick={() => set("kind", "photo")}><Icon name="image" size={13} /> Photo post</button>
-            <button className={f.kind === "gbp" ? "on" : ""} onClick={() => set("kind", "gbp")}><Icon name="pin" size={13} /> Business Profile post</button>
           </div>
           <span className="hint">
             {st.limits.clipsLimit > 0 && `Video clips this month: ${st.limits.clips} / ${st.limits.clipsLimit}`}
@@ -459,7 +412,7 @@ function CreatePanel({ brandId, brandName, defaultLocation, onCreated, onKind }:
           </label>
         </div>
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <span className="hint">{reel && f.engine === "motion" ? "The writer plans each scene's headline and motion; then Claude designs the animation (kinetic text, shapes, your logo) and it's rendered to a phone-size MP4 — usually under a minute." : reel ? "The writer scripts each scene (what the camera sees, the voiceover and on-screen text) from the brand's real details. You can edit everything before making the video." : photo ? "The writer drafts the caption, hashtags and a photo idea. Make the photo, or pick up to 10 from the library, then post to Facebook, Instagram, TikTok and Business Profile." : "Written from the brand's real details. Anything the writer can't know is left as [ADD: …]."}</span>
+          <span className="hint">{reel && f.engine === "motion" ? "The writer plans each scene's headline and motion; then Claude designs the animation (kinetic text, shapes, your logo) and it's rendered to a phone-size MP4 — usually under a minute." : reel ? "The writer scripts each scene (what the camera sees, the voiceover and on-screen text) from the brand's real details. You can edit everything before making the video." : photo ? "The writer drafts the caption, hashtags and a photo idea. Make the photo, or pick up to 10 from the library, then post to Facebook and Instagram." : "Written from the brand's real details. Anything the writer can't know is left as [ADD: …]."}</span>
           <div className="row">
             <button className="btn" disabled={!!busy} onClick={() => run("blank", async () => onCreated(await api.createPost(brandId, f.kind)))}>Start blank</button>
             <button className="btn primary" disabled={!!busy || writers.length === 0 || !(f.topic.trim() || f.keyword?.trim())}
@@ -507,8 +460,8 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadList, reloadConns }: {
-  brandId: number; post: Post; setPost: (p: Post) => void; conns: PublishConnection[]; social: BrandSocial | null; reloadSocial: (fresh?: boolean) => Promise<void>;
+function Editor({ brandId, post, setPost, conns, reloadList, reloadConns }: {
+  brandId: number; post: Post; setPost: (p: Post) => void; conns: PublishConnection[];
   reloadList: () => Promise<void>; reloadConns: () => void;
 }) {
   const { can, config } = useSession();
@@ -561,14 +514,10 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
   const S = <K extends keyof PostSettings>(k: K, v: PostSettings[K]) => setSet((x) => ({ ...x, [k]: v }));
   const scene = (i: number, k: keyof Scene, v: string | number) => setScenes((xs) => xs.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
 
-  const routes = social?.routes ?? st.socialRoutes;
-  const allTargets: (PublishTarget & { conn: number; via?: "zernio" })[] = [
-    ...conns.flatMap((c) => (c.targets ?? []).filter((t) => routeOf(routes, t.type) === "direct").map((t) => ({ ...t, conn: c.id }))),
-    ...(social?.enabled ? social.accounts.filter((t) => routeOf(routes, t.type) === "zernio").map((t) => ({ ...t, conn: 0, via: "zernio" as const })) : []),
-  ];
+  const allTargets: (PublishTarget & { conn: number })[] = conns.flatMap((c) => (c.targets ?? []).map((t) => ({ ...t, conn: c.id })));
   const usable = allTargets.filter((t) => kindAllows(post.kind, t.type));
   const chosen = Object.values(sel).filter((t) => usable.some((u) => u.type === t.type && u.id === t.id));
-  const needsPublicLink = chosen.some((t) => t.type === "instagram" || (photo && t.type === "tiktok")) || (!reel && post.media_id);
+  const needsPublicLink = chosen.some((t) => t.type === "instagram");
   const images = (media.data ?? []).filter((m) => m.kind === "image");
   const photoIds = post.media_id ? [post.media_id, ...(post.settings?.photos ?? []).filter((x) => x !== post.media_id)] : [];
   const setPhotos = (ids: number[]) => run("ph", async () => {
@@ -602,10 +551,10 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
 
       <div className="grid" style={{ gridTemplateColumns: reel ? "minmax(0,1.5fr) minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)", gap: 16, alignItems: "start" }}>
         <div className="stack">
-          <label className="field"><span>{reel ? "Title (YouTube)" : photo ? "Title (TikTok photo title, max 90)" : "Title (internal; event / offer title)"}</span>
+          <label className="field"><span>{reel ? "Title (YouTube)" : photo ? "Title (internal)" : "Title (internal; event / offer title)"}</span>
             <input className="input" value={title} disabled={!canEdit} maxLength={reel ? 100 : photo ? 90 : 200} onChange={(e) => setTitle(e.target.value)} />
           </label>
-          <label className="field"><span>{reel ? "Caption (Facebook, Instagram, TikTok, YouTube description)" : photo ? "Caption (Facebook, Instagram, TikTok, Business Profile)" : `Post text · ${capLen} / 1,500`}</span>
+          <label className="field"><span>{reel ? "Caption (Facebook, Instagram, YouTube description)" : photo ? "Caption (Facebook, Instagram)" : `Post text · ${capLen} / 1,500`}</span>
             <textarea className="input" style={{ fontFamily: "var(--font-sans)", minHeight: reel ? 110 : photo ? 150 : 200, borderColor: gbp && capLen > 1500 ? "var(--bad)" : undefined }} value={caption} disabled={!canEdit} onChange={(e) => setCaption(e.target.value)} />
           </label>
           {(reel || photo) && (
@@ -795,8 +744,7 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
             <b>Publish</b>
             {usable.length === 0 ? (
               <div className="stack" style={{ marginTop: 8 }}>
-                <div className="hint">{reel ? "Connect YouTube, TikTok, Facebook, Instagram or X to publish." : photo ? "Connect Facebook, Instagram, TikTok, X or a Business Profile to publish." : "Connect the Business Profile location to publish."}</div>
-                <BrandAccounts compact brandId={brandId} data={social} reload={reloadSocial} />
+                <div className="hint">{reel ? "Connect YouTube, Facebook or Instagram to publish." : photo ? "Connect Facebook or Instagram to publish." : "This kind of post can't be published any more."}</div>
                 <PublishingAccounts compact onChange={reloadConns} />
               </div>
             ) : (
@@ -806,7 +754,7 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
                   const r = post.results?.[k];
                   return (
                     <label key={k} className="row" style={{ gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
-                      <input type="checkbox" checked={!!sel[k]} disabled={busyPost || !can("publish_content")} onChange={(e) => setSel((x) => { const c = { ...x }; if (e.target.checked) c[k] = { conn: t.conn, type: t.type, id: t.id, name: t.name, page: t.page, ...(t.via ? { via: t.via } : {}) }; else delete c[k]; return c; })} />
+                      <input type="checkbox" checked={!!sel[k]} disabled={busyPost || !can("publish_content")} onChange={(e) => setSel((x) => { const c = { ...x }; if (e.target.checked) c[k] = { conn: t.conn, type: t.type, id: t.id, name: t.name, page: t.page }; else delete c[k]; return c; })} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div>{DEST[t.type]} · {t.name}{t.detail ? <span className="faint"> · {t.detail}</span> : null}</div>
                         {r && (r.status === "published"
@@ -816,12 +764,7 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
                     </label>
                   );
                 })}
-                {needsPublicLink && !st.publicMedia && <div className="callout warn"><Icon name="alert" />The server's public address isn't set, so Instagram and Business Profile can't fetch the file.</div>}
-                {chosen.some((t) => t.type === "tiktok") && (
-                  <label className="field"><span>TikTok visibility</span>
-                    <Select value={set.tiktokPrivacy || "PUBLIC_TO_EVERYONE"} onChange={(v) => S("tiktokPrivacy", v)} options={[{ value: "PUBLIC_TO_EVERYONE", label: "Everyone" }, { value: "MUTUAL_FOLLOW_FRIENDS", label: "Friends" }, { value: "FOLLOWER_OF_CREATOR", label: "Followers" }, { value: "SELF_ONLY", label: "Only me" }]} />
-                  </label>
-                )}
+                {needsPublicLink && !st.publicMedia && <div className="callout warn"><Icon name="alert" />The server's public address isn't set, so Instagram can't fetch the file.</div>}
                 {reel && !post.media_id && <div className="hint">Make or upload the video first.</div>}
                 {photo && !post.media_id && <div className="hint">Make, upload or pick a photo first.</div>}
                 {gbp && capLen > 1500 && <div className="hint" style={{ color: "var(--bad)" }}>Business Profile posts are limited to 1,500 characters.</div>}
@@ -844,7 +787,7 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
                   </div>
                 )}
                 {reel && <div className="hint">Marked as AI-generated on YouTube. Instagram reels need an Instagram professional account linked to a Facebook Page.</div>}
-                {photo && <div className="hint">Instagram needs a professional account linked to a Facebook Page. Business Profile shows the first photo and the caption (no hashtags needed there).</div>}
+                {photo && <div className="hint">Instagram needs a professional account linked to a Facebook Page.</div>}
               </div>
             )}
           </div>
@@ -861,7 +804,7 @@ function Editor({ brandId, post, setPost, conns, social, reloadSocial, reloadLis
 
 const PLAN_KIND: Record<PlanKind, { label: string; icon: "image" | "pin" | "video" | "file"; one: string }> = {
   photo: { label: "Photo posts", icon: "image", one: "Photo post" },
-  gbp: { label: "Business Profile posts", icon: "pin", one: "Business Profile post" },
+  gbp: { label: "Business Profile posts (old)", icon: "pin", one: "Business Profile post" },
   reel: { label: "Reels", icon: "video", one: "Reel" },
   blog: { label: "Blog articles", icon: "file", one: "Blog article" },
 };
@@ -871,7 +814,7 @@ const ITEM_STATUS: Record<PlanItem["status"], [string, "good" | "warn" | "bad" |
 };
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export function MonthPlan({ brandId, conns, social, onOpenPost }: { brandId: number; conns: PublishConnection[]; social: BrandSocial | null; onOpenPost: (id: number) => void }) {
+export function MonthPlan({ brandId, conns, onOpenPost }: { brandId: number; conns: PublishConnection[]; onOpenPost: (id: number) => void }) {
   const { config, can } = useSession();
   const st = config!.studio!;
   const { busy, run } = useAction();
@@ -881,19 +824,15 @@ export function MonthPlan({ brandId, conns, social, onOpenPost }: { brandId: num
   const [plan, setPlan] = useState<ContentPlan | null>(null);
   const [item, setItem] = useState<number | null>(null);
   const tomorrow = new Date(Date.now() + 86400000);
-  const [f, setF] = useState<MonthPlanRequest>({ start: ymd(tomorrow), days: 28, mix: { photo: 3, gbp: 2, reel: 1, blog: 1 }, time: "10:00", tzOffset: 0, writer: "", focus: "", offer: "", engine: engines[0] ?? "" });
+  const [f, setF] = useState<MonthPlanRequest>({ start: ymd(tomorrow), days: 28, mix: { photo: 3, gbp: 0, reel: 1, blog: 1 }, time: "10:00", tzOffset: 0, writer: "", focus: "", offer: "", engine: engines[0] ?? "" });
   const [dest, setDest] = useState<Partial<Record<PlanKind, Record<string, PostTarget>>>>({});
 
   const busyPlan = !!plan && (plan.status === "writing" || plan.items.some((i) => i.status === "approved" && i.kind !== "blog" || i.status === "making" || i.status === "writing"));
   usePoll(busyPlan, async () => { if (plan) setPlan(await api.contentPlan(brandId, plan.id)); }, 4000);
   useEffect(() => { if (plan && plan.status !== "writing") void plans.reload(); }, [plan?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const routes = social?.routes ?? st.socialRoutes;
-  const allTargets: (PublishTarget & { conn: number; via?: "zernio" })[] = [
-    ...conns.flatMap((c) => (c.targets ?? []).filter((t) => routeOf(routes, t.type) === "direct").map((t) => ({ ...t, conn: c.id }))),
-    ...(social?.enabled ? social.accounts.filter((t) => routeOf(routes, t.type) === "zernio").map((t) => ({ ...t, conn: 0, via: "zernio" as const })) : []),
-  ];
-  const perWeek = f.mix.photo + f.mix.gbp + f.mix.reel + f.mix.blog;
+  const allTargets: (PublishTarget & { conn: number })[] = conns.flatMap((c) => (c.targets ?? []).map((t) => ({ ...t, conn: c.id })));
+  const perWeek = f.mix.photo + f.mix.reel + f.mix.blog;
   const total = Math.round(perWeek * f.days / 7);
 
   const kindsIn = plan ? (["photo", "gbp", "reel", "blog"] as PlanKind[]).filter((k) => plan.items.some((i) => i.kind === k)) : [];
@@ -930,7 +869,7 @@ export function MonthPlan({ brandId, conns, social, onOpenPost }: { brandId: num
 
   return (
     <Panel title="Month plan" action={<button className="btn ghost sm" onClick={() => setOpen((v) => !v)}>{open ? "Hide" : plans.data?.length ? `Show (${plans.data.length})` : "Plan a month"}</button>}>
-      {!open ? <p className="muted" style={{ margin: 0 }}>Write a month of photo posts, Business Profile posts, reels and blog articles in one go. You review everything on a calendar; nothing posts until you approve it.</p> : (
+      {!open ? <p className="muted" style={{ margin: 0 }}>Write a month of photo posts, reels and blog articles in one go. You review everything on a calendar; nothing posts until you approve it.</p> : (
         <div className="stack">
           {(plans.data ?? []).length > 0 && (
             <div className="row wrap" style={{ gap: 6 }}>
@@ -954,7 +893,7 @@ export function MonthPlan({ brandId, conns, social, onOpenPost }: { brandId: num
                   <label className="field"><span>Post time</span><input className="input" type="time" value={f.time} onChange={(e) => setF((x) => ({ ...x, time: e.target.value }))} /></label>
                   <label className="field"><span>Writer</span><Select value={f.writer ?? ""} onChange={(v) => setF((x) => ({ ...x, writer: v }))} options={writerOptions(config)} /></label>
                 </div>
-                <div className="grid" style={{ gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>{(["photo", "gbp", "reel", "blog"] as PlanKind[]).map(mixSel)}</div>
+                <div className="grid" style={{ gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>{(["photo", "reel", "blog"] as PlanKind[]).map(mixSel)}</div>
                 <div className="grid" style={{ gridTemplateColumns: f.mix.reel > 0 && engines.length > 0 ? "1.4fr 1fr 1fr" : "1.4fr 1fr", gap: 10 }}>
                   <label className="field"><span>Focus (optional)</span><input className="input" value={f.focus} onChange={(e) => setF((x) => ({ ...x, focus: e.target.value }))} placeholder="Water heaters and drain cleaning; winter prep" /></label>
                   <label className="field"><span>Promotion to mention (optional)</span><input className="input" value={f.offer} onChange={(e) => setF((x) => ({ ...x, offer: e.target.value }))} placeholder="$50 off any water heater install" /></label>
@@ -1010,7 +949,7 @@ export function MonthPlan({ brandId, conns, social, onOpenPost }: { brandId: num
                           const on = !!dest[k]?.[key];
                           return <button key={key} className={`chip${on ? " on" : ""}`} onClick={() => setDest((x) => {
                             const m = { ...(x[k] ?? {}) };
-                            if (on) delete m[key]; else m[key] = { conn: t.conn, type: t.type, id: t.id, name: t.name, page: t.page, via: t.via };
+                            if (on) delete m[key]; else m[key] = { conn: t.conn, type: t.type, id: t.id, name: t.name, page: t.page };
                             return { ...x, [k]: m };
                           })}>{on && <Icon name="check" size={11} />}{DEST[t.type]}: {t.name}</button>;
                         })}
@@ -1085,12 +1024,9 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
   const { config, can } = useSession();
   const list = useLoad(() => api.posts(brandId), [brandId]);
   const conns = useLoad(() => api.publishConnections().then((r) => r.connections).catch(() => [] as PublishConnection[]), []);
-  const [social, setSocial] = useState<BrandSocial | null>(null);
-  const reloadSocial = async (fresh = false) => { try { setSocial(await api.brandSocial(brandId, fresh)); } catch { setSocial(null); } };
-  useEffect(() => { if (config?.studio?.zernio) void reloadSocial(); }, [brandId, config?.studio?.zernio]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState<number | null>(null);
   const [post, setPost] = useState<Post | null>(null);
-  const [filter, setFilter] = useState<"all" | "reel" | "photo" | "gbp">("all");
+  const [filter, setFilter] = useState<"all" | "reel" | "photo">("all");
   const [createKind, setCreateKind] = useState<Post["kind"]>("reel");
   const [top, setTop] = useState(false); // a just-written photo post is edited right under Create
   const pick = (id: number) => { setTop(false); setSel(id); };
@@ -1119,18 +1055,17 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
       {top && post && (
         <div id="studio-new">
           <Panel title="Your photo post" action={<button className="btn ghost sm" onClick={() => setTop(false)}>Move to posts list</button>}>
-            <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} social={social} reloadSocial={reloadSocial} reloadList={list.reload} reloadConns={() => void conns.reload()} />
+            <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} reloadList={list.reload} reloadConns={() => void conns.reload()} />
           </Panel>
         </div>
       )}
       {can("create_content") && config.studio.images && createKind !== "photo" && <ImageCreator brandId={brandId} brandName={b.brand.name}
         onPost={(p) => { void list.reload(); setFilter("all"); setTop(false); setSel(p.id); setPost(p); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />}
-      <MonthPlan brandId={brandId} conns={conns.data ?? []} social={social} onOpenPost={(id) => { setFilter("all"); pick(id); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />
+      <MonthPlan brandId={brandId} conns={conns.data ?? []} onOpenPost={(id) => { setFilter("all"); pick(id); setTimeout(() => document.getElementById("studio-posts")?.scrollIntoView({ behavior: "smooth" }), 150); }} />
       <BrandPhotos brandId={brandId} />
-      {config.studio.zernio && <BrandAccounts brandId={brandId} data={social} reload={reloadSocial} />}
       <div id="studio-posts" />
-      <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "photo", "gbp"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : k === "photo" ? "Photos" : "Business Profile"}</button>)}</div>}>
-        {list.loading && !list.data ? <div className="empty"><Spinner /></div> : posts.length === 0 ? <Empty title="No posts yet">Write a reel script, a photo post or a Business Profile post above.</Empty> : (
+      <Panel title="Posts" action={<div className="segmented">{(["all", "reel", "photo"] as const).map((k) => <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{k === "all" ? "All" : k === "reel" ? "Reels" : "Photos"}</button>)}</div>}>
+        {list.loading && !list.data ? <div className="empty"><Spinner /></div> : posts.length === 0 ? <Empty title="No posts yet">Write a reel script or a photo post above.</Empty> : (
           <div className="grid" style={{ gridTemplateColumns: "minmax(0,0.75fr) minmax(0,2.25fr)", gap: 16, alignItems: "start" }}>
             <div className="list" style={{ maxHeight: 900, overflow: "auto" }}>
               {posts.map((p) => (
@@ -1146,7 +1081,7 @@ export default function Studio({ b }: { b: BrandBundle; reload: () => void }) {
                 </div>
               ))}
             </div>
-            {post && top ? <Empty title="Editing above">This photo post is open under Create.</Empty> : post ? <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} social={social} reloadSocial={reloadSocial} reloadList={list.reload} reloadConns={() => void conns.reload()} />
+            {post && top ? <Empty title="Editing above">This photo post is open under Create.</Empty> : post ? <Editor key={post.id} brandId={brandId} post={post} setPost={setPost} conns={conns.data ?? []} reloadList={list.reload} reloadConns={() => void conns.reload()} />
               : <Empty title="Pick a post" />}
           </div>
         )}

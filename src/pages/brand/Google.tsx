@@ -57,7 +57,7 @@ function Connections({ brandId, data, reload, onWaiting, waiting }: { brandId: n
         </div>
         {(on ? others.length > 1 : others.length > 0) && can("manage_brands") && (
           <Select value={others.find((a) => a.name === name || a.id.endsWith("|" + name))?.id ?? ""} style={{ width: 280 }} onChange={(v) => v && void run("u" + k, async () => { await api.googleUse(brandId, k, v); await reload(); }, on ? "Switched" : "Connected")}
-            options={[...(on ? [] : [{ value: "", label: k === "gsc" ? "Choose a site…" : "Choose a property…" }]), ...others.map((a) => ({ value: a.id, label: a.platform && data.gscRoute === "direct" ? `${a.name} (${a.platform})` : a.name }))]} />
+            options={[...(on ? [] : [{ value: "", label: k === "gsc" ? "Choose a site…" : "Choose a property…" }]), ...others.map((a) => ({ value: a.id, label: a.platform ? `${a.name} (${a.platform})` : a.name }))]} />
         )}
         {can("manage_brands") && (on
           ? <button className="btn ghost sm" disabled={!!busy} onClick={() => { if (window.confirm(`Disconnect ${label} from this brand?`)) void run("d" + k, async () => { await api.googleDisconnect(brandId, k); await reload(); }, "Disconnected"); }}><Icon name="trash" size={13} /></button>
