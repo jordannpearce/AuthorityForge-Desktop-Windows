@@ -524,7 +524,11 @@ function CallDetail({ brandId, c, onClose, onChanged }: { brandId: number; c: Ph
               <table className="table compact"><tbody>{(ik.answers ?? []).map((x) => <tr key={x.field}><td className="faint" style={{ width: 180 }}>{x.field}</td><td className="selectable">{x.answer || "—"}</td></tr>)}</tbody></table>
               {ik.summary && <p className="selectable" style={{ marginBottom: 0 }}>{ik.summary}</p>}
               {ik.sent && ik.sent.length > 0 && <div className="hint" style={{ marginTop: 6 }}>{ik.sent.join(" · ")}</div>}
-            </> : ik.status === "failed" ? <div className="callout bad"><Icon name="alert" />The answers couldn't be transcribed{ik.error ? `: ${ik.error}` : "."}</div>
+              <button className="btn sm ghost" style={{ marginTop: 8 }} disabled={!!busy} onClick={() => void run("r", async () => { await api.retryIntake(brandId, c.id); onChanged(); onClose(); }, "Transcribing again — the call will update in a minute")}>{busy === "r" ? <Spinner /> : <Icon name="refresh" size={13} />}Transcribe again</button>
+            </> : ik.status === "failed" ? <div className="stack" style={{ gap: 8 }}>
+              <div className="callout bad"><Icon name="alert" /><span className="selectable">The answers couldn't be transcribed{ik.error ? `: ${ik.error}` : "."}</span></div>
+              <div><button className="btn sm" disabled={!!busy} onClick={() => void run("r", async () => { await api.retryIntake(brandId, c.id); onChanged(); onClose(); }, "Transcribing again — the call will update in a minute")}>{busy === "r" ? <Spinner /> : <Icon name="refresh" size={13} />}Try again</button></div>
+            </div>
               : <div className="hint"><Spinner /> Transcribing the answers…</div>}
           </Panel>
         )}

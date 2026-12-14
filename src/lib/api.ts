@@ -408,6 +408,7 @@ export const api = {
   callRecording: (id: number, cid: number) => request<{ url: string }>("GET", `${B(id)}/phone/calls/${cid}/recording`),
   callTranscript: (id: number, cid: number) => request<{ text: string }>("GET", `${B(id)}/phone/calls/${cid}/transcript`),
   analyzeCall: (id: number, cid: number) => request<CallAnalysis>("POST", `${B(id)}/phone/calls/${cid}/analyze`),
+  retryIntake: (id: number, cid: number) => request<{ ok: boolean }>("POST", `${B(id)}/phone/calls/${cid}/intake-retry`),
   saveFlow: (id: number, nid: number, flow: CallFlow) => request<{ flow: CallFlow }>("PUT", `${B(id)}/phone/numbers/${nid}/flow`, flow),
   flowScript: (id: number, body: { numberId: number; writer: string; target: "flow" | "intake"; brief: string; voice: string }) =>
     request<{ target: string; result: CallFlow | FlowNode }>("POST", `${B(id)}/phone/flow-script`, body),
