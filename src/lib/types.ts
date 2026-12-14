@@ -23,6 +23,7 @@ export interface User {
   agency_id?: string | null;
   /** Call tracking & SMS add-on switched on by an admin. */
   calltracking?: boolean;
+  own_signalwire?: boolean;
   /** Admin-set number of brands this customer may have (null = their plan's brands included). */
   brand_limit?: number | null;
   /** Web Designer + GitHub add-on switched on by an admin. */
@@ -561,11 +562,12 @@ export interface PhoneRatesPublic { planMonthly: number; includedNumbers: number
   topupAmounts: number[]; minTopup: number; lowBalance: number; topups: boolean; planForSale: boolean }
 export interface PhoneRates extends Omit<PhoneRatesPublic, "topups" | "planForSale"> {
   offerAll: boolean; planProductId: string; topupProductId: string; forwardCallerId: "caller" | "business"; greeting: string }
-export interface PhonePlan { active: boolean; free: boolean; status: string; renews?: string; cancels?: boolean }
+export interface PhonePlan { active: boolean; free: boolean; status: string; renews?: string; cancels?: boolean; own?: boolean }
+export interface OwnSignalWire { allowed: boolean; connected: boolean; project: string; space: string; hint: string; testedAt?: string }
 export interface TrackingNumber {
   id: number; brand_id: number; phone: string; label: string; forward_to: string; recording: boolean; transcription: boolean;
   sms_enabled: boolean; sms_status: string; paused: boolean; pause_reason?: string; included?: boolean; paid_until: string | null; created_at: string; calls_30d?: number; texts_30d?: number;
-  flow?: CallFlow | null; caller_id?: "" | "caller" | "tracking";
+  flow?: CallFlow | null; caller_id?: "" | "caller" | "tracking"; provider?: string;
 }
 export interface FlowAudio { mode: "tts" | "file"; text: string; voice: string; mediaId: number }
 export interface FlowOption { digit: string; label: string; next: string }
@@ -590,7 +592,7 @@ export interface CallIntake {
   kind?: "intake" | "voicemail"; status?: string; answers?: { field: string; answer: string }[]; summary?: string; urgent?: boolean; sent?: string[]; error?: string; done?: boolean; asked?: number;
 }
 export interface BrandPhone { configured: boolean; numbers: TrackingNumber[]; balance: number; rates: PhoneRatesPublic; unread: number; ownerIsYou: boolean; brandPhone: string;
-  plan: PhonePlan; includedUsed: number; voices: FlowVoice[]; defaultCallerId: "caller" | "tracking"; analysis: boolean }
+  plan: PhonePlan; includedUsed: number; voices: FlowVoice[]; defaultCallerId: "caller" | "tracking"; analysis: boolean; ownSignalWire?: OwnSignalWire }
 export interface AvailableNumber { phone: string; display: string; locality: string; region: string; sms: boolean }
 export interface PhoneCall {
   id: number; number_id: number | null; direction: "inbound" | "outbound"; from_number: string; to_number: string; started_at: string; duration_s: number;
@@ -603,7 +605,7 @@ export interface TextMessage { id: number; direction: "inbound" | "outbound"; bo
 export interface LedgerEntry { id: number; cents: number; kind: string; note: string; created_at: string; brand: string | null }
 export interface AdminPhone {
   configured: boolean; rates: PhoneRates;
-  users: { id: string; email: string; name: string; calltracking: boolean; phone_plan_free: boolean; balance: number; numbers: number; paused: number }[];
+  users: { id: string; email: string; name: string; calltracking: boolean; phone_plan_free: boolean; own_signalwire?: boolean; balance: number; numbers: number; paused: number }[];
   numbers: { id: number; phone: string; label: string; forward_to: string; paused: boolean; pause_reason: string; included: boolean; provider: string; sms_status: string; paid_until: string; brand_id: number; brand: string; email: string }[];
   month: { numbers: number; calls: number; sms: number; topups: number };
 }

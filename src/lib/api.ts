@@ -1,7 +1,7 @@
 import type { AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
-  BrandGoogle, SearchPerf, SiteAnalytics, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates, AvailableNumber, CallAnalysis, CallFlow, FlowNode, PhoneAudio,
+  BrandGoogle, SearchPerf, SiteAnalytics, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates, AvailableNumber, CallAnalysis, CallFlow, FlowNode, PhoneAudio, OwnSignalWire,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility, SiteTemplate } from "./types";
@@ -398,6 +398,9 @@ export const api = {
     request<TrackingNumber>("POST", `${B(id)}/phone/numbers`, body),
   placeCall: (id: number, body: { numberId: number; to: string }) => request<PhoneCall>("POST", `${B(id)}/phone/calls`, body),
   phonePlanCheckout: () => request<{ url: string }>("POST", "/v1/me/phone-plan"),
+  mySignalWire: () => request<OwnSignalWire>("GET", "/v1/me/signalwire"),
+  saveMySignalWire: (body: { project: string; token: string; space: string }) => request<OwnSignalWire>("PUT", "/v1/me/signalwire", body),
+  deleteMySignalWire: () => request<OwnSignalWire>("DELETE", "/v1/me/signalwire"),
   updateNumber: (id: number, nid: number, body: { label?: string; forwardTo?: string; recording?: boolean; transcription?: boolean; sms?: boolean; callerId?: "caller" | "tracking" }) =>
     request<TrackingNumber>("PATCH", `${B(id)}/phone/numbers/${nid}`, body),
   releaseNumber: (id: number, nid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/phone/numbers/${nid}`),

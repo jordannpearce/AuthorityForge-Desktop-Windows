@@ -123,7 +123,7 @@ function FreePlan({ u, reload }: { u: AdminPhone["users"][number]; reload: () =>
   return (
     <label className="row" style={{ gap: 6 }}>
       <Switch on={u.phone_plan_free} disabled={!!busy} label="Free Calls plan" onChange={(v) => void run("f", async () => { await api.admin.phonePlanFree(u.id, v); await reload(); }, v ? "Calls plan given free" : "Free Calls plan removed")} />
-      <span className="hint">{u.phone_plan_free ? "Free" : "Subscription"}</span>
+      <span className="hint">{u.phone_plan_free ? "Free" : "Subscription"}{u.own_signalwire ? " · own SignalWire allowed" : ""}</span>
     </label>
   );
 }
@@ -172,7 +172,7 @@ function AllNumbers({ data }: { data: AdminPhone }) {
                 <td>{n.brand}<div className="hint">{n.email}</div></td>
                 <td>{fmtPhone(n.forward_to)}{n.paused && <div><Pill tone="bad">Paused · {n.pause_reason === "credit" ? "credit" : "no plan"}</Pill></div>}</td>
                 <td className="hint">{n.sms_status || "off"}</td>
-                <td className="faint">{n.provider !== "signalwire" ? "Old provider" : n.included ? "In plan" : n.paid_until ? `Extra · renews ${new Date(n.paid_until).toLocaleDateString()}` : "Extra"}</td>
+                <td className="faint">{n.provider === "own" ? "Customer's SignalWire" : n.provider !== "signalwire" ? "Old provider" : n.included ? "In plan" : n.paid_until ? `Extra · renews ${new Date(n.paid_until).toLocaleDateString()}` : "Extra"}</td>
                 <td><Icon name="external" size={13} /></td>
               </tr>
             ))}</tbody>
@@ -187,6 +187,7 @@ function AllNumbers({ data }: { data: AdminPhone }) {
 export function UserAddons({ u }: { u: User }) {
   const { busy, run } = useAction();
   const [on, setOn] = useState(!!u.calltracking);
+  const [ownSW, setOwnSW] = useState(!!u.own_signalwire);
   const [credit, setCredit] = useState(false);
   const bal = useLoad(() => api.admin.userCredit(u.id), [u.id]);
   if (u.role !== "user") return null;
@@ -198,10 +199,14 @@ export function UserAddons({ u }: { u: User }) {
           <Switch on={on} disabled={!!busy} label="Call tracking & SMS" onChange={(v) => void run("ct", async () => { await api.admin.updateUser(u.id, { calltracking: v }); setOn(v); }, v ? "Calls & SMS turned on — the tab shows on their brands" : "Calls & SMS turned off")} />
           Call tracking &amp; SMS
         </label>
+        <label className="row" style={{ gap: 8 }}>
+          <Switch on={ownSW} disabled={!!busy} label="Own SignalWire account" onChange={(v) => void run("osw", async () => { await api.admin.updateUser(u.id, { ownSignalwire: v }); setOwnSW(v); }, v ? "They can connect their own SignalWire account" : "Own SignalWire account switched off")} />
+          Own SignalWire account
+        </label>
         <span className="hint">Credit: {bal.data ? usd(bal.data.balance) : "…"}</span>
         <button className="btn ghost sm" onClick={() => setCredit(true)}>Add credit…</button>
       </div>
-      <div className="hint">{on ? "On for all their brands, unless a brand below is switched off." : "Off — unless a brand below is switched on (or Calls & SMS is offered to everyone)."} They subscribe to the Calls plan; extra numbers, outbound minutes and texts come out of their prepaid credit.</div>
+      <div className="hint">{on ? "On for all their brands, unless a brand below is switched off." : "Off — unless a brand below is switched on (or Calls & SMS is offered to everyone)."} {ownSW ? "With their own SignalWire account connected, Calls & SMS is free with us: SignalWire bills them for numbers, minutes and texts." : "They subscribe to the Calls plan; extra numbers, outbound minutes and texts come out of their prepaid credit."}</div>
       <BrandAddons email={u.email} customerOn={on} />
       {credit && <CreditModal uid={u.id} who={u.name || u.email} onClose={() => setCredit(false)} onDone={async () => { setCredit(false); await bal.reload(); }} />}
     </div>

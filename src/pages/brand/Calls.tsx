@@ -27,14 +27,57 @@ export default function Calls({ b }: { b: BrandBundle; reload: () => void }) {
   const low = data.balance <= data.rates.lowBalance * 100;
   return (
     <div className="stack-lg">
-      <Plan data={data} />
-      {(data.plan.active || data.balance !== 0) && <Credit data={data} low={low} />}
+      {data.ownSignalWire?.allowed && data.ownerIsYou && <OwnAccount data={data} reload={reload} />}
+      {!data.plan.own && <Plan data={data} />}
+      {((data.plan.active && !data.plan.own) || data.balance !== 0) && <Credit data={data} low={low} />}
       <Tabs tabs={[{ id: "calls", label: "Calls" }, { id: "texts", label: <>Texts{data.unread > 0 && <span className="chip on" style={{ marginLeft: 6, padding: "0 6px" }}>{data.unread}</span>}</> },
         { id: "numbers", label: `Numbers (${data.numbers.length})` }]} value={tab} onChange={setTab} />
       {tab === "calls" && <CallLog brandId={brandId} numbers={data.numbers} onEmpty={() => setTab("numbers")} />}
       {tab === "texts" && <Texts brandId={brandId} numbers={data.numbers} onRead={reload} />}
       {tab === "numbers" && <Numbers brandId={brandId} data={data} reload={reload} />}
     </div>
+  );
+}
+
+// ---------- the customer's own SignalWire account ----------
+
+function OwnAccount({ data, reload }: { data: BrandPhone; reload: () => Promise<void> }) {
+  const o = data.ownSignalWire!;
+  const { busy, run } = useAction();
+  const [editing, setEditing] = useState(!o.connected);
+  const [project, setProject] = useState(o.project);
+  const [token, setToken] = useState("");
+  const [space, setSpace] = useState(o.space);
+  const save = () => run("sw", async () => { await api.saveMySignalWire({ project, token, space }); setToken(""); setEditing(false); await reload(); }, "SignalWire account connected");
+  const own = data.numbers.filter((n) => n.provider === "own").length;
+  return (
+    <Panel title="Your SignalWire account" action={o.connected ? <Pill tone="good">Connected</Pill> : <Pill>Not connected</Pill>}>
+      <div className="hint" style={{ marginBottom: 10 }}>
+        Use your own SignalWire account for calls and texts. SignalWire bills you directly for numbers, minutes and texts. Calls &amp; SMS, call flows, the answering service, recordings, transcripts and call analysis are included at no charge from us.
+      </div>
+      {o.connected && !editing ? (
+        <div className="row wrap" style={{ gap: 12, alignItems: "center" }}>
+          <span><b>{o.space}</b> · project <span className="mono">{o.project}</span> · token {o.hint}</span>
+          <span className="hint">{own} {own === 1 ? "number" : "numbers"} on this account</span>
+          <span style={{ flex: 1 }} />
+          <button className="btn ghost sm" onClick={() => setEditing(true)}><Icon name="edit" size={13} />Change</button>
+          <button className="btn ghost sm" disabled={!!busy} onClick={() => { if (window.confirm("Disconnect your SignalWire account? You can connect it again any time.")) void run("rm", async () => { await api.deleteMySignalWire(); await reload(); }, "Disconnected"); }}><Icon name="trash" size={13} />Disconnect</button>
+        </div>
+      ) : (
+        <div className="stack" style={{ gap: 10 }}>
+          <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+            <label className="field"><span>Space</span><input className="input" value={space} onChange={(e) => setSpace(e.target.value)} placeholder="yourname.signalwire.com" /></label>
+            <label className="field"><span>Project ID</span><input className="input mono" value={project} onChange={(e) => setProject(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></label>
+            <label className="field"><span>API token</span><input className="input mono" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={o.connected ? "Leave blank to keep the saved token" : "PT…"} /></label>
+          </div>
+          <div className="row wrap" style={{ gap: 8, alignItems: "center" }}>
+            <button className="btn primary sm" disabled={!!busy || !space || !project || (!token && !o.connected)} onClick={() => void save()}>{busy === "sw" ? <Spinner /> : null}{o.connected ? "Save" : "Connect"}</button>
+            {o.connected && <button className="btn ghost sm" onClick={() => setEditing(false)}>Cancel</button>}
+            <span className="hint">In SignalWire: your space → API. Create a token with the Numbers, Messaging and Voice scopes. We check it before saving.</span>
+          </div>
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -305,7 +348,7 @@ function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone;
   const [calling, setCalling] = useState<TrackingNumber | null>(null);
   const [flowFor, setFlowFor] = useState<TrackingNumber | null>(null);
   return (
-    <Panel title="Tracking numbers" action={<button className="btn primary sm" disabled={!data.plan.active} title={data.plan.active ? undefined : "Subscribe to the Calls plan first"} onClick={() => setBuying(true)}><Icon name="plus" size={13} />Get a number</button>}>
+    <Panel title="Tracking numbers" action={<button className="btn primary sm" disabled={!data.plan.active} title={data.plan.active ? undefined : data.ownSignalWire?.allowed ? "Connect your SignalWire account first" : "Subscribe to the Calls plan first"} onClick={() => setBuying(true)}><Icon name="plus" size={13} />Get a number</button>}>
       <p className="muted" style={{ marginTop: 0 }}>Use a different number on each place you advertise — your Business Profile, website, ads, mailers — and see which one makes the phone ring. Calls forward to the business phone.</p>
       {data.numbers.length === 0 ? <Empty title="No numbers yet" /> : (
         <div className="list">
@@ -313,7 +356,7 @@ function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone;
             <div key={n.id} className="list-item" style={{ alignItems: "flex-start" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="row wrap" style={{ gap: 8 }}><b className="selectable" style={{ fontSize: 16 }}>{fmtPhone(n.phone)}</b><span>{n.label || <span className="faint">No source label</span>}</span>
-                  {n.included ? <Pill tone="good">In your plan</Pill> : <Pill>Extra · {rate(data.rates.numberMonthly)}/mo</Pill>}
+                  {n.provider === "own" ? <Pill tone="good">Your SignalWire</Pill> : n.included ? <Pill tone="good">In your plan</Pill> : <Pill>Extra · {rate(data.rates.numberMonthly)}/mo</Pill>}
                   {n.paused && <Pill tone="bad">Paused · {n.pause_reason === "credit" ? "out of credit" : "plan not active"}</Pill>}</div>
                 <div className="hint">{n.flow?.on ? <><b>Call flow on</b> ({n.flow.nodes.length} steps) · </> : <>Forwards to {fmtPhone(n.forward_to)} · </>}caller ID shows {(n.caller_id || data.defaultCallerId) === "caller" ? "the caller's number" : "this tracking number"} · {n.recording ? "recorded" : "not recorded"}{n.transcription ? " · transcribed" : ""} · texting {smsLabel(n.sms_status)}</div>
                 <div className="hint">{n.calls_30d ?? 0} calls and {n.texts_30d ?? 0} texts in 30 days{!n.included && n.paid_until ? ` · renews ${new Date(n.paid_until).toLocaleDateString()}` : ""}</div>
@@ -355,7 +398,8 @@ function BuyNumber({ brandId, data, onClose, onDone }: { brandId: number; data: 
   const [sms, setSms] = useState(true);
   const search = () => run("s", async () => { const r = await api.phoneAvailable(brandId, area); setFound(r.numbers); setPick(r.numbers.find((n) => n.sms)?.phone ?? r.numbers[0]?.phone ?? ""); });
   const r = data.rates;
-  const included = data.includedUsed < r.includedNumbers;
+  const own = !!data.plan.own;
+  const included = own || data.includedUsed < r.includedNumbers;
   const enough = included || data.balance >= r.numberMonthly * 100;
   const pickSMS = found?.find((n) => n.phone === pick)?.sms ?? true;
   return (
@@ -364,10 +408,11 @@ function BuyNumber({ brandId, data, onClose, onDone }: { brandId: number; data: 
       <button className="btn primary" disabled={!!busy || !pick || !fwd || !enough} onClick={() => void run("buy", async () => {
         await api.buyNumber(brandId, { phone: pick, label, forwardTo: fwd, recording: rec, transcription: tr, sms });
         await onDone();
-      }, "Number ready — calls to it forward now")}>{busy === "buy" ? <Spinner /> : null}{included ? "Get number · included in your plan" : `Get number · ${rate(r.numberMonthly)}/month`}</button>
+      }, "Number ready — calls to it forward now")}>{busy === "buy" ? <Spinner /> : null}{own ? "Get number on your SignalWire account" : included ? "Get number · included in your plan" : `Get number · ${rate(r.numberMonthly)}/month`}</button>
     </>}>
       <div className="stack">
-        {included ? <div className="hint">This is number {data.includedUsed + 1} of the {r.includedNumbers} in your plan.</div>
+        {own ? <div className="hint">The number is bought on your SignalWire account ({data.ownSignalWire?.space}); SignalWire bills you for it.</div>
+          : included ? <div className="hint">This is number {data.includedUsed + 1} of the {r.includedNumbers} in your plan.</div>
           : <div className={`callout ${enough ? "" : "warn"}`}><Icon name="alert" />Your plan's {r.includedNumbers} numbers are in use. Another number is {rate(r.numberMonthly)} a month, paid from credit{enough ? "." : " up front. Top up first."}</div>}
         <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
           <label className="field" style={{ width: 140 }}><span>Area code</span><input className="input" value={area} inputMode="numeric" maxLength={3} onChange={(e) => setArea(e.target.value.replace(/\D/g, ""))} placeholder="510" /></label>
