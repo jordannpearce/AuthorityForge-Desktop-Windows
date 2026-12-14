@@ -171,33 +171,36 @@ function ApiConnections({ onChange }: { onChange: () => void }) {
     <Panel title="Your API connections">
       <p className="muted" style={{ marginTop: 0 }}>Connect your own provider accounts and AuthorityForge will use them for your checks instead of ours. Keys are encrypted on the server and never shown again.</p>
       <div className="list">
-        {(data.providers ?? []).map((p) => (
-          <ProviderRow key={p.id} p={p} k={status.get(p.id)} blocked={!!data.blocked?.[p.id]} open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} onChange={async () => { await reload(); onChange(); }} />
+        {[...(data.providers ?? [])].sort((a, b) => Number(!!data.unavailable?.[a.id] || !!data.blocked?.[a.id]) - Number(!!data.unavailable?.[b.id] || !!data.blocked?.[b.id])).map((p) => (
+          <ProviderRow key={p.id} p={p} k={status.get(p.id)} off={!!data.unavailable?.[p.id] || !!data.blocked?.[p.id]} support={data.support || "support@info.authorityforge.org"}
+            open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} onChange={async () => { await reload(); onChange(); }} />
         ))}
       </div>
     </Panel>
   );
 }
 
-function ProviderRow({ p, k, blocked, open, onToggle, onChange }: { p: KeyProvider; k?: KeyStatus; blocked?: boolean; open: boolean; onToggle: () => void; onChange: () => Promise<void> }) {
+function ProviderRow({ p, k, off, support, open, onToggle, onChange }: { p: KeyProvider; k?: KeyStatus; off?: boolean; support: string; open: boolean; onToggle: () => void; onChange: () => Promise<void> }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const { busy, run } = useAction();
   const fields = [...p.fields, ...p.optional];
   return (
-    <div style={{ padding: "12px 0", borderBottom: "1px solid var(--border)" }}>
+    <div style={{ padding: "12px 0", borderBottom: "1px solid var(--border)", opacity: off ? 0.55 : undefined }}>
       <div className="row between">
         <div style={{ minWidth: 0 }}>
-          <div className="row" style={{ gap: 8 }}><b>{p.name}</b>{k?.connected ? (k.testedOk === false ? <Pill tone="bad">Test failed</Pill> : <Pill tone="good" dot>Connected</Pill>) : <Pill>Not connected</Pill>}{blocked && <Pill tone="warn">Turned off by your administrator</Pill>}</div>
+          <div className="row" style={{ gap: 8 }}><b>{p.name}</b>{off ? <Pill>Not available</Pill> : k?.connected ? (k.testedOk === false ? <Pill tone="bad">Test failed</Pill> : <Pill tone="good" dot>Connected</Pill>) : <Pill>Not connected</Pill>}</div>
           {p.about && <div className="hint">{p.about}</div>}
           <div className="hint"><b>Used for:</b> {p.use}</div>
-          {k?.connected && <div className="hint mono">{k.hint}{k.testedAt ? ` · tested ${timeAgo(k.testedAt)}` : ""}</div>}
+          {k?.connected && !off && <div className="hint mono">{k.hint}{k.testedAt ? ` · tested ${timeAgo(k.testedAt)}` : ""}</div>}
+          {off && <div className="hint" style={{ marginTop: 4 }}>Not available on your account. To turn it on, contact the AuthorityForge support department at{" "}
+            <a className="selectable" href={`mailto:${support}`} onClick={(e) => { e.preventDefault(); void openExternal(`mailto:${support}`); }}>{support}</a>.</div>}
         </div>
-        <div className="row">
+        {!off && <div className="row">
           {k?.connected && <Switch on={k.enabled} label="Use this connection" onChange={(v) => void run("t", async () => { await api.toggleKey(p.id, v); await onChange(); })} />}
           <button className="btn sm" onClick={onToggle}>{k?.connected ? "Update" : "Connect"}</button>
-        </div>
+        </div>}
       </div>
-      {open && (
+      {open && !off && (
         <div className="stack" style={{ marginTop: 12 }}>
           {p.getKey && <div className="hint"><b>Where to get it:</b> {p.getKey}</div>}
           <div className="grid cols-2">

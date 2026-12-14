@@ -215,7 +215,7 @@ export const api = {
   cities: (text: string, state?: string) => request<{ cities: City[] }>("GET", `/v1/cities${q({ q: text, state })}`),
 
   // own API keys
-  keys: () => request<{ allowed: boolean; providers?: KeyProvider[]; keys?: KeyStatus[]; blocked?: Record<string, boolean> }>("GET", "/v1/me/keys"),
+  keys: () => request<{ allowed: boolean; providers?: KeyProvider[]; keys?: KeyStatus[]; blocked?: Record<string, boolean>; unavailable?: Record<string, boolean>; support?: string }>("GET", "/v1/me/keys"),
   saveKey: (provider: string, fields: Record<string, string>) => request<{ keys: KeyStatus[] }>("PUT", `/v1/me/keys/${provider}`, fields),
   toggleKey: (provider: string, enabled: boolean) => request<unknown>("PATCH", `/v1/me/keys/${provider}`, { enabled }),
   deleteKey: (provider: string) => request<unknown>("DELETE", `/v1/me/keys/${provider}`),
