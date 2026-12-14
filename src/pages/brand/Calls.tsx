@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { api } from "../../lib/api";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { api, saveFile } from "../../lib/api";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
-import type { ImportableNumber, AvailableNumber, BrandBundle, BrandPhone, CallAnalysis, PhoneCall, TextMessage, TextThread, TrackingNumber } from "../../lib/types";
+import type { RecLink, ImportableNumber, AvailableNumber, BrandBundle, BrandPhone, CallAnalysis, PhoneCall, TextMessage, TextThread, TrackingNumber } from "../../lib/types";
 import { Empty, ErrorNote, Modal, PageLoader, Panel, Pill, Select, Spinner, Switch, Tabs, useAction, useLoad, usePoll } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { useSession } from "../../lib/session";
@@ -177,7 +177,8 @@ function CallLog({ brandId, numbers, onEmpty }: { brandId: number; numbers: Trac
   const { data, loading, reload } = useLoad(() => api.calls(brandId, num || undefined), [brandId, num]);
   usePoll(true, () => reload(), 30000);
   const { busy, run } = useAction();
-  const [playing, setPlaying] = useState<{ id: number; url: string } | null>(null);
+  const [playing, setPlaying] = useState<{ id: number; recs: RecLink[] } | null>(null);
+  const [reporting, setReporting] = useState(false);
   const [transcript, setTranscript] = useState<{ call: PhoneCall; text: string } | null>(null);
   const [detail, setDetail] = useState<PhoneCall | null>(null);
   if (numbers.length === 0) return <Empty title="No tracking numbers yet" action={<button className="btn primary" onClick={onEmpty}><Icon name="plus" size={14} />Get a number</button>}>Get a number for this brand, use it on your listing, website or ads, and every call shows up here.</Empty>;
@@ -186,6 +187,7 @@ function CallLog({ brandId, numbers, onEmpty }: { brandId: number; numbers: Trac
   return (
     <Panel title={`Calls${calls.length ? ` · ${calls.length}` : ""}`} action={<div className="row">
       {numbers.length > 1 && <Select value={String(num)} style={{ width: 240 }} onChange={(v) => setNum(Number(v))} options={[{ value: "0", label: "All numbers" }, ...numbers.map((n) => ({ value: String(n.id), label: `${n.label || "Number"} · ${fmtPhone(n.phone)}` }))]} />}
+      <button className="btn sm" onClick={() => setReporting(true)}><Icon name="file" size={13} />Report</button>
       <button className="btn ghost sm" title="Refresh" onClick={() => void reload()}><Icon name="refresh" size={13} /></button>
     </div>}>
       {loading && !data ? <Spinner /> : calls.length === 0 ? <Empty title="No calls yet">Calls to your tracking numbers show up here within a minute.</Empty> : (
@@ -196,8 +198,11 @@ function CallLog({ brandId, numbers, onEmpty }: { brandId: number; numbers: Trac
               <thead><tr><th>When</th><th>Caller</th><th>Number · source</th><th>Result</th><th>Mood · fit</th><th className="num">Length</th><th /></tr></thead>
               <tbody>{calls.map((c) => {
                 const caller = c.direction === "outbound" ? c.to_number : c.from_number;
+                const canPlay = (c.recording && c.duration_s > 0) || (c.answer_recs ?? 0) > 0;
+                const open = playing?.id === c.id;
                 return (
-                  <tr key={c.id}>
+                  <Fragment key={c.id}>
+                  <tr>
                     <td className="faint" title={new Date(c.started_at).toLocaleString()}>{timeAgo(c.started_at)}</td>
                     <td><b className="selectable">{fmtPhone(caller)}</b>{c.direction === "outbound" && <div className="hint">outgoing</div>}</td>
                     <td>{c.label || "—"}<div className="hint">{fmtPhone(c.tracking_phone)}</div></td>
@@ -208,24 +213,22 @@ function CallLog({ brandId, numbers, onEmpty }: { brandId: number; numbers: Trac
                     <td className="num">{c.duration_s > 0 ? dur(c.duration_s) : "—"}</td>
                     <td><div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>
                       <button className="btn ghost sm" title="Call details" onClick={() => setDetail(c)}><Icon name="list" size={13} /></button>
-                      {c.recording && c.duration_s > 0 && <button className="btn ghost sm" disabled={!!busy} title="Play recording"
-                        onClick={() => void run("p" + c.id, async () => setPlaying({ id: c.id, url: (await api.callRecording(brandId, c.id)).url }))}>{busy === "p" + c.id ? <Spinner /> : <Icon name="play" size={13} />}</button>}
+                      {canPlay && <button className={`btn sm ${open ? "" : "ghost"}`} disabled={busy === "p" + c.id} title={open ? "Close player" : "Play recording"}
+                        onClick={() => open ? setPlaying(null) : void run("p" + c.id, async () => setPlaying({ id: c.id, recs: (await api.callRecordings(brandId, c.id)).recordings }))}>
+                        {busy === "p" + c.id ? <Spinner /> : <Icon name={open ? "x" : "play"} size={13} />}{open ? "" : "Play"}</button>}
                       {(c.has_transcript || c.transcription) && c.duration_s > 0 && <button className="btn ghost sm" disabled={!!busy} title="Transcript"
                         onClick={() => void run("t" + c.id, async () => setTranscript({ call: c, text: (await api.callTranscript(brandId, c.id)).text }))}>{busy === "t" + c.id ? <Spinner /> : <Icon name="file" size={13} />}</button>}
                     </div></td>
                   </tr>
+                  {open && playing && <tr><td colSpan={7} style={{ background: "var(--panel-2, rgba(127,127,127,.06))" }}><Players recs={playing.recs} /></td></tr>}
+                  </Fragment>
                 );
               })}</tbody>
             </table>
           </div>
         </>
       )}
-      {playing && (
-        <Modal title="Call recording" onClose={() => setPlaying(null)} footer={<button className="btn" onClick={() => setPlaying(null)}>Close</button>}>
-          <audio controls autoPlay src={playing.url} style={{ width: "100%" }} />
-          <div className="hint" style={{ marginTop: 8 }}>The link works for about 10 minutes. Open the call again to play it later.</div>
-        </Modal>
-      )}
+      {reporting && <ReportModal brandId={brandId} numbers={numbers} numberId={num} onClose={() => setReporting(false)} />}
       {detail && <CallDetail brandId={brandId} c={detail} onClose={() => setDetail(null)} onChanged={() => void reload()} />}
       {transcript && (
         <Modal wide title={`Call from ${fmtPhone(transcript.call.direction === "outbound" ? transcript.call.to_number : transcript.call.from_number)}`} onClose={() => setTranscript(null)}
@@ -510,7 +513,7 @@ function Insight({ a }: { a?: Partial<CallAnalysis> | null }) {
 function CallDetail({ brandId, c, onClose, onChanged }: { brandId: number; c: PhoneCall; onClose: () => void; onChanged: () => void }) {
   const { busy, run } = useAction();
   const [a, setA] = useState<Partial<CallAnalysis> | null | undefined>(c.analysis);
-  const [audio, setAudio] = useState<string | null>(null);
+  const [recs, setRecs] = useState<RecLink[] | null>(null);
   const [text, setText] = useState<string | null>(null);
   const caller = c.direction === "outbound" ? c.to_number : c.from_number;
   const ik = c.intake;
@@ -520,11 +523,11 @@ function CallDetail({ brandId, c, onClose, onChanged }: { brandId: number; c: Ph
         <div className="hint">{new Date(c.started_at).toLocaleString()} · {c.label || "—"} {fmtPhone(c.tracking_phone)} · {c.duration_s > 0 ? dur(c.duration_s) : "no answer"}{c.voicemail ? " · voicemail" : ""}
           {c.flow_path && c.flow_path.length > 0 ? ` · path: ${c.flow_path.join(" → ")}` : ""}</div>
         <div className="row wrap" style={{ gap: 8 }}>
-          {c.recording && c.duration_s > 0 && <button className="btn sm" disabled={!!busy} onClick={() => void run("p", async () => setAudio((await api.callRecording(brandId, c.id)).url))}>{busy === "p" ? <Spinner /> : <Icon name="play" size={13} />}Play recording</button>}
+          {((c.recording && c.duration_s > 0) || (c.answer_recs ?? 0) > 0) && !recs && <button className="btn sm" disabled={!!busy} onClick={() => void run("p", async () => setRecs((await api.callRecordings(brandId, c.id)).recordings))}>{busy === "p" ? <Spinner /> : <Icon name="play" size={13} />}{(c.answer_recs ?? 0) > 0 ? "Play recordings" : "Play recording"}</button>}
           {(c.has_transcript || c.transcription) && <button className="btn sm" disabled={!!busy} onClick={() => void run("t", async () => setText((await api.callTranscript(brandId, c.id)).text))}>{busy === "t" ? <Spinner /> : <Icon name="file" size={13} />}Transcript</button>}
           {c.has_transcript && <button className="btn sm" disabled={!!busy} onClick={() => void run("a", async () => { setA(await api.analyzeCall(brandId, c.id)); onChanged(); }, "Call analyzed")}>{busy === "a" ? <Spinner /> : <Icon name="sparkle" size={13} />}{a?.mood ? "Analyze again" : "Analyze"}</button>}
         </div>
-        {audio && <audio controls autoPlay src={audio} style={{ width: "100%" }} />}
+        {recs && <Players recs={recs} />}
         {ik?.kind === "intake" && (
           <Panel title={<>Answering service {ik.urgent && <Pill tone="bad">Urgent</Pill>}</>}>
             {ik.status === "done" ? <>
@@ -608,6 +611,86 @@ function ImportNumbers({ brandId, data, onClose, onDone }: { brandId: number; da
           <label className="row" style={{ gap: 8 }}><Switch on={tr} onChange={setTr} label="Transcribe calls" />Transcripts</label>
           <label className="row" style={{ gap: 8 }}><Switch on={sms} onChange={setSms} label="Texting" />Texting <span className="hint">where the number has it</span></label>
         </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Audio players for a call's recordings (the whole call, or each answering-service answer). */
+function Players({ recs }: { recs: RecLink[] }) {
+  return (
+    <div className="stack" style={{ gap: 6, padding: "4px 0" }}>
+      {recs.map((r, i) => (
+        <div key={r.url} className="row" style={{ gap: 10 }}>
+          {recs.length > 1 && <span className="faint" style={{ width: 150, flexShrink: 0 }}>{r.label}</span>}
+          <audio controls autoPlay={i === 0} preload="none" src={r.url} style={{ flex: 1, height: 36 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function rangeFor(p: string): [string, string] {
+  const now = new Date();
+  const back = (n: number) => { const d = new Date(now); d.setDate(d.getDate() - n); return d; };
+  switch (p) {
+    case "today": return [isoDay(now), isoDay(now)];
+    case "7": return [isoDay(back(6)), isoDay(now)];
+    case "month": return [isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), isoDay(now)];
+    case "lastmonth": return [isoDay(new Date(now.getFullYear(), now.getMonth() - 1, 1)), isoDay(new Date(now.getFullYear(), now.getMonth(), 0))];
+    default: return [isoDay(back(29)), isoDay(now)];
+  }
+}
+
+function ReportModal({ brandId, numbers, numberId, onClose }: { brandId: number; numbers: TrackingNumber[]; numberId: number; onClose: () => void }) {
+  const { busy, run } = useAction();
+  const { user } = useSession();
+  const [preset, setPreset] = useState("30");
+  const [[from, to], setRange] = useState<[string, string]>(rangeFor("30"));
+  const [num, setNum] = useState(numberId);
+  const [tr, setTr] = useState(true);
+  const [rec, setRec] = useState(true);
+  const [emails, setEmails] = useState(user?.email ?? "");
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
+  const body = { from, to, tz, numberId: num || undefined, transcripts: tr, recordings: rec };
+  const list = emails.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean);
+  const save = (kind: "html" | "csv") => run(kind, async () => {
+    const r = await api.callReport(brandId, body);
+    if (kind === "html") {
+      const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${r.subject.replace(/</g, "&lt;")}</title></head><body style="margin:24px">${r.html}</body></html>`;
+      await saveFile(new Blob([page], { type: "text/html" }), r.filename + ".html");
+    } else {
+      await saveFile(new Blob(["\ufeff" + r.csv], { type: "text/csv" }), r.filename + ".csv");
+    }
+  }, kind === "html" ? "Report saved" : "Call log saved");
+  return (
+    <Modal wide title="Call report" onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Close</button>
+      <button className="btn" disabled={!!busy} onClick={() => void save("csv")}>{busy === "csv" ? <Spinner /> : <Icon name="download" size={13} />}Save call log (.csv)</button>
+      <button className="btn" disabled={!!busy} onClick={() => void save("html")}>{busy === "html" ? <Spinner /> : <Icon name="download" size={13} />}Save report</button>
+      <button className="btn primary" disabled={!!busy || list.length === 0} onClick={() => void run("send", async () => {
+        const r = await api.callReport(brandId, { ...body, emails: list, send: true });
+        if (r.sent) onClose();
+      }, `Report emailed to ${list.join(", ")}`)}>{busy === "send" ? <Spinner /> : <Icon name="mail" size={13} />}Email report</button>
+    </>}>
+      <div className="stack">
+        <div className="hint">Calls with stats by number, each call's result, mood, answering-service answers, transcript and recording links (they work for 30 days). Emailed reports come with the call log as a spreadsheet (CSV).</div>
+        <div className="row wrap" style={{ gap: 6 }}>
+          {[["today", "Today"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["month", "This month"], ["lastmonth", "Last month"], ["custom", "Custom"]].map(([k, l]) => (
+            <button key={k} className={`chip${preset === k ? " on" : ""}`} onClick={() => { setPreset(k); if (k !== "custom") setRange(rangeFor(k)); }}>{l}</button>
+          ))}
+        </div>
+        <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 1.4fr", gap: 10 }}>
+          <label className="field"><span>From</span><input className="input" type="date" value={from} onChange={(e) => { setPreset("custom"); setRange([e.target.value, to]); }} /></label>
+          <label className="field"><span>To</span><input className="input" type="date" value={to} onChange={(e) => { setPreset("custom"); setRange([from, e.target.value]); }} /></label>
+          <label className="field"><span>Numbers</span><Select value={String(num)} onChange={(v) => setNum(Number(v))} options={[{ value: "0", label: "All numbers" }, ...numbers.map((n) => ({ value: String(n.id), label: `${n.label || "Number"} · ${fmtPhone(n.phone)}` }))]} /></label>
+        </div>
+        <div className="row wrap" style={{ gap: 18 }}>
+          <label className="row" style={{ gap: 8 }}><Switch on={tr} onChange={setTr} label="Transcripts" />Transcripts</label>
+          <label className="row" style={{ gap: 8 }}><Switch on={rec} onChange={setRec} label="Recording links" />Recording links</label>
+        </div>
+        <label className="field"><span>Email to (separate several with commas)</span><input className="input" value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="owner@business.com, manager@business.com" /></label>
       </div>
     </Modal>
   );

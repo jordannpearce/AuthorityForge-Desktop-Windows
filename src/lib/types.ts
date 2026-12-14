@@ -598,8 +598,10 @@ export interface PhoneCall {
   id: number; number_id: number | null; direction: "inbound" | "outbound"; from_number: string; to_number: string; started_at: string; duration_s: number;
   end_reason: string; voicemail: boolean; recording: boolean; transcription: boolean; snippet: string; has_transcript: boolean; charged_cents: number;
   label: string | null; tracking_phone: string | null;
-  analysis?: Partial<CallAnalysis> | null; intake?: CallIntake | null; flow_path?: string[] | null;
+  analysis?: Partial<CallAnalysis> | null; intake?: CallIntake | null; flow_path?: string[] | null; answer_recs?: number;
 }
+export interface RecLink { label: string; url: string }
+export interface CallReport { subject: string; html: string; csv: string; calls: number; filename: string }
 export interface TextThread { number_id: number; peer: string; body: string; direction: string; created_at: string; tracking_phone: string; label: string; unread: number }
 export interface TextMessage { id: number; direction: "inbound" | "outbound"; body: string; media: string[]; status: string; created_at: string }
 export interface LedgerEntry { id: number; cents: number; kind: string; note: string; created_at: string; brand: string | null }

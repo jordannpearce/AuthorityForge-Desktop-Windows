@@ -1,4 +1,4 @@
-import type { ImportableNumber, UsageKind, UsageStatus, AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { CallReport, RecLink, ImportableNumber, UsageKind, UsageStatus, AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   BrandGoogle, SearchPerf, SiteAnalytics, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates, AvailableNumber, CallAnalysis, CallFlow, FlowNode, PhoneAudio, OwnSignalWire,
@@ -409,6 +409,9 @@ export const api = {
   releaseNumber: (id: number, nid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/phone/numbers/${nid}`),
   calls: (id: number, number?: number) => request<{ calls: PhoneCall[] }>("GET", `${B(id)}/phone/calls${number ? `?number=${number}` : ""}`),
   callRecording: (id: number, cid: number) => request<{ url: string }>("GET", `${B(id)}/phone/calls/${cid}/recording`),
+  callRecordings: (id: number, cid: number) => request<{ recordings: RecLink[] }>("GET", `${B(id)}/phone/calls/${cid}/recordings`),
+  callReport: (id: number, body: { from: string; to: string; tz: string; numberId?: number; transcripts: boolean; recordings: boolean; emails?: string[]; send?: boolean }) =>
+    request<CallReport & { sent?: boolean }>("POST", `${B(id)}/phone/report`, body),
   callTranscript: (id: number, cid: number) => request<{ text: string }>("GET", `${B(id)}/phone/calls/${cid}/transcript`),
   brandUsage: (id: number) => request<{ usage: Record<UsageKind, UsageStatus>; balance: number }>("GET", `${B(id)}/usage`),
   analyzeCall: (id: number, cid: number) => request<CallAnalysis>("POST", `${B(id)}/phone/calls/${cid}/analyze`),
