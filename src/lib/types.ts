@@ -574,14 +574,38 @@ export interface PhonePlan { active: boolean; free: boolean; status: string; ren
 export interface TrackingNumber {
   id: number; brand_id: number; phone: string; label: string; forward_to: string; recording: boolean; transcription: boolean;
   sms_enabled: boolean; sms_status: string; paused: boolean; pause_reason?: string; included?: boolean; paid_until: string | null; created_at: string; calls_30d?: number; texts_30d?: number;
+  flow?: CallFlow | null; caller_id?: "" | "caller" | "tracking";
+}
+export interface FlowAudio { mode: "tts" | "file"; text: string; voice: string; mediaId: number }
+export interface FlowOption { digit: string; label: string; next: string }
+export interface FlowQuestion { field: string; prompt: FlowAudio; seconds: number }
+export interface FlowHours { tz: string; days: number[]; open: string; close: string }
+export type FlowNodeType = "say" | "menu" | "hours" | "forward" | "voicemail" | "intake" | "hangup";
+export interface FlowNode {
+  id: string; type: FlowNodeType; name: string; prompt: FlowAudio; next: string;
+  options?: FlowOption[]; noInput?: string; retries?: number;
+  hours?: FlowHours; closed?: string;
+  to?: string[]; timeout?: number; noAnswer?: string;
+  questions?: FlowQuestion[]; closing: FlowAudio; instructions?: string; notifySms?: string[]; notifyEmail?: string[];
+}
+export interface CallFlow { on: boolean; start: string; nodes: FlowNode[] }
+export interface FlowVoice { id: string; label: string; lang: string }
+export interface PhoneAudio { id: number; mime: string; size: number; name: string; created_at: string }
+export interface CallAnalysis {
+  mood: string; moodScore: number; intensity: number; moodNote: string; keywords: string[]; topics: string[]; relevant: boolean; relevance: number;
+  reason: string; callType: string; service: string; urgent: boolean; analyzedAt: string;
+}
+export interface CallIntake {
+  kind?: "intake" | "voicemail"; status?: string; answers?: { field: string; answer: string }[]; summary?: string; urgent?: boolean; sent?: string[]; error?: string; done?: boolean; asked?: number;
 }
 export interface BrandPhone { configured: boolean; numbers: TrackingNumber[]; balance: number; rates: PhoneRatesPublic; unread: number; ownerIsYou: boolean; brandPhone: string;
-  plan: PhonePlan; includedUsed: number }
+  plan: PhonePlan; includedUsed: number; voices: FlowVoice[]; defaultCallerId: "caller" | "tracking"; analysis: boolean }
 export interface AvailableNumber { phone: string; display: string; locality: string; region: string; sms: boolean }
 export interface PhoneCall {
   id: number; number_id: number | null; direction: "inbound" | "outbound"; from_number: string; to_number: string; started_at: string; duration_s: number;
   end_reason: string; voicemail: boolean; recording: boolean; transcription: boolean; snippet: string; has_transcript: boolean; charged_cents: number;
   label: string | null; tracking_phone: string | null;
+  analysis?: Partial<CallAnalysis> | null; intake?: CallIntake | null; flow_path?: string[] | null;
 }
 export interface TextThread { number_id: number; peer: string; body: string; direction: string; created_at: string; tracking_phone: string; label: string; unread: number }
 export interface TextMessage { id: number; direction: "inbound" | "outbound"; body: string; media: string[]; status: string; created_at: string }

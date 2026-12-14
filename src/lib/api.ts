@@ -1,7 +1,7 @@
 import type { AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
-  BrandGoogle, SearchPerf, SiteAnalytics, BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates, AvailableNumber,
+  BrandGoogle, SearchPerf, SiteAnalytics, BrandSocial, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates, AvailableNumber, CallAnalysis, CallFlow, FlowNode, PhoneAudio,
   AdminBrand, AppConfig, BrandGsc, Compare, Draft, GoogleConnection, GscInspection, WriteRequest, Audit, BacklinkCheck, Backlink, Brand, BrandBundle, BrandDraft, Business, CheckResult, City,
   CrawlPage, CrawlRun, Dashboard, Footprint, IndexBatch, IndexSubmit, KeyProvider, KeyStatus, LinksResponse, Me, Order,
   Plan, Preflight, Property, QueueLink, RankCheck, RefDomain, Scan, SerpCrawl, Share, User, Visibility, SiteTemplate } from "./types";
@@ -131,11 +131,21 @@ export function mediaUrl(id: number): Promise<string> {
 
 /** Upload a photo or video file to a brand's media library. */
 export async function uploadMedia(brandId: number, file: File, folder = ""): Promise<{ id: number; kind: string; mime: string; size: number }> {
-  const headers: Record<string, string> = { "Content-Type": file.type || "application/octet-stream" };
+  return uploadFile(`/v1/brands/${brandId}/media?name=${encodeURIComponent(file.name)}${folder ? `&folder=${encodeURIComponent(folder)}` : ""}`, file);
+}
+
+/** Upload a recording (MP3 or WAV) for a brand's call flows. */
+export async function uploadPhoneAudio(brandId: number, file: File): Promise<{ id: number; name: string; mime: string; size: number }> {
+  const type = file.type || (/\.wav$/i.test(file.name) ? "audio/wav" : "audio/mpeg");
+  return uploadFile(`/v1/brands/${brandId}/phone/audio?name=${encodeURIComponent(file.name.replace(/\.[^.]+$/, ""))}`, file, type);
+}
+
+async function uploadFile<T>(path: string, file: File, type?: string): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": type || file.type || "application/octet-stream" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(`${apiUrl()}/v1/brands/${brandId}/media?name=${encodeURIComponent(file.name)}${folder ? `&folder=${encodeURIComponent(folder)}` : ""}`, { method: "POST", headers, body: file });
+    res = await fetch(`${apiUrl()}${path}`, { method: "POST", headers, body: file });
   } catch {
     throw new ApiError(0, "The upload didn't reach AuthorityForge. Check your connection.");
   }
@@ -391,12 +401,18 @@ export const api = {
     request<TrackingNumber>("POST", `${B(id)}/phone/numbers`, body),
   placeCall: (id: number, body: { numberId: number; to: string }) => request<PhoneCall>("POST", `${B(id)}/phone/calls`, body),
   phonePlanCheckout: () => request<{ url: string }>("POST", "/v1/me/phone-plan"),
-  updateNumber: (id: number, nid: number, body: { label?: string; forwardTo?: string; recording?: boolean; transcription?: boolean; sms?: boolean }) =>
+  updateNumber: (id: number, nid: number, body: { label?: string; forwardTo?: string; recording?: boolean; transcription?: boolean; sms?: boolean; callerId?: "caller" | "tracking" }) =>
     request<TrackingNumber>("PATCH", `${B(id)}/phone/numbers/${nid}`, body),
   releaseNumber: (id: number, nid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/phone/numbers/${nid}`),
   calls: (id: number, number?: number) => request<{ calls: PhoneCall[] }>("GET", `${B(id)}/phone/calls${number ? `?number=${number}` : ""}`),
   callRecording: (id: number, cid: number) => request<{ url: string }>("GET", `${B(id)}/phone/calls/${cid}/recording`),
   callTranscript: (id: number, cid: number) => request<{ text: string }>("GET", `${B(id)}/phone/calls/${cid}/transcript`),
+  analyzeCall: (id: number, cid: number) => request<CallAnalysis>("POST", `${B(id)}/phone/calls/${cid}/analyze`),
+  saveFlow: (id: number, nid: number, flow: CallFlow) => request<{ flow: CallFlow }>("PUT", `${B(id)}/phone/numbers/${nid}/flow`, flow),
+  flowScript: (id: number, body: { numberId: number; writer: string; target: "flow" | "intake"; brief: string; voice: string }) =>
+    request<{ target: string; result: CallFlow | FlowNode }>("POST", `${B(id)}/phone/flow-script`, body),
+  phoneAudio: (id: number) => request<{ audio: PhoneAudio[] }>("GET", `${B(id)}/phone/audio`),
+  deletePhoneAudio: (id: number, mid: number) => request<{ ok: boolean }>("DELETE", `${B(id)}/phone/audio/${mid}`),
   textThreads: (id: number) => request<{ threads: TextThread[] }>("GET", `${B(id)}/phone/texts`),
   textThread: (id: number, number: number, peer: string) => request<{ messages: TextMessage[] }>("GET", `${B(id)}/phone/texts?number=${number}&peer=${encodeURIComponent(peer)}`),
   sendText: (id: number, body: { numberId: number; to: string; text: string }) => request<TextMessage>("POST", `${B(id)}/phone/texts`, body),
