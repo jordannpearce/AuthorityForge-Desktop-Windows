@@ -567,7 +567,7 @@ export interface OwnSignalWire { allowed: boolean; connected: boolean; project: 
 export interface TrackingNumber {
   id: number; brand_id: number; phone: string; label: string; forward_to: string; recording: boolean; transcription: boolean;
   sms_enabled: boolean; sms_status: string; paused: boolean; pause_reason?: string; included?: boolean; paid_until: string | null; created_at: string; calls_30d?: number; texts_30d?: number;
-  flow?: CallFlow | null; caller_id?: "" | "caller" | "tracking"; provider?: string;
+  flow?: CallFlow | null; caller_id?: "" | "caller" | "tracking"; provider?: string; imported?: boolean;
 }
 export interface FlowAudio { mode: "tts" | "file"; text: string; voice: string; mediaId: number }
 export interface FlowOption { digit: string; label: string; next: string }
@@ -684,3 +684,5 @@ export interface AdminCredits {
 
 export type UsageKind = "maps" | "audit" | "compare";
 export interface UsageStatus { free: number; used: number; price: number; unlimited: boolean }
+
+export interface ImportableNumber { id: string; phone: string; display: string; name: string; sms: boolean; inUse?: string; elsewhere?: boolean }

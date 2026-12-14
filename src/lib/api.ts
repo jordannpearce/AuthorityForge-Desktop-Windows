@@ -1,4 +1,4 @@
-import type { UsageKind, UsageStatus, AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
+import type { ImportableNumber, UsageKind, UsageStatus, AdminCredits, CreditQuote, CreditRun, CreditSettings, ContentPlan, ContentPlanSummary, MonthPlanRequest, PlanKind, PhotoFolder, GitHubStatus, GitHubRepo, SiteModel, SiteFamily, SiteBrief, WebSite, SiteMessage, PushResult, Pricing, AdminApis, ApiRouting, UserApis, SiteDetails, AdminBilling, DraftShare, ReportSection, LocalKind, LocalScan, LocalScanLite, LocalTrack, BillingInfo, BillingSettings, QueryIn, Suggestion, TrackSchedule,
   AgencyClient, AgencyService, OrderContact, Deliverable, EmailSender, MentionScan, ServiceItem, ServiceOrder,
   IdeasResult, MediaItem, PlanRequest, Post, PostTarget, PublishConnection, StudioLimits,
   BrandGoogle, SearchPerf, SiteAnalytics, BrandPhone, PhoneCall, TextThread, TextMessage, TrackingNumber, LedgerEntry, PhoneRatesPublic, AdminPhone, PhoneRates, AvailableNumber, CallAnalysis, CallFlow, FlowNode, PhoneAudio, OwnSignalWire,
@@ -394,6 +394,9 @@ export const api = {
   // call tracking & SMS
   phone: (id: number) => request<BrandPhone>("GET", `${B(id)}/phone`),
   phoneAvailable: (id: number, areaCode: string, contains = "") => request<{ numbers: AvailableNumber[] }>("GET", `${B(id)}/phone/available?areaCode=${encodeURIComponent(areaCode)}&contains=${encodeURIComponent(contains)}`),
+  importableNumbers: (id: number) => request<{ numbers: ImportableNumber[] }>("GET", `${B(id)}/phone/import`),
+  importNumbers: (id: number, body: { ids: string[]; forwardTo: string; label?: string; recording: boolean; transcription: boolean; sms: boolean }) =>
+    request<{ numbers: TrackingNumber[] }>("POST", `${B(id)}/phone/import`, body),
   buyNumber: (id: number, body: { phone?: string; areaCode?: string; label: string; forwardTo: string; recording: boolean; transcription: boolean; sms: boolean }) =>
     request<TrackingNumber>("POST", `${B(id)}/phone/numbers`, body),
   placeCall: (id: number, body: { numberId: number; to: string }) => request<PhoneCall>("POST", `${B(id)}/phone/calls`, body),

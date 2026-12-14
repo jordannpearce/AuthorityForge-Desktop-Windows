@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { openExternal } from "../../lib/secure";
 import { timeAgo } from "../../lib/format";
-import type { AvailableNumber, BrandBundle, BrandPhone, CallAnalysis, PhoneCall, TextMessage, TextThread, TrackingNumber } from "../../lib/types";
+import type { ImportableNumber, AvailableNumber, BrandBundle, BrandPhone, CallAnalysis, PhoneCall, TextMessage, TextThread, TrackingNumber } from "../../lib/types";
 import { Empty, ErrorNote, Modal, PageLoader, Panel, Pill, Select, Spinner, Switch, Tabs, useAction, useLoad, usePoll } from "../../components/ui";
 import { Icon } from "../../components/Icon";
+import { useSession } from "../../lib/session";
 import { CallFlowEditor } from "./CallFlow";
 
 /** "+15105550100" → "(510) 555-0100" */
@@ -344,11 +345,16 @@ function Conversation({ brandId, numbers, number, peer, onSent, onRead }: {
 function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone; reload: () => Promise<void> }) {
   const { busy, run } = useAction();
   const [buying, setBuying] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const { isAdmin } = useSession();
+  const canImport = data.plan.active && (isAdmin || !!data.plan.own);
   const [editing, setEditing] = useState<TrackingNumber | null>(null);
   const [calling, setCalling] = useState<TrackingNumber | null>(null);
   const [flowFor, setFlowFor] = useState<TrackingNumber | null>(null);
   return (
-    <Panel title="Tracking numbers" action={<button className="btn primary sm" disabled={!data.plan.active} title={data.plan.active ? undefined : data.ownSignalWire?.allowed ? "Connect your SignalWire account first" : "Subscribe to the Calls plan first"} onClick={() => setBuying(true)}><Icon name="plus" size={13} />Get a number</button>}>
+    <Panel title="Tracking numbers" action={<div className="row" style={{ gap: 6 }}>
+      {canImport && <button className="btn sm" onClick={() => setImporting(true)} title={isAdmin && !data.plan.own ? "Numbers already on the server's SignalWire account" : "Numbers already on your SignalWire account"}><Icon name="download" size={13} />Bring in numbers you have</button>}
+      <button className="btn primary sm" disabled={!data.plan.active} title={data.plan.active ? undefined : data.ownSignalWire?.allowed ? "Connect your SignalWire account first" : "Subscribe to the Calls plan first"} onClick={() => setBuying(true)}><Icon name="plus" size={13} />Get a number</button></div>}>
       <p className="muted" style={{ marginTop: 0 }}>Use a different number on each place you advertise — your Business Profile, website, ads, mailers — and see which one makes the phone ring. Calls forward to the business phone.</p>
       {data.numbers.length === 0 ? <Empty title="No numbers yet" /> : (
         <div className="list">
@@ -356,7 +362,7 @@ function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone;
             <div key={n.id} className="list-item" style={{ alignItems: "flex-start" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="row wrap" style={{ gap: 8 }}><b className="selectable" style={{ fontSize: 16 }}>{fmtPhone(n.phone)}</b><span>{n.label || <span className="faint">No source label</span>}</span>
-                  {n.provider === "own" ? <Pill tone="good">Your SignalWire</Pill> : n.included ? <Pill tone="good">In your plan</Pill> : <Pill>Extra · {rate(data.rates.numberMonthly)}/mo</Pill>}
+                  {n.imported ? <Pill tone="good">Brought in</Pill> : n.provider === "own" ? <Pill tone="good">Your SignalWire</Pill> : n.included ? <Pill tone="good">In your plan</Pill> : <Pill>Extra · {rate(data.rates.numberMonthly)}/mo</Pill>}
                   {n.paused && <Pill tone="bad">Paused · {n.pause_reason === "credit" ? "out of credit" : "plan not active"}</Pill>}</div>
                 <div className="hint">{n.flow?.on ? <><b>Call flow on</b> ({n.flow.nodes.length} steps) · </> : <>Forwards to {fmtPhone(n.forward_to)} · </>}caller ID shows {(n.caller_id || data.defaultCallerId) === "caller" ? "the caller's number" : "this tracking number"} · {n.recording ? "recorded" : "not recorded"}{n.transcription ? " · transcribed" : ""} · texting {smsLabel(n.sms_status)}</div>
                 <div className="hint">{n.calls_30d ?? 0} calls and {n.texts_30d ?? 0} texts in 30 days{!n.included && n.paid_until ? ` · renews ${new Date(n.paid_until).toLocaleDateString()}` : ""}</div>
@@ -365,14 +371,15 @@ function Numbers({ brandId, data, reload }: { brandId: number; data: BrandPhone;
                 <button className="btn ghost sm" disabled={n.paused} onClick={() => setCalling(n)}><Icon name="phone" size={13} />Call</button>
                 <button className="btn ghost sm" onClick={() => setFlowFor(n)}><Icon name="layers" size={13} />Call flow</button>
                 <button className="btn ghost sm" onClick={() => setEditing(n)}><Icon name="edit" size={13} />Edit</button>
-                <button className="btn ghost sm" title="Release number" disabled={!!busy}
-                  onClick={() => { if (window.confirm(`Release ${fmtPhone(n.phone)}? Calls to it stop working right away and the number can't be recovered. The current month isn't refunded.`)) void run("r" + n.id, async () => { await api.releaseNumber(brandId, n.id); await reload(); }, "Number released"); }}>
+                <button className="btn ghost sm" title={n.imported ? "Remove from this brand" : "Release number"} disabled={!!busy}
+                  onClick={() => { if (window.confirm(n.imported ? `Remove ${fmtPhone(n.phone)} from this brand? It stays on the SignalWire account, but its calls and texts stop coming here — point it somewhere else in SignalWire if you still use it.` : `Release ${fmtPhone(n.phone)}? Calls to it stop working right away and the number can't be recovered. The current month isn't refunded.`)) void run("r" + n.id, async () => { await api.releaseNumber(brandId, n.id); await reload(); }, n.imported ? "Number removed from this brand" : "Number released"); }}>
                   <Icon name="trash" size={13} /></button>
               </div>
             </div>
           ))}
         </div>
       )}
+      {importing && <ImportNumbers brandId={brandId} data={data} onClose={() => setImporting(false)} onDone={async () => { setImporting(false); await reload(); }} />}
       {buying && <BuyNumber brandId={brandId} data={data} onClose={() => setBuying(false)} onDone={async () => { setBuying(false); await reload(); }} />}
       {flowFor && <CallFlowEditor brandId={brandId} n={flowFor} data={data} onClose={() => setFlowFor(null)} onSaved={async () => { setFlowFor(null); await reload(); }} />}
       {editing && <EditNumber brandId={brandId} n={editing} defaultCallerId={data.defaultCallerId} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await reload(); }} />}
@@ -549,6 +556,58 @@ function CallDetail({ brandId, c, onClose, onChanged }: { brandId: number; c: Ph
           </div>}
         </Panel>
         {text !== null && <div className="selectable" style={{ whiteSpace: "pre-wrap", lineHeight: 1.6, maxHeight: "40vh", overflow: "auto" }}>{text}</div>}
+      </div>
+    </Modal>
+  );
+}
+
+function ImportNumbers({ brandId, data, onClose, onDone }: { brandId: number; data: BrandPhone; onClose: () => void; onDone: () => Promise<void> }) {
+  const { busy, run } = useAction();
+  const list = useLoad(() => api.importableNumbers(brandId), [brandId]);
+  const [sel, setSel] = useState<string[]>([]);
+  const [fwd, setFwd] = useState(data.brandPhone);
+  const [label, setLabel] = useState("");
+  const [rec, setRec] = useState(true);
+  const [tr, setTr] = useState(true);
+  const [sms, setSms] = useState(true);
+  const nums: ImportableNumber[] = list.data?.numbers ?? [];
+  const free = nums.filter((n) => !n.inUse);
+  const elsewhere = nums.filter((n) => sel.includes(n.id) && n.elsewhere);
+  const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  return (
+    <Modal wide title="Bring in numbers you already have" onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!busy || sel.length === 0 || !fwd} onClick={() => void run("imp", async () => {
+        await api.importNumbers(brandId, { ids: sel, forwardTo: fwd, label: label || undefined, recording: rec, transcription: tr, sms });
+        await onDone();
+      }, sel.length === 1 ? "Number brought in — its calls come here now" : `${sel.length} numbers brought in — their calls come here now`)}>{busy === "imp" ? <Spinner /> : null}Bring in {sel.length || ""} {sel.length === 1 ? "number" : "numbers"}</button>
+    </>}>
+      <div className="stack">
+        <div className="hint">These are the numbers already on {data.plan.own ? `your SignalWire account (${data.ownSignalWire?.space ?? ""})` : "the SignalWire account"}. Bringing one in points its calls and texts at this brand. It isn't billed here, and removing it later keeps it on the SignalWire account.</div>
+        {list.error ? <ErrorNote text={list.error} onRetry={() => void list.reload()} /> : !list.data ? <Spinner /> : nums.length === 0 ? <Empty title="No numbers on the account" /> : (
+          <div className="list" style={{ maxHeight: "40vh", overflow: "auto" }}>
+            {nums.map((n) => (
+              <label key={n.id} className="list-item" style={{ cursor: n.inUse ? "default" : "pointer", opacity: n.inUse ? 0.55 : 1 }}>
+                <input type="checkbox" disabled={!!n.inUse} checked={sel.includes(n.id)} onChange={() => toggle(n.id)} />
+                <div style={{ flex: 1 }}>
+                  <div className="row wrap" style={{ gap: 8 }}><b className="selectable">{n.display || fmtPhone(n.phone)}</b>{n.name && <span className="faint">{n.name}</span>}
+                    {!n.sms && <Pill>calls only</Pill>}{n.inUse && <Pill>Used by {n.inUse}</Pill>}{n.elsewhere && <Pill tone="warn">Calls go to another app now</Pill>}</div>
+                </div>
+              </label>
+            ))}
+          </div>
+        )}
+        {free.length > 1 && <div className="row" style={{ gap: 8 }}><button className="btn ghost sm" onClick={() => setSel(sel.length === free.length ? [] : free.map((n) => n.id))}>{sel.length === free.length ? "Select none" : "Select all available"}</button></div>}
+        {elsewhere.length > 0 && <div className="callout warn"><Icon name="alert" /><div>{elsewhere.map((n) => n.display || fmtPhone(n.phone)).join(", ")} {elsewhere.length === 1 ? "sends its calls" : "send their calls"} to another app right now. Bringing {elsewhere.length === 1 ? "it" : "them"} in moves the calls and texts here, and that app stops getting them.</div></div>}
+        <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <label className="field"><span>Forward calls to</span><input className="input" value={fwd} onChange={(e) => setFwd(e.target.value)} placeholder="(510) 555-0100" /></label>
+          <label className="field"><span>Where it's used (blank = its SignalWire name)</span><Select value={label} onChange={setLabel} options={[{ value: "", label: "Keep the SignalWire name" }, ...SOURCES.map((x) => ({ value: x, label: x }))]} /></label>
+        </div>
+        <div className="row wrap" style={{ gap: 18 }}>
+          <label className="row" style={{ gap: 8 }}><Switch on={rec} onChange={setRec} label="Record calls" />Record calls</label>
+          <label className="row" style={{ gap: 8 }}><Switch on={tr} onChange={setTr} label="Transcribe calls" />Transcripts</label>
+          <label className="row" style={{ gap: 8 }}><Switch on={sms} onChange={setSms} label="Texting" />Texting <span className="hint">where the number has it</span></label>
+        </div>
       </div>
     </Modal>
   );
