@@ -110,7 +110,7 @@ export function AdminBillingPanel() {
   if (loading && !data) return <PageLoader />;
   if (error && !data) return <ErrorNote text={error} onRetry={reload} />;
   if (!data || !f) return null;
-  const planOpts = (plans.data?.plans ?? []).map((p) => ({ value: p.key, label: `${p.name} (${p.key})` }));
+  const planOpts = (plans.data?.plans ?? []).map((p) => ({ value: p.key, label: p.key === "free" ? "No plan (view-only)" : p.name }));
   const copy = (t: string) => run("copy", () => navigator.clipboard.writeText(t), "Copied");
   const set = <K extends keyof NonNullable<typeof f>>(k: K, v: NonNullable<typeof f>[K]) => setF((x) => (x ? { ...x, [k]: v } : x));
   const counts = data.subscriptions.reduce<Record<string, number>>((a, s) => ({ ...a, [s.status]: (a[s.status] ?? 0) + 1 }), {});

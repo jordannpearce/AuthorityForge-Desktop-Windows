@@ -208,7 +208,7 @@ function Users({ readOnly }: { readOnly?: boolean } = {}) {
           <tbody>{list.map((u) => (
             <tr key={u.id} className="click" onClick={() => setEditing(u)}>
               <td><b>{u.name || u.email}</b>{u.name && <div className="hint">{u.email}</div>}</td>
-              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : cap(u.plan)}{u.calltracking && <div className="hint">+ Calls &amp; SMS</div>}{u.webdesigner && <div className="hint">+ Web Designer</div>}{u.role === "user" && u.brand_limit != null && <div className="hint">{u.brand_limit} brand{u.brand_limit === 1 ? "" : "s"} allowed</div>}</td>
+              <td>{u.role === "admin" ? <Pill tone="good">Admin</Pill> : u.role === "staff" ? <Pill>Staff</Pill> : planLabel(u.plan)}{u.calltracking && <div className="hint">+ Calls &amp; SMS</div>}{u.webdesigner && <div className="hint">+ Web Designer</div>}{u.role === "user" && u.brand_limit != null && <div className="hint">{u.brand_limit} brand{u.brand_limit === 1 ? "" : "s"} allowed</div>}</td>
               <td>{u.status === "active" ? <Pill tone="good" dot>Active</Pill> : u.status === "pending" ? <Pill tone="warn" dot>Awaiting approval</Pill> : <Pill tone="bad" dot>Suspended</Pill>}{!u.paid && u.role !== "admin" && <div className="hint warn">Unpaid</div>}</td>
               <td>{u.paid_until ? fmtDate(u.paid_until) : "—"}</td>
               <td className="num">{u.brands ?? 0}</td><td className="num">{u.checks_today ?? 0}</td>
@@ -282,7 +282,7 @@ function AllBrands() {
 
 function UserView({ u, onClose }: { u: User; onClose: () => void }) {
   const rows: [string, string][] = [["Email", u.email], ["Name", u.name || "—"], ["Role", u.role === "admin" ? "Admin" : u.role === "staff" ? "Staff" : "Customer"],
-    ["Plan", cap(u.plan)], ["Status", cap(u.status)], ["Paid until", u.paid_until ? fmtDate(u.paid_until) : "—"],
+    ["Plan", planLabel(u.plan)], ["Status", cap(u.status)], ["Paid until", u.paid_until ? fmtDate(u.paid_until) : "—"],
     ["App version", u.app_version ? `v${u.app_version}` : "—"], ["Last sign-in", u.last_login_at ? timeAgo(u.last_login_at) : "Never"]];
   return (
     <Modal title={u.name || u.email} onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
@@ -354,7 +354,7 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
         <div className="grid cols-2">
           <Field label="Email" value={f.email} onChange={(e) => set("email", e.target.value)} />
           <Field label="Name" value={f.name} onChange={(e) => set("name", e.target.value)} />
-          <label className="field"><span>Plan</span><Select value={f.plan} onChange={(v) => set("plan", v)} options={plans.map((p) => ({ value: p, label: cap(p) }))} /></label>
+          <label className="field"><span>Plan</span><Select value={f.plan} onChange={(v) => set("plan", v)} options={plans.map((p) => ({ value: p, label: planLabel(p) }))} /></label>
           <label className="field"><span>Role</span><Select value={f.role} onChange={(v) => set("role", v)} options={[{ value: "user", label: "Customer" }, { value: "staff", label: "Staff (view only)" }, { value: "admin", label: "Admin" }]} /></label>
           {u && <label className="field"><span>Status</span><Select value={f.status} onChange={(v) => set("status", v)} options={[{ value: "active", label: "Active" }, ...(f.status === "pending" ? [{ value: "pending", label: "Awaiting approval (paid, not yet set up)" }] : []), { value: "suspended", label: "Suspended (signs them out)" }]} /></label>}
           <label className="field"><span>Client of agency</span><Select value={f.agency_id} onChange={(v) => set("agency_id", v)}
@@ -379,6 +379,9 @@ function UserModal({ u, plans, agencies, self, onClose, onDone }: { u: User | nu
 
 // ---------------- plans ----------------
 
+/** "free" is "no plan" (invited, or the subscription ended); the one offered plan is "growth". */
+const planLabel = (p: string) => (p === "free" ? "No plan" : p === "growth" ? "AuthorityForge" : cap(p));
+
 function Plans() {
   const { data, error, loading, reload } = useLoad(() => api.admin.plans());
   const [edit, setEdit] = useState<Plan | null>(null);
@@ -387,7 +390,7 @@ function Plans() {
   if (!data) return null;
   return (
     <div className="grid cols-2">
-      {data.plans.map((p) => (
+      {data.plans.filter((p) => p.key !== "free").map((p) => (
         <Panel key={p.key} title={<div className="row"><h3>{p.name}</h3>{p.featured && <Pill tone="good">Featured</Pill>}{!p.public && <Pill>Hidden</Pill>}</div>} action={<button className="btn sm" onClick={() => setEdit(p)}><Icon name="edit" size={13} />Edit</button>}>
           <div className="mono" style={{ fontSize: 22 }}>{fmtPrice(p.price, p.period)}</div>
           <p className="muted" style={{ margin: "4px 0 10px" }}>{p.tagline} · {p.max_brands} brand{p.max_brands === 1 ? "" : "s"} included</p>

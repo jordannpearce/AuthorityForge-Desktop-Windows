@@ -7,6 +7,7 @@ import { Panel, Pill, Spinner, useAction, useLoad } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 
 const MODE: Record<string, string> = {
+  byok: "Your own API connections do the work at no charge from us. If something needs a service you haven't connected, it runs on ours and is paid from this credit; with no credit, you'll be asked to connect your key in Your API connections.",
   allowance: "Your plan includes its monthly allowances. If you go past one (for example more video clips or Maps grid scans), you can keep going and pay from credit; you'll always see the price first.",
   credits: "Everything that uses AI or data services is paid from your credit as you go: no API accounts to set up. You'll see the price before each run and are charged for what it actually uses.",
   free: "Nothing is charged to your credit.",
